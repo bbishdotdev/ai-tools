@@ -834,6 +834,16 @@ class RuntimeTests(unittest.TestCase):
         self.run_cli("setup", success=False)
         self.assertEqual(self.files(), before)
 
+    def test_host_skill_collision_reports_symlink_destination_without_mutation(self):
+        existing = self.write("skills/unslop/SKILL.md", "Project skill\n")
+        (self.project / ".claude").mkdir()
+        (self.project / ".claude/skills").symlink_to("../skills")
+        before = self.files()
+        result = self.run_cli("setup", "--hosts", "claude", success=False)
+        self.assertEqual(self.files(), before)
+        self.assertIn(str(self.project / ".claude/skills/unslop"), result.stderr)
+        self.assertIn(str(existing.parent), result.stderr)
+
     def test_malformed_host_config_preflights_without_partial_mutation(self):
         self.run_cli("setup")
         self.run_cli("auto", "off")
