@@ -49,9 +49,15 @@ Two reviewers must use distinct model identities. Prefer different families for 
 
 `doctor` checks configuration, executable availability, versions, and required CLI options. Add `--live` to ask each selected role to read a random value from a snapshot file. The runner checks the answer. `run` does this before the three-model review. A failed role stops the run and names the role. A successful probe proves that browsing path worked at that moment; it cannot guarantee future login validity, independently confirm every CLI's effective model, or certify a launcher that silently drops restriction flags.
 
+The review live doctor uses the same command, environment, restrictions, and response parser as the reviewers. A generic text probe checks only its own invocation and does not establish review readiness.
+
 Before the first live check, reuse saved launch commands or commands already established in the session. Otherwise ask for the working headless terminal command for each required CLI, including any wrapper. Ask for command syntax only, never credentials or complete settings files. Save the executable and wrapper arguments in the project's private `.bstack/model-clis.json` through the bundled helper. Do not suggest or prefill a command; let the developer type theirs. Save it with `python3 .bstack/package/shared/model_cli.py --project "$PWD" configure --cli <name> --command '<their command> {args}'`. BStack inserts its prompt, model and output arguments at `{args}` without a shell. Then run `python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workflow review-pr`. The review runner uses the same command map. Do not guess flags or bypass the wrapper.
 
+A launcher must preserve the supplied arguments, stdin, output file locations, and the CLI's exit status. Keep stdout reserved for the CLI's response. Send launcher messages to stderr or disable them. Claude responses must contain one complete JSON object with the requested answer type. Extra text, an error response, or a malformed answer fails the check even when the process exits successfully.
+
 The installed CLI, wrapper, and administrator-managed policy are trusted local components. They must honor the supplied restrictions. Model authentication and permitted proxy settings still reach the CLI through the shared launcher; GitHub publication stays in the parent runner. Read [reviewer-job security](security.md) for these trust limits.
+
+Reviewer processes retain inherited user identity, authentication, proxy, and certificate settings from the permitted environment. Each CLI excludes the other provider's credentials. Failed calls report the step, available exit status, and a bounded, redacted cause. Complete CLI responses are not saved as diagnostic logs.
 
 The roles are separate from autonomous grilling configuration. Changing review roles does not enable automatic routing or grant product/ADR decision authority.
 
