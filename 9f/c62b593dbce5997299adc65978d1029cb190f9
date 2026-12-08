@@ -1,0 +1,50 @@
+bstack/shared/model_cli.py
+  s_c3b71504dbe57a::t_9f1e7fbc9c139b 16
+  s_c3b71504dbe57a::t_808b55f066505c 207,210-220
+bstack/github/tests/test_review.py
+  s_c3b71504dbe57a::t_a160482e85cdc7 747
+bstack/CHANGELOG.md
+  s_c3b71504dbe57a::t_0b3841bf1a70d1 7-8
+bstack/package/selection.json
+  s_c3b71504dbe57a::t_808b55f066505c 119
+bstack/engineering/review-pr/scripts/preflight.py
+  s_c3b71504dbe57a::t_808b55f066505c 6,116-118,123-124,126-128
+bstack/engineering/review-pr/scripts/models.py
+  s_c3b71504dbe57a::t_808b55f066505c 12,181,191-193,202-206,240
+bstack/engineering/review-pr/scripts/security.py
+  s_c3b71504dbe57a::t_808b55f066505c 73
+bstack/shared/cli_output.py
+  s_c3b71504dbe57a::t_b13974c39544dc 46,52-53
+  s_c3b71504dbe57a::t_808b55f066505c 89-90
+  s_c3b71504dbe57a::t_b9ba22ccf4f333 22
+  s_c3b71504dbe57a::t_07c5561a5ac590 1-21,23-26,29-36,39-45,47-51,54,56-88,91-119
+  s_c3b71504dbe57a::t_4ed0a497b2477e 37-38,55
+  s_c3b71504dbe57a::t_08976a5b57925a 27-28
+bstack/shared/tests/test_model_cli.py
+  s_c3b71504dbe57a::t_21c2bb63f51b80 186-187,202
+  s_c3b71504dbe57a::t_12f3d0969ada46 183-185,188,197-198,201
+  s_c3b71504dbe57a::t_b13974c39544dc 249-255
+bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_9f1e7fbc9c139b 8,13-14,16
+  s_c3b71504dbe57a::t_808b55f066505c 19-23,51
+bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_0b3841bf1a70d1 52-53,57,60
+  s_c3b71504dbe57a::t_4c343ddca24658 56
+  s_c3b71504dbe57a::t_f9bf3f5c6ca997 61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9fc62b593dbce5997299adc65978d1029cb190f9",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
