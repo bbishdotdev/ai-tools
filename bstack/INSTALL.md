@@ -200,6 +200,10 @@ python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workf
 
 `{args}` is one argument slot. BStack passes the normal CLI flags there as separate arguments; it never evaluates this setting as shell code. The private `.bstack/model-clis.json` file stays out of Git. You can configure Codex, Claude, Cursor, and Grok separately. Only the workflows that use a CLI need its launcher. After changing a launcher, rerun the live check. BStack does not silently retry the plain binary or switch models after a failure.
 
+Launchers must preserve arguments, stdin, output file locations, and the CLI's exit status. Reserve stdout for the CLI response; send launcher messages to stderr or disable them. Claude checks require one complete successful JSON response with the requested answer type. Extra text or a malformed response fails even when the command exits successfully.
+
+The review live doctor uses the reviewers' command, permitted environment, restrictions, and response parser. A generic text probe does not establish review readiness. Failed calls report the step, available exit status, and a bounded, redacted cause. Use that cause to choose the next check; describe a failure as authentication-related only when the reported error supports it.
+
 Claude headless calls load user authentication and provider settings while restricting model tools and excluding project settings. If your normal command authenticates but BStack's call does not, check the saved command and launch settings. That failure does not mean you were logged out. Live checks verify the configured combination; they do not prove every custom wrapper or CLI version works.
 
 Keep credentials in the CLI's normal login or environment, not in the saved command template.

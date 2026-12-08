@@ -57,9 +57,9 @@
     {
       "mode": 420,
       "path": "SKILL.md",
-      "sha256": "e066099e309525a2f244a0f409e43f163f121e7299753d4f27da4d32106a5987",
+      "sha256": "a42405adcc190a0fc18564f8150406bb34284432aae5473e51e7001bf47db2cf",
       "source": "bstack/package/templates/folder-install.md",
-      "source_sha256": "34c59f3df672baeda1efe8d54fdbae7c91d17972ca1d2e163495840f97de90da",
+      "source_sha256": "92372175a684d03548af12c812325ee8f27e145c2a17f3342ae385ec2720b4df",
       "transforms": [
         "render-release-template"
       ]
@@ -2345,9 +2345,9 @@
     {
       "mode": 420,
       "path": "shared/references/setup-requirements.md",
-      "sha256": "a38a7c7f78f4ce794d9e12d142f94baccff3ff77f55dd291b11bf6b22d3bf40d",
+      "sha256": "a804ee9daec969760cfa806238a9154aa885b0ea15f82f1a5292c88deb1e2381",
       "source": "bstack/shared/references/setup-requirements.md",
-      "source_sha256": "a38a7c7f78f4ce794d9e12d142f94baccff3ff77f55dd291b11bf6b22d3bf40d",
+      "source_sha256": "a804ee9daec969760cfa806238a9154aa885b0ea15f82f1a5292c88deb1e2381",
       "transforms": []
     },
     {
@@ -2417,9 +2417,9 @@
     {
       "mode": 420,
       "path": "shared/setup-bstack/INSTRUCTIONS.md",
-      "sha256": "3069c55e7e19f020d137f369fb3385ba4ee3ba79ee38b1ec9f936913b22321e9",
+      "sha256": "5076bdd1725d1028807b95afd4f04e60f9bf3ca6db579c4b8d045b6c8e867566",
       "source": "bstack/package/templates/setup.md",
-      "source_sha256": "3069c55e7e19f020d137f369fb3385ba4ee3ba79ee38b1ec9f936913b22321e9",
+      "source_sha256": "5076bdd1725d1028807b95afd4f04e60f9bf3ca6db579c4b8d045b6c8e867566",
       "transforms": [
         "render-release-template",
         "public-skill-invocation-policy"
