@@ -744,7 +744,7 @@ class ReviewLifecycleTests(unittest.TestCase):
                 self.assertEqual(failed["status"], "incomplete")
                 self.assertIn("Request rejected by region policy", failed["error"])
                 self.assertIn("request-id=trace-123", failed["error"])
-                self.assertRegex(failed["error"], r"exit(?:[ _]code)?[ :=]+7")
+                self.assertRegex(failed["error"].lower(), r"exit(?:[ _]code)?[ :=]+7")
                 self.assertNotIn("login", failed["error"].lower())
                 for secret in ("child-private-value", "hidden-field-value", "\x1b"):
                     self.assertNotIn(secret, failed["error"])

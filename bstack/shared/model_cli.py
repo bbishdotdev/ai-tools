@@ -13,6 +13,7 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+from cli_output import CLIOutputError, claude_reply, failure_hint
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workspace"))
 from wayfinder.core import DomainError, workspace_binding
 
@@ -137,50 +138,6 @@ def availability(project, client):
     return {"status": "available", "command": command[0], "version": lines[0][:160] if lines else "unknown"}
 
 
-def failure_hint(client, output, error, exit_code=None):
-    client = {"claude": "Claude", "codex": "Codex", "cursor": "Cursor", "grok": "Grok"}.get(client, client)
-    detail = output + "\n" + error
-    try:
-        envelope = json.loads(output)
-        if isinstance(envelope, dict):
-            cause = envelope.get("error") or envelope.get("errors") or envelope.get("message")
-            if envelope.get("is_error"):
-                cause = cause or envelope.get("result")
-            if cause:
-                if isinstance(cause, dict):
-                    cause = {key: cause[key] for key in ("message", "type", "code", "status", "status_code") if key in cause}
-                detail = cause if isinstance(cause, str) else json.dumps(cause)
-    except (TypeError, ValueError):
-        pass
-    detail = detail.casefold()
-    status = re.search(r'\b(?:http(?: status)?|status(?:_code)?|api error)["\s:=]*(401|429|5\d\d)\b', detail)
-    http_status = f" (HTTP {status[1]})" if status else ""
-    if any(word in detail for word in ("authenticat", "not logged in", "session expired", "oauth", "unauthorized")) or (status and status[1] == "401"):
-        return (f"{client} could not use your login for this check. Confirm the saved headless command works in your terminal. "
-                "If it does, BStack's launch settings may be incompatible with your login.")
-    if any(word in detail for word in ("insufficient_quota", "quota exhausted", "quota exceeded", "exceeded your current quota", "credit balance", "insufficient credits")):
-        return f"{client}'s provider reports exhausted quota or credits{http_status}. Check the account's usage and billing before retrying."
-    if any(word in detail for word in ("connection_error", "connection error", "connection refused", "connection failed", "econnrefused", "econnreset", "enotfound", "eai_again", "getaddrinfo", "dns resolution", "network error", "network_error", "unable to connect")):
-        return f"{client} could not connect to its provider. Check your network, proxy, and provider availability, then retry."
-    if any(word in detail for word in ("rate_limit", "rate limit", "too many requests")) or (status and status[1] == "429"):
-        return f"{client}'s provider hit a rate limit{http_status}. Wait for the limit to reset, then retry."
-    if any(word in detail for word in ("overloaded", "service unavailable", "internal server error", "bad gateway")) or (status and status[1].startswith("5")):
-        return f"{client}'s provider is busy or unavailable{http_status}. Check the provider's status and retry later."
-    if any(word in detail for word in ("model not found", "unknown model", "model unavailable", "model not available", "model is not supported")):
-        return f"The selected model is unavailable to {client}. Choose an exact model this account can run, then retry."
-    if any(word in detail for word in ("unknown option", "unexpected argument", "unrecognized option", "unknown flag")):
-        return f"{client} rejected a CLI argument. Check its --help output and the configured wrapper's {{args}} position."
-    if "timed out" in detail or "timeout_error" in detail:
-        return f"{client} did not answer before the time limit. Check your network and the provider's status, then retry."
-    if any(word in detail for word in ("required executable not found", "command not found")):
-        return f"{client} could not start because its executable was not found. Check the saved headless command and your PATH."
-    if "api_error" in detail:
-        return f"{client}'s provider reported a service error. Check the provider's status and retry later."
-    if exit_code == 0:
-        return f"{client} returned no usable answer. BStack could not identify the cause; check the CLI's own error message."
-    return f"{client} could not finish the request. BStack could not identify the cause; check the CLI's own error message."
-
-
 CLAUDE_READ_TOOLS = ("Read", "Grep", "Glob")
 
 
@@ -247,24 +204,20 @@ def probe(project, client, model=None, effort=None, timeout=90):
         except OSError:
             return {"status": "failed", "cli": client, "model": model, "reason": "The configured command could not start"}
         output = (work / "answer.txt").read_text() if client == "codex" and (work / "answer.txt").exists() else result.stdout
-        observed = None
-        failed_result = False
-        if client == "claude" and result.returncode == 0:
-            try:
-                envelope = json.loads(output)
-                if isinstance(envelope, dict):
-                    failed_result = bool(envelope.get("is_error"))
-                    if not failed_result:
-                        observed = list(envelope.get("modelUsage", {}))
-                        answer = envelope.get("result", "")
-                        output = answer if isinstance(answer, str) else ""
-                else:
-                    failed_result = True
-            except (TypeError, ValueError):
-                pass
-        if result.returncode or failed_result or READY not in output:
+        if result.returncode:
             return {"status": "failed", "cli": client, "model": model,
                     "reason": failure_hint(client, output, result.stderr, result.returncode), "exit_code": result.returncode}
+        observed = ()
+        if client == "claude":
+            try:
+                reply = claude_reply(output, structured=False)
+            except CLIOutputError as error:
+                return {"status": "failed", "cli": client, "model": model,
+                        "reason": str(error), "exit_code": result.returncode}
+            output, observed = reply.value, reply.models
+        if output.strip() != READY:
+            return {"status": "failed", "cli": client, "model": model,
+                    "reason": "The model answer did not match the requested readiness text.", "exit_code": result.returncode}
         if observed and model and model not in observed:
             return {"status": "failed", "cli": client, "model": model, "reason": f"The CLI used {observed}, not the requested model"}
         return {"status": "passed", "cli": client, "model": model, "effort": effort,

@@ -180,7 +180,12 @@ class ModelCommandTests(unittest.TestCase):
     def test_probe_preserves_a_bounded_safe_provider_cause(self):
         self.set_client("claude", "claude-provider-error")
         message = ("Request rejected by region policy. "
-                   "credential=child-private-value Authorization: Bearer bearer-private-value "
+                   'credential=child-private-value password="private phrase"\n'
+                   "Authorization: Basic cHJpdmF0ZTpwYXNzd29yZA==\n"
+                   'Proxy-Authorization: Digest username="private-user", response="private-response"\n'
+                   'headers={"Authorization": "Basic cHJpdmF0ZTpwYXNzd29yZA=="}\n'
+                   "headers={'Proxy-Authorization': 'Basic cHJveHk6c2VjcmV0'}\n"
+                   "Bearer bearer-private-value\n"
                    "\x1b[31mrequest-id=trace-123\x1b[0m\n" + "extra detail " * 800)
         response = {"is_error": True, "error": {"message": message, "credential": "hidden-field-value"}}
         (self.project / "failure.json").write_text(json.dumps(response))
@@ -189,9 +194,12 @@ class ModelCommandTests(unittest.TestCase):
         self.assertEqual(result["exit_code"], 1)
         self.assertIn("Request rejected by region policy", result["reason"])
         self.assertIn("request-id=trace-123", result["reason"])
+        self.assertIn("Authorization:", result["reason"])
+        self.assertIn("Proxy-Authorization:", result["reason"])
         self.assertLessEqual(len(result["reason"]), 3000)
         self.assertNotIn("login", result["reason"].lower())
-        for secret in ("child-private-value", "bearer-private-value", "hidden-field-value", "\x1b"):
+        for secret in ("child-private-value", "private phrase", "cHJpdmF0ZTpwYXNzd29yZA==", "private-user",
+                       "private-response", "cHJveHk6c2VjcmV0", "bearer-private-value", "hidden-field-value", "\x1b"):
             self.assertNotIn(secret, result["reason"])
 
     def test_review_environment_preserves_oauth_token_without_other_claude_controls(self):
@@ -238,6 +246,13 @@ class ModelCommandTests(unittest.TestCase):
                         self.assertNotIn("saved headless command", hint.lower())
                         self.assertNotIn("child-only-provider-secret", hint)
                 self.assertNotIn("child-only-provider-secret", json.dumps(result))
+        for message in ("Quota exhausted", "Request rejected. " + "detail " * 600):
+            with self.subTest(message_size=len(message)):
+                response = {"error": {"code": "insufficient_quota", "message": message}}
+                hint = model_cli.failure_hint("codex", json.dumps(response), "Warning: authentication helper advisory", 1)
+                self.assertIn(message[:17], hint)
+                self.assertIn("quota", hint.lower())
+                self.assertNotIn("login", hint.lower())
 
     def test_review_doctor_does_not_accept_model_access_without_a_snapshot_read(self):
         self.set_client("claude")
