@@ -1,0 +1,37 @@
+bstack/package/templates/setup.md
+  s_c3b71504dbe57a::t_33a979d7ad0fe1 58,62
+bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_33a979d7ad0fe1 35-37
+bstack/release/bstack/SKILL.md
+  s_c3b71504dbe57a::t_452055a5c8ed33 36-38
+bstack/release/bstack/shared/setup-bstack/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_452055a5c8ed33 58,62
+bstack/INSTALL.md
+  s_c3b71504dbe57a::t_33a979d7ad0fe1 203-206
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_452055a5c8ed33 60,62,2348,2350,2420,2422
+bstack/package/templates/install.md
+  s_c3b71504dbe57a::t_33a979d7ad0fe1 38-40
+bstack/release/skills-sh/install-bstack/SKILL.md
+  s_c3b71504dbe57a::t_452055a5c8ed33 38-40
+bstack/package/templates/folder-install.md
+  s_c3b71504dbe57a::t_33a979d7ad0fe1 36-38
+bstack/release/bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_452055a5c8ed33 35-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d36d1ce83283ccd5a0b704b8249c7fff83fd830a",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
