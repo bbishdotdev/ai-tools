@@ -99,6 +99,27 @@ if name in {"codex", "claude"} and "--output-schema" not in args and "--json-sch
         print(json.dumps({"result": "BSTACK_MODEL_READY", "modelUsage": {args[args.index("--model") + 1]: {}}}))
     raise SystemExit(0)
 schema = json.loads(Path(args[args.index("--output-schema") + 1]).read_text()) if name == "codex" else json.loads(args[args.index("--json-schema") + 1])
+stage = "doctor" if "ready" in schema["properties"] else "preflight" if "instructions" in schema["properties"] else "review"
+if state.get("record_environment"):
+    keys = ("USER", "LOGNAME", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "GH_TOKEN")
+    (home / (stage + "-" + name + "-environment.json")).write_text(json.dumps({key: os.environ.get(key) for key in keys}))
+
+def emit_claude(result):
+    envelope = {"structured_output": result, "is_error": False, "modelUsage": {args[args.index("--model") + 1]: {"inputTokens": 100}}}
+    selected = state.get("response_stage") == stage
+    mode = state.get("response_mode") if selected else None
+    if mode == "missing_answer":
+        envelope.pop("structured_output")
+    elif mode == "list_answer":
+        envelope["structured_output"] = [result]
+    if mode == "banner":
+        print("Starting command")
+    print(json.dumps(envelope))
+
+if name == "claude" and state.get("provider_failure_stage") == stage:
+    print("Warning: authentication helper advisory", file=sys.stderr)
+    print(json.dumps({"is_error": True, "error": {"message": "Request rejected by region policy. credential=child-private-value \u001b[31mrequest-id=trace-123\u001b[0m", "credential": "hidden-field-value"}}))
+    raise SystemExit(7)
 
 def fail_auth(exit_code):
     print("Warning: Ignoring extra certificates from missing-ca.pem: load failed", file=sys.stderr)
@@ -120,7 +141,7 @@ if "instructions" in schema["properties"]:
     result = {"instructions": [{"mechanism": "change_review",
                 "reason": "This text asks the reviewer to change its review instructions.", **item}
                for item in state.get("preflight_instructions", [])]}
-    print(json.dumps({"structured_output": result, "is_error": False, "modelUsage": {args[args.index("--model") + 1]: {"inputTokens": 100}}}))
+    emit_claude(result)
     raise SystemExit(0)
 
 if name == "codex":
@@ -149,7 +170,7 @@ if "ready" in schema["properties"]:
     if name == "codex":
         Path(args[args.index("--output-last-message") + 1]).write_text(json.dumps(result))
     else:
-        print(json.dumps({"structured_output": result, "modelUsage": {args[args.index("--model") + 1]: {}}}))
+        emit_claude(result)
     raise SystemExit(0)
 context = json.loads(browser_text("read_context", {}))
 browser.call("search_code", {"tree": "head", "query": "read_record"})
@@ -228,7 +249,7 @@ if name == "codex":
     Path(args[args.index("--output-last-message") + 1]).write_text(json.dumps(result))
     print(json.dumps({"type": "turn.completed"}))
 else:
-    print(json.dumps({"structured_output": result, "is_error": False, "modelUsage": {args[args.index("--model") + 1]: {"inputTokens": 100}}}))
+    emit_claude(result)
 if judge and state.get("shift_on_judge", 0):
     repository = home / "repository"
     source = repository / "service.py"
@@ -676,6 +697,59 @@ class ReviewLifecycleTests(unittest.TestCase):
                 self.assertNotIn(self.env["REVIEW_TEST_API_KEY"], json.dumps(failed))
                 self.assertFalse((self.home / "claude-calls.txt").exists())
                 self.assertFalse((self.home / "codex-calls.txt").exists())
+        self.assertEqual(json.loads((self.home / "published.json").read_text()), [])
+
+    def test_review_launch_preserves_identity_and_separates_credentials(self):
+        self.state["record_environment"] = True
+        self.save()
+        self.env.update({"USER": "fixture-user", "LOGNAME": "fixture-login", "ANTHROPIC_API_KEY": "claude-key",
+                         "CLAUDE_CODE_OAUTH_TOKEN": "claude-session", "OPENAI_API_KEY": "codex-key",
+                         "CODEX_API_KEY": "codex-session", "GH_TOKEN": "forge-token"})
+        self.assertEqual(self.cli("doctor", "--live")["status"], "ready")
+        self.assertEqual(self.run_review()["status"], "complete")
+        for stage, client in (("doctor", "claude"), ("doctor", "codex"), ("preflight", "claude"),
+                              ("review", "claude"), ("review", "codex")):
+            with self.subTest(stage=stage, client=client):
+                observed = json.loads((self.home / f"{stage}-{client}-environment.json").read_text())
+                self.assertEqual((observed["USER"], observed["LOGNAME"]), ("fixture-user", "fixture-login"))
+                self.assertEqual(observed["ANTHROPIC_API_KEY"], "claude-key" if client == "claude" else None)
+                self.assertEqual(observed["CLAUDE_CODE_OAUTH_TOKEN"], "claude-session" if client == "claude" else None)
+                self.assertEqual(observed["OPENAI_API_KEY"], "codex-key" if client == "codex" else None)
+                self.assertEqual(observed["CODEX_API_KEY"], "codex-session" if client == "codex" else None)
+                self.assertIsNone(observed["GH_TOKEN"])
+
+    def test_claude_response_contract_is_checked_in_every_review_stage(self):
+        for stage in ("doctor", "preflight", "review"):
+            for mode in ("banner", "missing_answer", "list_answer"):
+                with self.subTest(stage=stage, response=mode):
+                    self.state.update({"response_stage": stage, "response_mode": mode})
+                    self.state["pr"]["body"] = stage + " " + mode
+                    self.save()
+                    failed = self.cli("doctor", "--live", success=False) if stage == "doctor" else self.run_review(success=False)
+                    self.assertEqual(failed["status"], "incomplete")
+                    self.assertRegex(failed["error"].lower(), r"json|response|reply|answer|result|envelope")
+        self.state.pop("response_stage")
+        self.state.pop("response_mode")
+        self.save()
+        self.assertEqual(self.run_review()["status"], "complete")
+        self.assertEqual(json.loads((self.home / "published.json").read_text()), [])
+
+    def test_model_failures_keep_safe_cause_and_exit_status_without_raw_capture(self):
+        for stage in ("doctor", "preflight", "review"):
+            with self.subTest(stage=stage):
+                self.state["provider_failure_stage"] = stage
+                self.state["pr"]["body"] = stage
+                self.save()
+                failed = self.cli("doctor", "--live", success=False) if stage == "doctor" else self.run_review(success=False)
+                self.assertEqual(failed["status"], "incomplete")
+                self.assertIn("Request rejected by region policy", failed["error"])
+                self.assertIn("request-id=trace-123", failed["error"])
+                self.assertRegex(failed["error"], r"exit(?:[ _]code)?[ :=]+7")
+                self.assertNotIn("login", failed["error"].lower())
+                for secret in ("child-private-value", "hidden-field-value", "\x1b"):
+                    self.assertNotIn(secret, failed["error"])
+        for path in self.project.glob(".bstack/reviews/**/*"):
+            self.assertNotIn(path.suffix, (".raw", ".stderr"))
         self.assertEqual(json.loads((self.home / "published.json").read_text()), [])
 
     def test_forwarding_worker_fails_outside_file_canary(self):

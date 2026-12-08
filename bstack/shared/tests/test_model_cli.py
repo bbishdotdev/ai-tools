@@ -38,6 +38,8 @@ elif client == "claude-provider-error":
     print("Warning: authentication helper advisory", file=sys.stderr)
     print(Path(__file__).with_name("failure.json").read_text())
     raise SystemExit(1)
+elif client == "claude-output":
+    print(Path(__file__).with_name("response.txt").read_text())
 elif client == "codex":
     Path(args[args.index("--output-last-message") + 1]).write_text("BSTACK_MODEL_READY")
 elif client.startswith("claude"):
@@ -150,6 +152,47 @@ class ModelCommandTests(unittest.TestCase):
         self.assertNotIn("Sign in", result["reason"])
         self.assertNotIn("certificate", result["reason"].lower())
         self.assertNotIn("fake-auth-secret", json.dumps(result))
+        self.assertIn("Not logged in", result["reason"])
+        self.assertEqual(result["exit_code"], 0)
+
+    def test_probe_requires_a_successful_claude_text_response(self):
+        self.set_client("claude", "claude-output")
+        reply = {"result": "BSTACK_MODEL_READY", "modelUsage": {"model-a": {}}}
+        cases = {
+            "banner": "Starting command\n" + json.dumps(reply),
+            "multiple_documents": json.dumps(reply) + "\n" + json.dumps(reply),
+            "list_envelope": json.dumps([reply]),
+            "missing_answer": json.dumps({"message": "BSTACK_MODEL_READY"}),
+            "list_answer": json.dumps({**reply, "result": ["BSTACK_MODEL_READY"]}),
+            "extra_answer_text": json.dumps({**reply, "result": "Answer: BSTACK_MODEL_READY"}),
+            "list_model_usage": json.dumps({**reply, "modelUsage": ["model-a"]}),
+            "invalid_error_flag": json.dumps({**reply, "is_error": 0}),
+        }
+        for name, output in cases.items():
+            with self.subTest(response=name):
+                (self.project / "response.txt").write_text(output)
+                result = model_cli.probe(self.project, "claude", "model-a")
+                self.assertEqual(result["status"], "failed", result)
+                self.assertRegex(result["reason"].lower(), r"json|response|reply|answer|result|envelope")
+        (self.project / "response.txt").write_text(json.dumps(reply))
+        self.assertEqual(model_cli.probe(self.project, "claude", "model-a")["status"], "passed")
+
+    def test_probe_preserves_a_bounded_safe_provider_cause(self):
+        self.set_client("claude", "claude-provider-error")
+        message = ("Request rejected by region policy. "
+                   "credential=child-private-value Authorization: Bearer bearer-private-value "
+                   "\x1b[31mrequest-id=trace-123\x1b[0m\n" + "extra detail " * 800)
+        response = {"is_error": True, "error": {"message": message, "credential": "hidden-field-value"}}
+        (self.project / "failure.json").write_text(json.dumps(response))
+        result = model_cli.probe(self.project, "claude", "model-a")
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["exit_code"], 1)
+        self.assertIn("Request rejected by region policy", result["reason"])
+        self.assertIn("request-id=trace-123", result["reason"])
+        self.assertLessEqual(len(result["reason"]), 3000)
+        self.assertNotIn("login", result["reason"].lower())
+        for secret in ("child-private-value", "bearer-private-value", "hidden-field-value", "\x1b"):
+            self.assertNotIn(secret, result["reason"])
 
     def test_review_environment_preserves_oauth_token_without_other_claude_controls(self):
         token = "fake-oauth-token-for-review"
