@@ -408,7 +408,8 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual(self.files(), before)
 
     def test_doctor_with_model_helper_can_run_twice_without_mutating_installed_package(self):
-        shutil.copyfile(BSTACK / "shared/model_cli.py", self.capsule / "shared/model_cli.py")
+        for name in ("model_cli.py", "cli_output.py"):
+            shutil.copyfile(BSTACK / "shared" / name, self.capsule / "shared" / name)
         wayfinder = self.capsule / "workspace/wayfinder"
         wayfinder.mkdir(parents=True)
         shutil.copyfile(BSTACK / "workspace/wayfinder/__init__.py", wayfinder / "__init__.py")
@@ -835,14 +836,24 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.files(), before)
 
     def test_host_skill_collision_reports_symlink_destination_without_mutation(self):
-        existing = self.write("skills/unslop/SKILL.md", "Project skill\n")
-        (self.project / ".claude").mkdir()
-        (self.project / ".claude/skills").symlink_to("../skills")
-        before = self.files()
-        result = self.run_cli("setup", "--hosts", "claude", success=False)
-        self.assertEqual(self.files(), before)
-        self.assertIn(str(self.project / ".claude/skills/unslop"), result.stderr)
-        self.assertIn(str(existing.parent), result.stderr)
+        for kind in ("directory", "cyclic-link"):
+            with self.subTest(kind=kind):
+                self.project = self.root / kind
+                self.project.mkdir()
+                existing = self.project / "skills/unslop"
+                existing.parent.mkdir()
+                if kind == "directory":
+                    self.write("skills/unslop/SKILL.md", "Project skill\n")
+                else:
+                    existing.symlink_to("unslop")
+                (self.project / ".claude").mkdir()
+                (self.project / ".claude/skills").symlink_to("../skills")
+                before = self.files()
+                result = self.run_cli("setup", "--hosts", "claude", success=False)
+                self.assertEqual(self.files(), before)
+                error = json.loads(result.stderr)["error"]
+                self.assertIn(str(self.project / ".claude/skills/unslop"), error)
+                self.assertIn(str(existing), error)
 
     def test_malformed_host_config_preflights_without_partial_mutation(self):
         self.run_cli("setup")
