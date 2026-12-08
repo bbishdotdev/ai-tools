@@ -216,7 +216,7 @@ def state_read(project):
 
 
 def display_path(path):
-    resolved = path.resolve()
+    resolved = Path(os.path.realpath(path))
     return str(path) if path == resolved else f"{path} (resolved to {resolved})"
 
 
