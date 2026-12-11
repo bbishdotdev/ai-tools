@@ -255,6 +255,7 @@ class AttributionTests(unittest.TestCase):
         runner = self.root / "plugins.mjs"
         runner.write_text('''import { readFileSync } from "node:fs"
 import { execFileSync } from "node:child_process"
+import { fileURLToPath, pathToFileURL } from "node:url"
 const input = JSON.parse(readFileSync(process.argv[2], "utf8"))
 const plugin = await import(input.plugin)
 const callbacks = {}
@@ -262,8 +263,9 @@ const command = input.command
 let changed
 if (input.kind === "amp") {
   plugin.default({
+    system: { workspaceRoot: pathToFileURL(input.cwd).href },
     on: (name, callback) => { callbacks[name] = callback },
-    helpers: { shellCommandFromToolCall: event => ({command: event.input.cmd}) },
+    helpers: { filePathFromURI: fileURLToPath, shellCommandFromToolCall: event => ({command: event.input.cmd}) },
   })
   const result = await callbacks["tool.call"](
     {tool:"Bash",input:{cmd:command,keep:"preserved"},thread:{id:"session"},toolUseID:"call"},
@@ -285,6 +287,7 @@ if (input.kind === "amp") {
   changed = args.command
 } else {
   await plugin.default.setup({
+    location: { directory: input.cwd },
     tool:{hook:async (name, callback) => {callbacks[name]=callback}},
     session:{context:async () => [
       {type:"assistant",id:"message",model:{providerID:"provider",id:"plugin-model"},content:[{type:"tool",id:"call"}]},
