@@ -187,7 +187,7 @@ class ModelCommandTests(unittest.TestCase):
                    "headers={'Proxy-Authorization': 'Basic cHJveHk6c2VjcmV0'}\n"
                    "Bearer bearer-private-value\n"
                    "\x1b[31mrequest-id=trace-123\x1b[0m\n" + "extra detail " * 800)
-        response = {"is_error": True, "error": {"message": message, "credential": "hidden-field-value"}}
+        response = {"is_error": True, "errors": [{"message": message, "credential": "hidden-field-value"}]}
         (self.project / "failure.json").write_text(json.dumps(response))
         result = model_cli.probe(self.project, "claude", "model-a")
         self.assertEqual(result["status"], "failed")
@@ -228,10 +228,15 @@ class ModelCommandTests(unittest.TestCase):
             ({"type": "connection_error", "message": "connect ECONNREFUSED"}, r"connect|network"),
             ({"type": "api_error", "message": "getaddrinfo ENOTFOUND"}, r"dns|network|connect"),
             ({"type": "unexpected_error", "message": "Unidentified failure in build1401"}, r"failed|could not finish"),
+            (["Quota exhausted. credential=child-only-provider-secret"], r"quota|credit|billing"),
+            ([{"code": "insufficient_quota", "status": 429, "message": "Request rejected",
+               "metadata": {"message": "child-only-provider-secret"}}, "request-id=trace-list", 7,
+              {"details": "child-only-provider-secret"}], r"(?s)quota.*429.*request rejected.*request-id=trace-list"),
         )
         for error, expected in cases:
             with self.subTest(error=error):
-                response = {"is_error": True, "error": {**error, "credential": "child-only-provider-secret"}}
+                response = {"is_error": True, "errors": error} if isinstance(error, list) else {
+                    "is_error": True, "error": {**error, "credential": "child-only-provider-secret"}}
                 (self.project / "failure.json").write_text(json.dumps(response))
                 result = model_cli.probe(self.project, "claude", "model-a")
                 self.assertEqual(result["status"], "failed")
