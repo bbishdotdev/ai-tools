@@ -1,0 +1,19 @@
+bstack/github/tests/test_attribution.py
+  s_c3b71504dbe57a::t_4e0dc14c37c3fe 258,266,268,290
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "132727ac129a82c6c2ecc401c7274463ab79c715",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
