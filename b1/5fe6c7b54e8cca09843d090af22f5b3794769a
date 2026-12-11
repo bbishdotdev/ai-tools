@@ -1,0 +1,23 @@
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_de41738447f737 1155,1157,1275,1277
+bstack/release/bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_de41738447f737 187-188,190
+bstack/release/bstack/engineering/review-pr/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_de41738447f737 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b15fe6c7b54e8cca09843d090af22f5b3794769a",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
