@@ -1,0 +1,53 @@
+bstack/github/tests/test_review.py
+  s_c3b71504dbe57a::t_f9d8881a43cc8d 149-150,185,690-691,696,698
+  s_c3b71504dbe57a::t_c17ff2041f0488 282-286,411-420
+  s_c3b71504dbe57a::t_e3f443b7716607 722
+  s_c3b71504dbe57a::t_997494bd89af99 145-146,823-824,826,828
+  s_c3b71504dbe57a::t_27fa78c6eb7540 296,307-308,635
+  s_c3b71504dbe57a::t_0a40c9228f72e9 385-390
+  s_c3b71504dbe57a::t_8b49d8c22dc3b5 391-392,395-396
+  s_c3b71504dbe57a::t_e740bf42c58a7c 351-362
+bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_b76be564149ab5 83,135-138,140
+bstack/engineering/review-pr/SKILL.md
+  s_c3b71504dbe57a::t_d56985ec43701a 26-28
+bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_408ca65e5a760e 11,25-26,32,164-179,183,185-195,207-208,210,214,218-220,222-224,231,263-271,275-283,288,298,328,383,415-416,422-423,463-464,530,545
+  s_c3b71504dbe57a::t_8b49d8c22dc3b5 180-182,184,221,225-230,241-242
+  s_c3b71504dbe57a::t_c125444949b3d5 272-274
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_c3b71504dbe57a::t_d56985ec43701a 20-23,28
+bstack/engineering/review-pr/scripts/preflight.py
+  s_c3b71504dbe57a::t_52cabe41c0e4b8 2,20,45-46,104-110,112-113,116,120,122-132,134-137,139,141-142,144-147,149-174,178-180,188,207,209,212-213,216-231
+  s_c3b71504dbe57a::t_e35ab5c9ee505d 47-48,138,175-177
+  s_c3b71504dbe57a::t_e3f443b7716607 3,65,121,214-215
+  s_c3b71504dbe57a::t_690de6498b8536 111,114-115,117-119,133,140,143,148
+bstack/github/tests/test_reviewer_cli.py
+  s_c3b71504dbe57a::t_8b49d8c22dc3b5 38
+  s_c3b71504dbe57a::t_2451814a997e6d 48,57-58
+bstack/engineering/review-pr/scripts/reviewer_cli.py
+  s_c3b71504dbe57a::t_8b49d8c22dc3b5 24-25,59-60
+  s_c3b71504dbe57a::t_b76be564149ab5 1-2
+  s_c3b71504dbe57a::t_01692f46713fad 20-21,26-27,49-51,53-55,69-72,74-75
+  s_c3b71504dbe57a::t_f9d8881a43cc8d 22-23,56-58,61-68,73
+  s_c3b71504dbe57a::t_e35ab5c9ee505d 52
+bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_c125444949b3d5 84
+  s_c3b71504dbe57a::t_d56985ec43701a 85-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "330a95d9ec49037bb42610e69423cda4daf49fce",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
