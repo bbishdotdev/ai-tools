@@ -176,7 +176,7 @@ def fetch_snapshot(directory, state, prior_head=None):
     target, pr = state["target"], state["pr"]
     remote = f"https://{target['host']}/{target['repo']}.git"
     for ref in (pr["base"]["sha"], f"refs/pull/{target['number']}/head"):
-        git(repository, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags", remote, ref)
+        git(repository, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags", "--no-auto-maintenance", remote, ref)
     git(repository, "cat-file", "-e", pr["head"]["sha"] + "^{commit}")
     git(repository, "cat-file", "-e", pr["base"]["sha"] + "^{commit}")
     if prior_head:
@@ -184,7 +184,7 @@ def fetch_snapshot(directory, state, prior_head=None):
             git(repository, "cat-file", "-e", prior_head + "^{commit}")
         except ReviewError:
             try:
-                git(repository, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags", remote, prior_head)
+                git(repository, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags", "--no-auto-maintenance", remote, prior_head)
             except ReviewError:
                 prior_head = None
     return repository, prior_head

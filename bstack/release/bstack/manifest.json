@@ -1240,9 +1240,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/host.py",
-      "sha256": "ea1903504a0228a5019aee9e609ed3ee5005c1a20f845be71d0d2a04039642bb",
+      "sha256": "bfb0de3ede8b13db6f604ed8fca69069631f66e1ffcbd03778e908605a8a99ca",
       "source": "bstack/engineering/review-pr/scripts/host.py",
-      "source_sha256": "ea1903504a0228a5019aee9e609ed3ee5005c1a20f845be71d0d2a04039642bb",
+      "source_sha256": "bfb0de3ede8b13db6f604ed8fca69069631f66e1ffcbd03778e908605a8a99ca",
       "transforms": []
     },
     {
