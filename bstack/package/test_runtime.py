@@ -62,7 +62,7 @@ class RuntimeTests(unittest.TestCase):
         for template in ("opencode-plugin.js", "opencode-plugin-v2.js", "amp-plugin.ts"):
             shutil.copyfile(BSTACK / "shared/router" / template, root / "runtime" / template)
         shutil.copyfile(BSTACK / "shared/github/pr_guard.py", root / "shared/github/pr_guard.py")
-        for name in ("attribution.py", "attribution_hosts.py", "bridge.py"):
+        for name in ("attribution.py", "attribution_hosts.py", "bridge.py", "review_actions.py"):
             shutil.copyfile(BSTACK / "shared/github" / name, root / "shared/github" / name)
         shutil.copyfile(BSTACK / "shared/references/verification-policy.md", root / "shared/references/verification-policy.md")
         (root / "shared/router/WORKFLOW.md").write_text("# Fixture router\n")
