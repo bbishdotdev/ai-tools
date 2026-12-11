@@ -184,8 +184,10 @@ def consent_required(project, pr_url, config, fresh, output, assessment, reason=
             "--allow-large-pr", assessment["head"], "--config", str(config_path)]
     if fresh:
         args.append("--fresh")
+    reason = reason or "This review is large and may take more time and model usage. Review the file, line and byte counts before continuing."
+    reason += " The safety check reads large PRs in separate batches and may miss malicious instructions split between them."
     outcome = {"status": "consent_required", "run": str(output), "workload": assessment,
-               "reason": reason or "This review is large and may take more time and model usage. Review the file, line and byte counts before continuing.",
+               "reason": reason,
                "next_step": "Ask the requester whether to proceed, then run: " + shlex.join(args)}
     write_json(output / "workload.json", outcome)
     return outcome
