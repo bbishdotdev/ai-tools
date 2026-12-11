@@ -195,7 +195,9 @@ class InstalledPackageTests(unittest.TestCase):
         self.save_manifest()
         self.wrapper = self.project / '.agents/skills/how/SKILL.md'
         self.wrapper.parent.mkdir(parents=True)
-        self.wrapper.write_text('---\nname: how\ndisable-model-invocation: true\n---\nRead ' + str(self.bundle / 'engineering/how/INSTRUCTIONS.md'))
+        self.wrapper.write_text('---\nname: how\ndisable-model-invocation: true\n---\n'
+                                'Read [how](../../../.bstack/package/engineering/how/INSTRUCTIONS.md) and '
+                                '[policy](../../../.bstack/package/shared/router/WORKFLOW.md).\n')
         policy = self.wrapper.parent / 'agents/openai.yaml'
         policy.parent.mkdir()
         policy.write_text('policy:\n  allow_implicit_invocation: false\n')
@@ -223,6 +225,13 @@ class InstalledPackageTests(unittest.TestCase):
         failures = inspect_bindings(self.project, self.bundle, ['claude'])['failures']
         self.assertIn('invalid public binding: how', failures)
         self.assertIn('invalid host binding: claude/how', failures)
+
+    def test_bindings_reject_absolute_and_missing_references(self):
+        original = self.wrapper.read_text()
+        for target in (str(self.bundle / 'engineering/how/INSTRUCTIONS.md'), '../../../missing.md'):
+            with self.subTest(target=target):
+                self.wrapper.write_text(original.replace('../../../.bstack/package/engineering/how/INSTRUCTIONS.md', target))
+                self.assertIn('invalid public binding: how', inspect_bindings(self.project, self.bundle, [])['failures'])
 
     def test_extra_public_skill_and_mode_change_fail_integrity(self):
         extra = self.bundle / 'engineering/principles/example/SKILL.md'
@@ -292,6 +301,19 @@ class InstalledPackageTests(unittest.TestCase):
         self.assertFalse(result['passed'])
         self.assertFalse(result['checks']['no_receipt_source_read'])
         self.assertIn('.bstack/config.json', json.dumps(result['tool_accesses']))
+
+    def test_auto_off_requires_removing_relative_router_binding(self):
+        (self.project / '.bstack/config.json').write_text('{"auto": false}')
+        instructions = self.project / '.bstack/instructions.md'
+        response = {'type': 'result', 'session_id': 'test-session',
+                    'result': '{"advice": ["Inspect the form"], "receipt": null}'}
+        for text, passed in (('Use `.bstack/package/shared/router/WORKFLOW.md` as the engineering router.', False),
+                             ('Use ordinary project guidance.', True)):
+            with self.subTest(text=text):
+                instructions.write_text(text)
+                with patch.object(installation.verify, 'process', return_value=(0, json.dumps(response))):
+                    result = probe('claude', 'claude', self.project, self.bundle, self.project / str(passed), 'default-off')
+                self.assertEqual(result['checks']['no_router_binding'], passed)
 
     def test_emitted_and_attached_hook_does_not_replace_model_echo(self):
         def process(argv, folder, env, timeout, stdin):

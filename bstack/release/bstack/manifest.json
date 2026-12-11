@@ -2538,9 +2538,9 @@
     {
       "mode": 420,
       "path": "shared/verify-bstack/scripts/installation.py",
-      "sha256": "b30514696f5c07c032df67d2fbfb2ebd80257c07ac7d5b95af2629df55af8173",
+      "sha256": "632e14612c1871e59de7cb26695fd829e8be2d33b91a5ddd593fc0571813805d",
       "source": "bstack/shared/skills/verify-bstack/scripts/installation.py",
-      "source_sha256": "b30514696f5c07c032df67d2fbfb2ebd80257c07ac7d5b95af2629df55af8173",
+      "source_sha256": "632e14612c1871e59de7cb26695fd829e8be2d33b91a5ddd593fc0571813805d",
       "transforms": []
     },
     {

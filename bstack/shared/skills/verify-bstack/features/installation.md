@@ -29,6 +29,14 @@ Each method must deliver the same canonical package manifest and hashed files un
 
 The packaged installation driver also runs from a transferred canonical package for offline checks. Folder checks also work from a complete transferred package. Archive distributor checks require the full release including its transport archive. Suppress Python bytecode writes before importing its helpers so verification does not mutate the integrity-checked package.
 
+## Shared repository installation
+
+Every selected method also commits exactly the paths returned in setup's `sharing.shared_paths`, clones the repository to a different location, and removes the original checkout. The staged distributor is already gone. The offline fixture includes a symlinked skill directory and an instruction-file alias so the clone exercises shared paths beyond their default locations.
+
+Require every public wrapper to use relative Markdown links that resolve from its physical directory into the cloned package. Check the complete public catalog and require `bstack-setup` as the only setup entry. The clone must contain neither the original checkout path nor synthetic private fixture data. Local interpreter preferences, model CLI configuration, and work records must remain untracked and absent from the clone.
+
+Without running setup in the clone, run its installed doctor and each selected host's hook command with `--probe` from a nested working directory. Clear inherited project-directory hints for these checks. Require the expected host result, a clean Git checkout, and no local interpreter file created by these checks. These checks prove portable files and command startup. Host discovery, trust, and model behavior still need live evidence.
+
 ## Live CLI behavior
 
 Add `--live` only when model usage is authorized. The verifier discovers installed Codex, Claude Code, Cursor, and Grok CLIs. An explicit missing client is an error; otherwise unavailable clients are not selected. `--live-method offline` uses the offline-installed project; choose `folder-symlink`, `folder-copy`, `symlink`, or `copy` to drive another selected method.
@@ -37,7 +45,7 @@ Use `--phases direct manual` for focused entry checks; the full suite also exerc
 
 The probes are read-only. They classify example tasks, read per-turn fixture values, and report a router-specific policy. They do not implement the examples or execute full engineering workflows.
 
-1. Run setup and doctor for every installed project after removing the staged release. Verify all public bindings and host links, then require `hook_commands.status` to pass. Those probes start the actual selected commands, including Claude's private launchers, without receipts or reminder state. They do not prove native loading or trust.
+1. Run setup and doctor for every installed project after removing the staged release, then complete the shared-clone recipe above. Verify all public bindings and host links, then require `hook_commands.status` to pass. Those probes start the actual selected portable commands without receipts or reminder state. Drive the following live checks from the clone.
 2. Invoke `how` directly and observe successful reads of the packaged skill and bstack policy without loading the upstream router or delegating. Separately invoke manual Poteto Mode and observe its installed-router read. Explicitly turn auto off, then check a fresh ordinary engineering prompt: no router read or routing-hook receipt.
 3. Enable automatic mode twice. Run a fresh turn and a resumed turn with different routing cases and unique file values. Require session continuity, successful current fixture reads, the correct bstack policy, and a current native hook receipt when supported and trusted.
 4. Disable twice and run another fresh engineering prompt. Check that automatic bindings and receipts are absent while normal advice remains available.
@@ -52,7 +60,7 @@ Runtime tests also exercise a chosen virtual environment against a broken `pytho
 
 The baseline lifecycle is exercised through the installed CLI: new and existing instruction files receive the bundled rules regardless of auto mode, upgrades replace only the owned block, and uninstall preserves surrounding project guidance. Exact older pointer-only blocks migrate without ownership state. Project text can be added outside the block; changing or removing the block itself must fail `doctor` and setup without mutation. These checks simulate instruction edits, not a live host's native init or model adherence to the rules.
 
-Ignore-policy checks distinguish the stable private-data block from shared generated-path rules. Exchange policy between already-installed checkouts with different hosts, then exercise setup, upgrade, mode changes, and read-only doctor. Verify a released controller still recognizes its original block, and new setup migrates the earlier expanded-block layout. Use real linked worktrees and a folder initialized with Git after setup. Shared visibility exceptions must survive another checkout's setup; uninstall retains shared policy, and a failed write rolls back policy and bindings together.
+Ignore-policy checks allow the shared package and configuration while keeping runtime work and local preferences private. Exchange policy between already-installed checkouts with different hosts, then exercise setup, upgrade, mode changes, and read-only doctor. Verify migration from released ignore blocks, and preserve unrelated visibility exceptions. Use real linked worktrees and a folder initialized with Git after setup. A failed write must roll back policy and bindings together. Upgrade checks remove owned `setup-bstack` bindings while preserving unrelated project guidance; only `bstack-setup` remains public.
 
 The parent-workspace case is separate: install BStack in a parent, enable auto there, and confirm a child Git repo still reports `not_configured`. Run the parent package's `setup --project <child-repo>` to copy and bind that exact package in the child, then use the child's controller for `auto on` and `doctor`. Assert Claude's child skill binding and hook reminder point to the child package. This verifies installation and hook output, not whether Claude desktop follows the reminder in a live conversation.
 
