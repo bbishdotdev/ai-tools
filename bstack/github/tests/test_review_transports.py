@@ -190,6 +190,43 @@ class MCPReviewTests(unittest.TestCase):
         self.assertIsNotNone(result, stderr)
         return result
 
+    def test_runtime_writer_override_preserves_assessment_and_retries_rejected_method(self):
+        self.settings("codex")
+        config_path = self.project / ".bstack/review.json"
+        config = json.loads(config_path.read_text())
+        config["github"].update(transport="cli", routes={"read": "mcp"})
+        config_path.write_text(json.dumps(config))
+        outcome = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", "--no-gh")
+        directory = Path(outcome["run"])
+        assessment = (directory / "result.json").read_bytes()
+        calls_before = [json.loads(line) for line in (self.home / "events.jsonl").read_text().splitlines()]
+        self.reject = "HTTP 422: write rejected"
+        failure = self.bridge_cli("publish", "--run", str(directory), "--write", "--route", "review=mcp", success=False)
+        self.assertIn("422", failure["error"])
+        journal = json.loads((directory / "publication.json").read_text())
+        self.assertEqual(journal["actions"][0]["attempt"]["method"], "mcp")
+        self.assertEqual(journal["actions"][0]["status"], "rejected")
+        launcher = self.home / "bin/gh"
+        launcher.write_text("#!" + sys.executable + "\n" + lifecycle.FAKE_HOST)
+        launcher.chmod(0o755)
+        self.reject = None
+        denied = self.bridge_cli("publish", "--run", str(directory), "--write", "--route", "review=gh-rest",
+                                 "--allow-method", "gh-rest", "--exclude-method", "gh-rest", success=False)
+        self.assertIn("excluded", denied["error"])
+        written = self.bridge_cli("publish", "--run", str(directory), "--write", "--route", "review=gh-rest", "--allow-method", "gh-rest")
+        self.assertEqual(written["status"], "published")
+        self.assertEqual((directory / "result.json").read_bytes(), assessment)
+        journal = json.loads((directory / "publication.json").read_text())
+        action = journal["actions"][0]
+        self.assertEqual(action["attempt"]["method"], "gh-rest")
+        self.assertEqual(action["attempts"][0]["method"], "mcp")
+        self.assertEqual(len(action["attempt"]["request_digest"]), 64)
+        self.assertEqual(action["attempt"]["actor"], journal["actor"])
+        calls_after = [json.loads(line) for line in (self.home / "events.jsonl").read_text().splitlines()]
+        self.assertEqual([item for item in calls_before if item["name"] in {"codex", "claude"}],
+                         [item for item in calls_after if item["name"] in {"codex", "claude"}])
+        self.assertEqual(self.bridge_cli("publish", "--run", str(directory), "--write", "--route", "review=mcp")["status"], "already_published")
+
     def test_complete_review_publish_and_retry_without_gh_for_both_profiles(self):
         self.accept_policy("# Project PR policy\n\n## Review focus\n\n- Check record access.\n")
         (self.repo / "service.py").write_text("def read_record(user):\n    return checked_record(user)\n")
@@ -342,6 +379,12 @@ class MCPReviewTests(unittest.TestCase):
         config.write_text('{}')
         parsed = configuration(self.project, overrides={"transport": "mcp", "mcp_profile": "codex"})
         self.assertEqual(parsed["source"], {"kind": "local", "repository": str(self.project)})
+        with self.assertRaisesRegex(lifecycle.ReviewError, "excluded gh"):
+            configuration(self.project, overrides={"no_gh": True, "source": "cli"})
+        config.write_text(json.dumps({"source": {"kind": "cli"}}))
+        with self.assertRaisesRegex(lifecycle.ReviewError, "excluded gh"):
+            configuration(self.project, overrides={"no_gh": True})
+        config.write_text('{}')
         result = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", "--transport", "mcp", "--mcp-profile", "codex", success=False)
         self.assertIn("complete pinned base/head history", result["error"])
         events = [json.loads(line) for line in (self.home / "events.jsonl").read_text().splitlines()]

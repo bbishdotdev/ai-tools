@@ -119,6 +119,16 @@ def valid_publication(request):
         elif operation != "body":
             return False
     prefix = "mcp__codex_apps__github_" if codex else f"mcp__{binding['server']}__"
+    attempt = state.get("lastMutation", {})
+    if "method" in attempt:
+        if (attempt["method"] != "mcp" or attempt.get("profile") != binding["profile"]
+                or attempt.get("server") != binding["server"]
+                or attempt.get("target") != {"host": bundle["host"], "repo": bundle["repo"], "head": read_payload(directory / "scan.json")["target"]["head"]["sha"]}):
+            return False
+        compiled = {"tool": prefix + suffix, "arguments": expected, "binding": binding}
+        expected_digest = hashlib.sha256(json.dumps(compiled, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+        if attempt.get("requestDigest") != expected_digest:
+            return False
     return request["tool"] == prefix + suffix and request["arguments"] == expected
 
 

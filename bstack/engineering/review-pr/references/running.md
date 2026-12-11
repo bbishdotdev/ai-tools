@@ -2,13 +2,13 @@
 
 Requires Python 3.11+, Git, an authenticated GitHub connection for the PR's host, and the selected model CLIs on macOS or Linux. The model runners support Claude Code and Codex; process and file locking require a POSIX host. The calling agent can use another host, but Cursor and Grok are not review execution adapters. No Wayfinder workspace, tracker, or skills.sh connection is required.
 
-Reviewer sessions have no MCP connection and need no OS worker or extra system packages for static review. The controller uses the selected CLI, REST or MCP connection for GitHub API operations. BStack copies the pinned base, head, and target trees into a private temporary directory with the PR context and its review policy, then starts each reviewer CLI there. Reviewers search and read the full repository, including unchanged callers, with their own read-only tools. Snapshot extraction reads raw Git objects in a batch per distinct commit. It preserves committed bytes without checkout or archive transformations and leaves symlinks inactive.
+Reviewer sessions have no MCP connection and need no OS worker or extra system packages for static review. The controller selects a permitted GitHub method for each API operation. BStack copies the pinned base, head, and target trees into a private temporary directory with the PR context and its review policy, then starts each reviewer CLI there. Reviewers search and read the full repository, including unchanged callers, with their own read-only tools. Snapshot extraction reads raw Git objects in a batch per distinct commit. It preserves committed bytes without checkout or archive transformations and leaves symlinks inactive.
 
 Claude roles get `Read`, `Grep`, and `Glob` in `dontAsk` mode, where Claude Code denies reads outside the working directory. Codex roles run with `--sandbox read-only`, which blocks writes and network access but lets Codex run read-only commands and read files your user can read. BStack adds no sandbox of its own. It checks that the PR belongs to the project's repository; whether a given PR is safe to review on this machine is your call. Run `doctor --live` to check the launches and actual model logins. Custom launchers use the shared configuration below.
 
 ## GitHub connection and source
 
-Save connection and source preferences in the project's private `.bstack/review.json`. This example selects the Codex GitHub connector and existing local Git objects:
+The calling agent inspects available GitHub capabilities and selects permitted methods. Users do not need to configure a route for every operation. Reusable preferences can live in the project's private `.bstack/review.json`. This example selects the Codex GitHub connector and existing local Git objects:
 
 ```json
 {
@@ -16,25 +16,33 @@ Save connection and source preferences in the project's private `.bstack/review.
     "transport": "mcp",
     "mcp_profile": "codex",
     "mcp_server": "github",
-    "bridge_timeout": 180
+    "bridge_timeout": 180,
+    "routes": {"read": "mcp"}
   },
   "source": {"kind": "local"}
 }
 ```
 
-| Connection | Requirements |
+| Method | Requirements |
 | --- | --- |
-| `cli` | Authenticated `gh` for the selected host. This remains the default. |
-| `rest` | An existing `GH_TOKEN` or `GITHUB_TOKEN`. Enterprise hosts can use `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN`. The client does not read gh's credential store. |
+| `cli` | Authenticated `gh` for the selected host. This remains the default and uses the existing review API bindings. |
+| `gh-rest` or `gh-graphql` | Official REST or GraphQL operations through `gh api`, using gh's existing host authentication. |
+| `rest` or `graphql` | Direct official API requests with an existing `GH_TOKEN` or `GITHUB_TOKEN`. Supported enterprise hosts can use `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN`. The client does not read gh's credential store. |
 | `mcp` | A live host bridge and an authenticated supported connection. Profile `github` uses the official GitHub MCP tools and the configured `mcp_server` name. Profile `codex` uses the Codex GitHub connector on github.com. |
 
-`doctor` and `run` accept `--transport`, `--mcp-profile`, `--mcp-server`, and `--bridge-timeout` overrides. Inspect the connected tools before dispatching their exact requests through the [host bridge](../../to-pr/references/host-bridge.md). Required metadata, discussion, checks, policy reads and publication operations must be available. Incomplete pagination or an unsupported operation stops the affected step; the runner does not substitute empty evidence or switch connections after a denial.
+`--transport` sets the default method. Repeatable `--route OP=METHOD` options on `doctor`, `run` and `publish` choose individual operations. Reads use their operation override, then `read`, then the default. Writes use their operation override or the default. Read operations include `metadata`, `inventory`, `comments`, `reviews`, `inline`, `checks`, `policy` and `actor`. Write operations are `review`, `reply`, `comment` and `reaction`. A configured route may also name an MCP binding, such as `{"method":"mcp","profile":"github","server":"work"}`.
 
-Git source acquisition is separate from the API connection:
+Honor explicit exclusions. `--no-gh` excludes `cli`, `gh-rest` and `gh-graphql`; repeatable `--exclude-method METHOD` excludes individual methods. Saved exclusions use `github.exclude_methods`. Select local or ordinary Git source for a no-gh run. `doctor`, `run` and `publish` accept `--mcp-profile`, `--mcp-server`, and `--bridge-timeout` overrides. `--read-transport` aliases `--route read=METHOD`; conflicting choices fail. Doctor checks local dependencies for the selected review reads and source, not publication-only methods.
+
+When current instructions and the environment permit a previously excluded method, repeat `--allow-method METHOD` to remove its inherited exclusion. Current `--no-gh` or `--exclude-method METHOD` still wins, and selecting a route alone never removes an exclusion. On `publish`, this changes execution preferences without modifying `result.json` or rerunning models. The caller must select the override explicitly; it does not grant permission to bypass a policy restriction.
+
+Inspect actual tool schemas and use targeted, nonmutating capability checks before dispatch. A supported binding does not prove authentication or server availability. Dispatch MCP requests unchanged through the [host bridge](../../to-pr/references/host-bridge.md). Required metadata, discussion, checks and policy reads must be complete before models start. Incomplete pagination or an unsupported operation stops the affected step; never substitute empty evidence. The agent can choose another permitted method once any prior effect is known, while preserving actual policy restrictions.
+
+Git source acquisition is separate from the API connection. Source defaults to `cli` when the default method is `cli` and that method is allowed; otherwise it defaults to `local`:
 
 | Source | Behavior |
 | --- | --- |
-| `local` | Uses the project's existing Git objects, or the local path in `source.repository`. This is the default for MCP and REST. Missing required commits or history stop the run without a network fetch. |
+| `local` | Uses the project's existing Git objects, or the local path in `source.repository`. Missing required commits or history stop the run without a network fetch. |
 | `git` | Fetches objects in bulk using ordinary Git credentials. It does not insert a gh credential helper. |
 | `cli` | Fetches objects using `gh auth git-credential`. This preserves the default source behavior for the CLI connection. |
 
@@ -44,7 +52,13 @@ Use `--source` and `--source-repo` to override source settings for a run. For `g
 python3 /absolute/skill-directory/scripts/review.py run --project /path/to/project --pr https://github.com/owner/repo/pull/123 --transport mcp --mcp-profile codex --source local
 ```
 
-Keep this process alive while dispatching bridge requests. The run records its resolved connection and source settings. Consent continuations, automatic follow-ups and `publish --run ...` retain those settings; publication does not revert to the CLI default. Changing either setting requires a new assessment. Package doctor reads the saved settings and does not require gh for an MCP connection with local source. A passing model doctor does not certify GitHub permissions or a complete MCP workflow.
+Keep this process alive while dispatching bridge requests. The run records its connection and source preferences for continuations and follow-ups. Publication starts from those preferences and accepts current operation overrides. Changing a publication method does not rewrite `result.json`, change its assessment digest or require another model review. Source, model or review-policy changes still require a new assessment. A passing model doctor does not certify GitHub permissions or a complete MCP workflow.
+
+When permitted, publication can keep MCP reads and use gh's authenticated APIs for individual writes:
+
+```sh
+python3 /absolute/skill-directory/scripts/review.py publish --project /path/to/project --run /absolute/run-directory --write --route read=mcp --route review=gh-graphql --route reply=gh-rest
+```
 
 ## Roles
 
@@ -159,4 +173,4 @@ Only unique new blockers cause a new request-changes event. Agreement with an ex
 
 When GitHub disallows a review event for the acting account, report the supported comment and intended verdict separately. An incomplete result cannot approve. If the PR moves again after three passes, the runner posts one comment-only review with the consolidated findings, the reviewed commit, and a clear warning that the latest changes were not checked. It does not approve, request changes, or issue reactions and thread replies from that stale snapshot. Required CI and repository merge policy remain separate from the model's judgment. The runner never merges a PR or changes branch protection.
 
-Writes are recorded action by action against the reviewed result and selected connection. A rejected write stops the sequence with its diagnostic. Resolve the restriction before retrying; no alternate connection is selected automatically. After an uncertain response, retry the same run so the runner can reconcile already-posted reactions, replies and reviews. An MCP tool's success or returned ID alone does not complete an action; the runner reads back its author, exact body and destination, plus review event and commit where applicable. Don't manually post the body again. If a PR changes after an action was sent, publication stops rather than starting a new review in the middle of that batch. A final freshness check reduces concurrent duplicates, but there is no cross-machine lock or guarantee of exactly-once model execution or publication.
+Writes are recorded action by action against the immutable reviewed result. Each attempt records its selected method, actor, target and outcome. The original publication actor must match every selected writer. After a known rejection or a reconciled effect, the agent may choose another permitted method with `publish --route OP=METHOD`. An actual policy denial does not authorize evasion. After an uncertain response, use the same run so the runner can reconcile already-posted reactions, replies and reviews before another dispatch. Reconciliation must use permitted methods; a saved attempt cannot reactivate an excluded method. A tool's success or returned ID alone does not complete an action; the runner validates the returned or read-back author, exact body and destination, plus review event and commit where applicable. Don't manually post the body again. If a PR changes after an action was sent, publication stops rather than starting a new review in the middle of that batch. A final freshness check reduces concurrent duplicates, but there is no cross-machine lock or guarantee of exactly-once model execution or publication.

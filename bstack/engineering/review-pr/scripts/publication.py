@@ -372,14 +372,31 @@ def publish_result(result, directory, github, write):
             visible = item["visible_body"] + "\n\n" + item["marker"]
             receipt = "" if result.get("stale_exhausted") else public_receipt({**result, "publication_echoes": echoes(journal)}, visible)
             item["body"] = visible + ("\n\n" + receipt if receipt else "")
+        try:
+            attempt = github.prepare_action(item, result, user)
+        except WriteNotSent as exc:
+            item.update(status="pending", error=str(exc))
+            write_json(saved, journal)
+            raise
+        if item.get("attempt"):
+            item.setdefault("attempts", []).append(item["attempt"])
+        item["attempt"] = attempt
         item["status"] = "sending"
         journal["status"] = "sending"
         write_json(saved, journal)
         try:
+            def record_request(request):
+                item["attempt"]["request_digest"] = digest(request)
+                write_json(saved, journal)
+            github.before_write = record_request
             response = github.submit_action(item, result, directory)
             if not isinstance(response, dict) or not response.get("id"):
                 raise ReviewError("GitHub did not return an action receipt")
             if item["kind"] == "reaction":
+                verified = github.reaction_present(item, user)
+                if (not verified or verified.get("id") != response["id"] or verified.get("content") != "+1"
+                        or (verified.get("user") or {}).get("login", "").casefold() != user.casefold()):
+                    raise ReviewError("GitHub did not confirm the reaction on the intended destination from the original review actor")
                 receipt = {"id": response["id"]}
             else:
                 kind = "reviews" if item["kind"] == "review" else "inline" if item["kind"] == "reply" else "comments"

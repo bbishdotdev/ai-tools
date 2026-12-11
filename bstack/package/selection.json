@@ -129,6 +129,8 @@
     "workspace/OPERATIONS.md",
     "github/pr.py",
     "github/forge.py",
+    "github/graphql.py",
+    "shared/github/routes.py",
     "github/media.py",
     "github/pull_request_template.md",
     "github/reviews.py",

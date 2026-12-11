@@ -84,14 +84,16 @@ class FakeGitHub:
     def attachments_supported(self):
         return self.supports_attach and self.host == "github.com"
 
-    def verify_writer(self, target):
+    def verify_writer(self, target, operation=None):
         return None
 
-    def execute(self, operation, fields, directory):
-        return pr.CLITransport(self).write(operation, fields, directory)
+    def execute(self, operation, fields, directory, before_write=None):
+        transport = pr.CLITransport(self)
+        transport.before_write = before_write
+        return transport.write(operation, fields, directory)
 
     def supports(self, operation):
-        return self.attachments_supported() if operation == "attachments" else True
+        return False if operation == "create_attachments" else self.attachments_supported() if operation == "attachments" else True
 
     def run(self, args, cwd=None):
         self.calls.append((list(args), str(cwd)))

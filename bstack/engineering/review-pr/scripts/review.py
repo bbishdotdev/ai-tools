@@ -21,7 +21,8 @@ from contracts import JUDGMENT, REVIEW, ReviewError, canonical, consolidate, dig
 from artifacts import coverage
 from budget import reserve
 from bridge import HostBridge
-from reviews import ReviewGitHub, connection_settings
+from reviews import REVIEW_OPERATIONS, REVIEW_READS, ReviewGitHub, connection_settings
+from routes import Routes, add_arguments, settings_overrides
 from host import changed_paths, diff, fetch_snapshot, git, is_ancestor, materialize, parse_pr, read_json, write_json
 from models import configuration, doctor, invoke, rendered
 from preflight import (MAX_DIFF_BYTES, MAX_INPUT_BYTES, OPAQUE_EXECUTABLE_MODES, OPAQUE_EXECUTABLE_SUFFIXES,
@@ -460,18 +461,21 @@ def publication_started(directory):
     return journal.exists() and any(item["status"] != "pending" for item in read_json(journal).get("actions", []))
 
 
-def refresh_review(project, pr_url, result, bridge=None):
+def refresh_review(project, pr_url, result, bridge=None, connection_override=None):
+    config = {**result["config"], **({"github": connection_override} if connection_override else {})}
+    if connection_override and config.get("source", {}).get("kind") == "cli" and "cli" in connection_override.get("exclude_methods", []):
+        raise ReviewError("The required follow-up review has a saved CLI source; select a permitted source in a new run before publication")
     outcome = review_cycle(project, pr_url, initial=perform_run(
         project, pr_url, None, prior_run=result if result["coverage"]["complete"] else None,
         pass_number=result.get("review_passes", 1) + 1, chain=result.get("review_chain", [result["run_id"]]),
-        config_override=result["config"], force=True, admission=result.get("large_pr_admission"), bridge=bridge), bridge=bridge)
+        config_override=config, force=True, admission=result.get("large_pr_admission"), bridge=bridge), bridge=bridge)
     if outcome["status"] in {"skipped", "deferred", "consent_required"}:
         return outcome, None, None
     directory = Path(outcome["run"])
     return outcome, directory, assessed_result(directory)
 
 
-def publish(project, run_path, write, bridge=None):
+def publish(project, run_path, write, bridge=None, connection_override=None):
     from publication import publish_result
     root = private_root(project).resolve()
     directory = Path(run_path).resolve()
@@ -487,7 +491,7 @@ def publish(project, run_path, write, bridge=None):
     allowed_target(project, target, result["config"])
     pr_url = f"https://{target['host']}/{target['repo']}/pull/{target['number']}"
     while True:
-        github = ReviewGitHub(target, result["config"].get("github"), bridge)
+        github = ReviewGitHub(target, connection_override or result["config"].get("github"), bridge)
         state = github.state()
         core_policy, _ = policy()
         accepted_policy, policy_error = project_policy(github, state["pr"]["base"]["sha"])
@@ -500,7 +504,7 @@ def publish(project, run_path, write, bridge=None):
                     raise ReviewError("Security preflight inputs kept changing; rerun after the PR settles")
                 result = mark_exhausted(directory, result)
             else:
-                outcome, directory, result = refresh_review(project, pr_url, result, bridge)
+                outcome, directory, result = refresh_review(project, pr_url, result, bridge, connection_override)
                 if directory is None:
                     return outcome
                 continue
@@ -515,7 +519,7 @@ def publish(project, run_path, write, bridge=None):
                     raise ReviewError("Security preflight inputs kept changing; rerun after the PR settles") from exc
                 result = mark_exhausted(directory, result)
             else:
-                outcome, directory, result = refresh_review(project, pr_url, result, bridge)
+                outcome, directory, result = refresh_review(project, pr_url, result, bridge, connection_override)
                 if directory is None:
                     return outcome
 
@@ -537,11 +541,12 @@ def main():
     publish_parser.add_argument("--write", action="store_true")
     for command_parser in (doctor_parser, run_parser, publish_parser):
         command_parser.add_argument("--project", type=Path, default=argparse.SUPPRESS)
-    for command_parser in (doctor_parser, run_parser):
-        command_parser.add_argument("--transport", choices=("cli", "rest", "mcp"))
+    for command_parser in (doctor_parser, run_parser, publish_parser):
+        add_arguments(command_parser)
         command_parser.add_argument("--mcp-profile", choices=("github", "codex"))
         command_parser.add_argument("--mcp-server")
         command_parser.add_argument("--bridge-timeout", type=int)
+    for command_parser in (doctor_parser, run_parser):
         command_parser.add_argument("--source", choices=("local", "git", "cli"))
         command_parser.add_argument("--source-repo")
     args = parser.parse_args()
@@ -555,15 +560,15 @@ def main():
             config = assessed_result(args.run.resolve())["config"]
         else:
             config = configuration(project, args.config, vars(args))
-        connection = connection_settings(config.get("github"))
-        if args.command != "doctor" and connection["transport"] == "mcp":
+        connection = connection_settings(settings_overrides(config.get("github"), vars(args)))
+        if args.command != "doctor" and Routes.from_settings(connection).needs_bridge(REVIEW_OPERATIONS if args.command == "publish" else REVIEW_READS):
             bridge = HostBridge(project, connection["bridge_timeout"])
         if args.command == "doctor":
             result = doctor(config, project, args.live)
         elif args.command == "run":
             result = review_cycle(project, args.pr, args.config, args.fresh, allow_large_pr=args.allow_large_pr, config_override=config, bridge=bridge)
         else:
-            result = publish(project, args.run, args.write, bridge)
+            result = publish(project, args.run, args.write, bridge, connection)
         if bridge:
             bridge.finish(result)
         else:

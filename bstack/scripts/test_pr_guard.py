@@ -114,7 +114,7 @@ class PullRequestGuardTests(unittest.TestCase):
     def test_body_replacement_is_redirected_but_other_commands_pass(self):
         for command in ("gh pr edit 42 --body-file details.md", "gh pr edit 42 -b 'new body'"):
             self.assertEqual(self.run_guard("claude", command).returncode, 2)
-        for command in ("gh pr edit 42 --title update", "echo 'gh pr create'", "gh pr view 42"):
+        for command in ("gh pr edit 42 --title update", "echo 'gh pr create'", "gh pr view 42", "gh pr create --help", "gh pr edit -h"):
             result = self.run_guard("cursor", command)
             self.assertEqual(result.returncode, 0)
             self.assertEqual(json.loads(result.stdout), {"permission": "allow"})
@@ -167,6 +167,26 @@ class PullRequestGuardTests(unittest.TestCase):
                 output, error = process.communicate(json.dumps(response) + "\n", timeout=5)
                 self.assertEqual(process.returncode, 0, error)
                 self.assertTrue(json.loads(output)["ok"], output)
+
+    def test_mcp_dispatch_matches_the_saved_operation_method_and_request(self):
+        import hashlib
+        fixture, _, _, request = self.pending_bridge(server="team-github")
+        path = fixture.bundle / "publication.json"
+        state = json.loads(path.read_text())
+        scan = json.loads((fixture.bundle / "scan.json").read_text())
+        compiled = {key: request[key] for key in ("tool", "arguments", "binding")}
+        state["lastMutation"].update(method="mcp", profile="github", server="team-github", actor="reviewer",
+                                     target={"host": "github.com", "repo": "acme/tool", "head": scan["target"]["head"]["sha"]},
+                                     requestDigest=hashlib.sha256(json.dumps(compiled, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest())
+        valid = json.dumps(state)
+        for changed in ({"server": "other"}, {"method": "rest"}, {"requestDigest": "0" * 64}):
+            with self.subTest(changed=changed):
+                state = json.loads(valid)
+                state["lastMutation"].update(changed)
+                path.write_text(json.dumps(state))
+                self.assertEqual(self.run_mcp("claude", fixture.root, request["tool"], request["arguments"]).returncode, 2)
+        path.write_text(valid)
+        self.assertEqual(self.run_mcp("claude", fixture.root, request["tool"], request["arguments"]).returncode, 0)
 
     def test_pending_alias_rejects_changed_arguments_and_missing_native_identity(self):
         fixture, _, frame, request = self.pending_bridge(server="team-github")

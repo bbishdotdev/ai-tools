@@ -73,12 +73,20 @@ def valid(request):
     connection = result["config"].get("github", {})
     if (result.get("digest") != digest({key: value for key, value in result.items() if key != "digest"})
             or journal.get("result_digest") != result["digest"] or journal.get("run_id") != result["run_id"]
-            or journal.get("connection") != connection or connection.get("transport") != "mcp"
-            or connection.get("mcp_profile") != binding["profile"] or connection.get("mcp_server") != binding["server"]
             or not isinstance(journal.get("actor"), str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", journal["actor"])):
         return False
     actions = [item for item in journal["actions"] if item["id"] == saved["action_id"]]
     if len(actions) != 1 or actions[0]["status"] != "sending" or journal["status"] != "sending":
         return False
+    attempt = actions[0].get("attempt")
+    if attempt is None:
+        saved_connection = journal.get("connection", connection)
+        attempt = {"method": saved_connection.get("transport"), "profile": saved_connection.get("mcp_profile"), "server": saved_connection.get("mcp_server")}
+    elif attempt.get("actor", "").casefold() != journal["actor"].casefold() or attempt.get("target") != result["snapshot"]["target"]:
+        return False
+    if attempt.get("method") != "mcp" or attempt.get("profile") != binding["profile"] or attempt.get("server") != binding["server"]:
+        return False
     tool, args = action_request(binding, result["snapshot"]["target"], actions[0], result["snapshot"]["pr"]["head"]["sha"], result.get("stale_exhausted", False))
-    return request["operation"] == "review_action" and request["tool"] == tool and request["arguments"] == args
+    compiled = {"tool": tool, "arguments": args, "binding": binding}
+    return (request["operation"] == "review_action" and request["tool"] == tool and request["arguments"] == args
+            and ("request_digest" not in attempt or attempt["request_digest"] == digest(compiled)))
