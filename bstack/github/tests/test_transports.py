@@ -51,6 +51,49 @@ class MCPFixture:
         return {"structuredContent": {"url": "https://github.com/acme/tool/pull/99", "number": 99}}
 
 
+class OfficialConnection:
+    def __init__(self, fake):
+        self.fake = fake
+        self.calls = []
+        self.identity = {"sha": "head-sha", "html_url": f"https://{fake.host}/{fake.repo}/commit/head-sha"}
+        self.failure = None
+
+    def read(self, suffix, pages=False):
+        path = urlparse(suffix).path
+        if path.startswith("git/ref/heads/"):
+            branch = path.rsplit("/", 1)[1]
+            return {"ref": "refs/heads/" + branch, "object": {"sha": "base-sha" if branch == "main" else "head-sha"}}
+        if path == "pulls":
+            values = list(self.fake.raw.values())
+            return [values] if pages else values
+        return copy.deepcopy(self.fake.raw[int(path.split("/")[1])])
+
+    def exchange(self, tool, arguments, **context):
+        self.calls.append((tool, arguments, context))
+        if tool.endswith("get_commit"):
+            if self.failure:
+                return {"isError": True, "content": [{"type": "text", "text": self.failure}]}
+            value = self.identity
+        elif tool.endswith("list_branches"):
+            value = [{"name": "main", "sha": "base-sha", "protected": True},
+                     {"name": "feature", "sha": "head-sha", "protected": False}]
+        elif tool.endswith("list_pull_requests"):
+            value = list(self.fake.raw.values())
+        elif tool.endswith("pull_request_read"):
+            value = self.fake.raw[arguments["pullNumber"]]
+        elif tool.endswith("create_pull_request"):
+            value = raw_pr(99, arguments["head"], arguments["body"])
+            value.update(title=arguments["title"], draft=True, html_url=f"https://{self.fake.host}/{self.fake.repo}/pull/99")
+            value["head"]["sha"] = "head-sha"
+            self.fake.raw[99] = value
+        elif tool.endswith("update_pull_request"):
+            self.fake.raw[arguments["pullNumber"]].update(body=arguments["body"])
+            value = self.fake.raw[arguments["pullNumber"]]
+        else:
+            raise AssertionError(tool)
+        return {"content": [{"type": "text", "text": json.dumps(value)}]}
+
+
 class TransportTests(unittest.TestCase):
     def test_mcp_only_scan_publish_and_refresh_without_gh(self):
         fixture = fixtures.PRTests()
@@ -361,6 +404,79 @@ class TransportTests(unittest.TestCase):
         self.assertIn("not independently read back", result["limitations"][0])
         self.assertEqual(sum("--attach" in args for args, _ in fake.calls), 1)
         self.assertEqual(pr.publish_bundle(fixture.bundle, True, fake, media_method="existing", media_bindings=bindings)["media"], "resolved")
+
+    def test_mcp_writer_identity_is_checked_before_upload_or_create_for_every_reader(self):
+        for reader in (None, "cli", "rest"):
+            with self.subTest(reader=reader):
+                fixture = fixtures.PRTests()
+                fixture.setUp()
+                try:
+                    fake = FakeGitHub()
+                    fake.host = "enterprise.example"
+                    fixture.prepare(gh=fake, media=True, draft=True)
+                    connection = OfficialConnection(fake)
+                    connection.identity["html_url"] = "https://github.com/acme/tool/commit/head-sha"
+                    forge = pr.GitHub(fake.repo, fake.host, transport="mcp", read_transport=reader, bridge=connection)
+                    if reader:
+                        forge.reader.read = connection.read
+                    before = pr.read_json(fixture.bundle / "publication.json")
+                    with self.assertRaises(pr.Error) as caught:
+                        pr.publish_bundle(fixture.bundle, True, forge, media_method="host", bridge=connection)
+                    self.assertEqual(caught.exception.code, "writer_target_mismatch")
+                    self.assertEqual(pr.read_json(fixture.bundle / "publication.json"), before)
+                    self.assertFalse(any(call[2].get("write") for call in connection.calls))
+                    check = next(call for call in connection.calls if call[0].endswith("get_commit"))
+                    self.assertEqual(check[1], {"owner": "acme", "repo": "tool", "sha": "head-sha", "detail": "none"})
+                    connection.identity["html_url"] = "https://enterprise.example/acme/tool/commit/head-sha"
+                    self.assertEqual(pr.publish_bundle(fixture.bundle, True, forge, media_method="fallback")["status"], "draft")
+                    self.assertEqual(sum(call[0].endswith("create_pull_request") for call in connection.calls), 1)
+                finally:
+                    fixture.tearDown()
+
+    def test_mcp_writer_identity_rejects_wrong_revision_repository_and_missing_capability(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(gh=FakeGitHub(), draft=True)
+        connection = OfficialConnection(fake)
+        forge = pr.GitHub(fake.repo, transport="mcp", bridge=connection)
+        for identity in (
+            {"sha": "other-sha", "html_url": "https://github.com/acme/tool/commit/head-sha"},
+            {"sha": "head-sha", "html_url": "https://github.com/acme/other/commit/head-sha"},
+            {"sha": "head-sha", "html_url": "http://github.com/acme/tool/commit/head-sha"},
+            {"sha": "head-sha", "html_url": "https://github.com/acme/tool/commit/other-sha"},
+        ):
+            connection.identity = identity
+            with self.assertRaises(pr.Error) as caught:
+                pr.publish_bundle(fixture.bundle, True, forge)
+            self.assertEqual(caught.exception.code, "writer_target_mismatch")
+        connection.failure = "get_commit is not available in this connection"
+        with self.assertRaises(pr.Error) as caught:
+            pr.publish_bundle(fixture.bundle, True, forge)
+        self.assertIn("get_commit", str(caught.exception))
+        self.assertFalse(pr.read_json(fixture.bundle / "publication.json")["attempted"])
+        self.assertFalse(any(call[2].get("write") for call in connection.calls))
+
+    def test_refresh_checks_selected_writer_before_upload_or_body_change(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(draft=True)
+        pr.publish_bundle(fixture.bundle, True, fake)
+        previous = fixture.bundle
+        fixture.bundle, fixture.scan_path = fixture.root / "writer-refresh", fixture.root / "writer-refresh-scan.json"
+        fixture.prepare(gh=fake, media=True, draft=True)
+        connection = OfficialConnection(fake)
+        connection.identity["html_url"] = "https://different.example/acme/tool/commit/head-sha"
+        forge = pr.GitHub(fake.repo, transport="mcp", read_transport="rest", bridge=connection)
+        forge.reader.read = connection.read
+        before = fake.raw[99]["body"]
+        with self.assertRaises(pr.Error) as caught:
+            pr.refresh_bundle(fixture.bundle, previous, True, forge, media_method="host", bridge=connection)
+        self.assertEqual(caught.exception.code, "writer_target_mismatch")
+        self.assertEqual(fake.raw[99]["body"], before)
+        self.assertFalse(any(call[2].get("write") for call in connection.calls))
+        self.assertFalse(pr.read_json(fixture.bundle / "publication.json")["attempted"])
 
 
 if __name__ == "__main__":
