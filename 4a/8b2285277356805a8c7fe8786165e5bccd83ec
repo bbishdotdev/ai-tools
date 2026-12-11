@@ -1,0 +1,28 @@
+bstack/package/templates/README.md
+  s_c3b71504dbe57a::t_e070bc3ff880c2 137-139
+bstack/github/pr.py
+  s_c3b71504dbe57a::t_2308a5995b4e4f 587-588
+  s_c3b71504dbe57a::t_e070bc3ff880c2 580,586,589,664,668,672,674,887,975,1024,1035-1036,1050-1053
+  s_c3b71504dbe57a::t_41a9f239d6d536 968,971
+  s_c3b71504dbe57a::t_29890915525467 1021-1023
+bstack/engineering/to-pr/references/publishing.md
+  s_c3b71504dbe57a::t_e070bc3ff880c2 148
+bstack/engineering/to-pr/references/visuals.md
+  s_c3b71504dbe57a::t_e070bc3ff880c2 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4a8b2285277356805a8c7fe8786165e5bccd83ec",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
