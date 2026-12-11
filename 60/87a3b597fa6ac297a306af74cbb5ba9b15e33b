@@ -1,0 +1,49 @@
+bstack/README.md
+  s_c3b71504dbe57a::t_2c46eef5f81041 33
+bstack/scripts/package.py
+  s_c3b71504dbe57a::t_19110c50947135 436
+bstack/shared/router/install.py
+  s_c3b71504dbe57a::t_19110c50947135 64,126-133,181-183
+bstack/release/bstack/README.md
+  s_c3b71504dbe57a::t_e21ecd6fc37c67 36
+bstack/scripts/test_package.py
+  s_c3b71504dbe57a::t_19110c50947135 34,38
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_e21ecd6fc37c67 42,44,60,109,162,183,205,227,249,271,292,378,400,422,464,486,547,568,602,1030,1067,1088,1110,1132,1170,1338,1376,1398,1420,1442,1464,1510,1543,1686,1734,1845,1868,1891,1914,1937,1960,1983,2022,2045,2074,2095,2103,2105,2140,2171,2226,2496,2517
+bstack/UPSTREAM.md
+  s_c3b71504dbe57a::t_89c2809831504c 78
+bstack/package/test_runtime.py
+  s_c3b71504dbe57a::t_19110c50947135 1358,1363-1366,1369-1371,1377,1380-1385
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_c3b71504dbe57a::t_e21ecd6fc37c67 296,317
+bstack/CHANGELOG.md
+  s_c3b71504dbe57a::t_2c46eef5f81041 8
+bstack/INSTALL.md
+  s_c3b71504dbe57a::t_2c46eef5f81041 29
+bstack/package/templates/README.md
+  s_c3b71504dbe57a::t_2c46eef5f81041 36
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_c3b71504dbe57a::t_e00bc72ea0c1c3 317
+  s_c3b71504dbe57a::t_2c46eef5f81041 296
+bstack/scripts/guide_catalog.py
+  s_c3b71504dbe57a::t_19110c50947135 151
+bstack/shared/router/test_install.py
+  s_c3b71504dbe57a::t_19110c50947135 26,106-112,114,151,153
+  s_c3b71504dbe57a::t_a4154d4911e87e 103-105,115-117,123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6087a3b597fa6ac297a306af74cbb5ba9b15e33b",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
