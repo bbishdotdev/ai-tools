@@ -1,0 +1,40 @@
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_21ab8e3151d858 1449,1451,1468-1475,1479,1481,1698-1713,1717,1719,1735,2162-2169,2173,2175,2204,2206,2380,2382
+bstack/release/bstack/github/forge.py
+  s_c3b71504dbe57a::t_21ab8e3151d858 1-261
+bstack/release/bstack/engineering/to-pr/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_21ab8e3151d858 51
+bstack/release/bstack/engineering/to-pr/references/host-bridge.md
+  s_c3b71504dbe57a::t_21ab8e3151d858 1-46
+bstack/release/bstack/engineering/to-pr/references/publishing.md
+  s_c3b71504dbe57a::t_21ab8e3151d858 3,26-65,133,144-150
+bstack/release/bstack/shared/host_hooks.py
+  s_c3b71504dbe57a::t_21ab8e3151d858 3-4
+bstack/release/bstack/github/pr.py
+  s_c3b71504dbe57a::t_21ab8e3151d858 9,13,25-26,29-32,124,129-141,149-151,158-183,189,204,207,563-649,652-653,657-698,724-756,758-766,768-779,797,799-800,812,814,825,829,838,840,842-844,849,854,859,871-883,889-898,900-901,905,914,921-922,929,933-934,944-945,948-968,974-975,979,983-1052,1061,1093-1103,1105-1115,1117,1135,1137-1139,1142-1143,1145-1147,1149-1151
+bstack/release/bstack/github/media.py
+  s_c3b71504dbe57a::t_21ab8e3151d858 1-51
+bstack/release/bstack/shared/github/bridge.py
+  s_c3b71504dbe57a::t_21ab8e3151d858 1-294
+bstack/release/bstack/shared/github/pr_guard.py
+  s_c3b71504dbe57a::t_21ab8e3151d858 12-13,17,19-26,103-120,170-171
+bstack/release/bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_21ab8e3151d858 10-11,32
+  s_c3b71504dbe57a::t_4377c0fc9b034e 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7b6619558c390687af340e6d35417f50bc8334d2",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
