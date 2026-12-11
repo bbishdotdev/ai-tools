@@ -1,0 +1,29 @@
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_cbfe5eb2050242 1471,1473,1479,1481,1701,1703,1717,1719,2380,2382
+bstack/release/bstack/engineering/to-pr/references/host-bridge.md
+  s_c3b71504dbe57a::t_cbfe5eb2050242 10
+bstack/release/bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_cbfe5eb2050242 32
+bstack/release/bstack/github/forge.py
+  s_c3b71504dbe57a::t_cbfe5eb2050242 233-249
+bstack/release/bstack/engineering/to-pr/references/publishing.md
+  s_c3b71504dbe57a::t_cbfe5eb2050242 56
+bstack/release/bstack/github/pr.py
+  s_c3b71504dbe57a::t_cbfe5eb2050242 162-169,761-762,765-766,851,997
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "90fb3c80f5001e44458400230122d641b2db8d84",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
