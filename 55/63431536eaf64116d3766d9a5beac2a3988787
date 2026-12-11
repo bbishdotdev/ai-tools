@@ -1,0 +1,21 @@
+bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_e1c519a7afefd9 187-188,190
+bstack/engineering/review-pr/SKILL.md
+  s_c3b71504dbe57a::t_e1c519a7afefd9 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5563431536eaf64116d3766d9a5beac2a3988787",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
