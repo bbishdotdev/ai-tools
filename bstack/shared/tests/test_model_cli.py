@@ -232,6 +232,7 @@ class ModelCommandTests(unittest.TestCase):
             ([{"code": "insufficient_quota", "status": 429, "message": "Request rejected",
                "metadata": {"message": "child-only-provider-secret"}}, "request-id=trace-list", 7,
               {"details": "child-only-provider-secret"}], r"(?s)quota.*429.*request rejected.*request-id=trace-list"),
+            ([{"message": "Request rejected", "status": "²", "private_dump": "child-only-provider-secret"}], r"request rejected"),
         )
         for error, expected in cases:
             with self.subTest(error=error):
@@ -240,7 +241,8 @@ class ModelCommandTests(unittest.TestCase):
                 (self.project / "failure.json").write_text(json.dumps(response))
                 result = model_cli.probe(self.project, "claude", "model-a")
                 self.assertEqual(result["status"], "failed")
-                process_error = command_failure(json.dumps(response).encode(), b"Warning: authentication helper advisory")
+                stderr = b"" if isinstance(error, list) else b"Warning: authentication helper advisory"
+                process_error = command_failure(json.dumps(response).encode(), stderr)
                 self.assertNotIn("child-only-provider-secret", process_error)
                 hints = {"probe": result["reason"], "review_process": model_cli.failure_hint("claude", "", process_error, 1)}
                 for source, hint in hints.items():
