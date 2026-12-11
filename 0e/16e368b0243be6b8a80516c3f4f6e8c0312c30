@@ -1,0 +1,30 @@
+bstack/shared/skills/verify-bstack/scripts/installation.py
+  s_c3b71504dbe57a::t_a3d40c19fc5329 17,83-88,93,116-173,464-465,572-575,577-581,628,637-639
+bstack/scripts/test_installation.py
+  s_c3b71504dbe57a::t_a3d40c19fc5329 198-200,229-235,305-316
+  s_c3b71504dbe57a::t_2022ddfea30977 317
+bstack/shared/skills/verify-bstack/SKILL.md
+  s_c3b71504dbe57a::t_a3d40c19fc5329 37,43
+bstack/shared/skills/verify-bstack/features/installation.md
+  s_c3b71504dbe57a::t_a3d40c19fc5329 32-39,48,63
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_a3d40c19fc5329 2541,2543
+bstack/release/bstack/shared/verify-bstack/scripts/installation.py
+  s_c3b71504dbe57a::t_a3d40c19fc5329 17,83-88,93,116-173,464-465,572-575,577-581,628,637-639
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0e16e368b0243be6b8a80516c3f4f6e8c0312c30",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
