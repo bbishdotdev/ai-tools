@@ -44,10 +44,11 @@ class InstallTests(unittest.TestCase):
             with self.subTest(host=host):
                 config = install.configuration(host, "reminder", "guard", False)
                 matchers = [group["matcher"] for group in config["hooks"]["PreToolUse"]]
-                for tool in ("Bash", "mcp__github__create_pull_request", "mcp__github__update_pull_request"):
+                for tool in ("Bash", "mcp__github__create_pull_request", "mcp__github__update_pull_request",
+                             "mcp__team-github__create_pull_request", "mcp__codex_apps__github_update_pull_request",
+                             "mcp__codex_apps__github_mark_pull_request_ready_for_review"):
                     self.assertTrue(any(re.search(matcher, tool) for matcher in matchers), tool)
-                for tool in ("mcp__github__pull_request_read", "mcp__other__create_pull_request",
-                             "mcp__github__create_pull_request_extra"):
+                for tool in ("Read", "Write", "OtherBash"):
                     self.assertFalse(any(re.search(matcher, tool) for matcher in matchers), tool)
 
     def test_configs_only_repairs_hooks_without_touching_conflicting_skills(self):

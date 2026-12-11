@@ -58,7 +58,7 @@ class RuntimeTests(unittest.TestCase):
         for template in ("opencode-plugin.js", "opencode-plugin-v2.js", "amp-plugin.ts"):
             shutil.copyfile(BSTACK / "shared/router" / template, root / "runtime" / template)
         shutil.copyfile(BSTACK / "shared/github/pr_guard.py", root / "shared/github/pr_guard.py")
-        for name in ("attribution.py", "attribution_hosts.py"):
+        for name in ("attribution.py", "attribution_hosts.py", "bridge.py"):
             shutil.copyfile(BSTACK / "shared/github" / name, root / "shared/github" / name)
         shutil.copyfile(BSTACK / "shared/references/verification-policy.md", root / "shared/references/verification-policy.md")
         (root / "shared/router/WORKFLOW.md").write_text("# Fixture router\n")
@@ -519,7 +519,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(installed["auto"])
         hooks = json.loads((self.project / ".codex/hooks.json").read_text())["hooks"]
         self.assertEqual(set(hooks), {"PreToolUse"})
-        for tool in ("Bash", "mcp__github__create_pull_request", "mcp__github__update_pull_request"):
+        for tool in ("Bash", "mcp__github__create_pull_request", "mcp__github__update_pull_request",
+                     "mcp__team-github__create_pull_request", "mcp__codex_apps__github_create_pull_request"):
             self.assertRegex(tool, hooks["PreToolUse"][0]["matcher"])
         self.assertIn("pr_guard.py", hooks["PreToolUse"][0]["hooks"][0]["command"])
         self.assertIn("Engineering routing is manual", (self.project / ".bstack/instructions.md").read_text())

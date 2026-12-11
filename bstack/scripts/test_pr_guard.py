@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import select
 import shlex
 from pathlib import Path
 import subprocess
@@ -10,9 +11,68 @@ import unittest
 
 
 GUARD = Path(__file__).resolve().parents[1] / "shared/github/pr_guard.py"
+BRIDGE_FIXTURE = """
+import dataclasses
+import fcntl
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+sys.path.insert(0, str(Path(sys.argv[1]).parent))
+from bridge import HostBridge
+from forge import MCPTransport
+
+project, directory = Path(sys.argv[3]), Path(sys.argv[4])
+bundle = json.loads((directory / "bundle.json").read_text())
+bridge = HostBridge(project, timeout=30)
+transport = MCPTransport(bundle["repo"], bundle["host"], sys.argv[5], sys.argv[6], bridge)
+fields = {key: bundle[key] for key in ("base", "head", "title")}
+fields["body_file"] = directory / "body.fallback.md"
+try:
+    with (directory / ".publish.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        result = transport.write("create", fields, directory)
+    print(json.dumps(dataclasses.asdict(result)), flush=True)
+finally:
+    bridge.close()
+"""
 
 
 class PullRequestGuardTests(unittest.TestCase):
+    def pending_bridge(self, profile="github", server="github"):
+        sys.path.insert(0, str(GUARD.parents[2] / "github/tests"))
+        import test_pr
+        fixture = test_pr.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fixture.prepare()
+        body = (fixture.bundle / "body.fallback.md").read_text()
+        state = test_pr.pr.read_json(fixture.bundle / "publication.json")
+        test_pr.pr.event(fixture.bundle, state, "creating", lastMutation={"bodyHash": test_pr.pr.digest(body)})
+        process = subprocess.Popen([sys.executable, "-B", "-c", BRIDGE_FIXTURE, str(GUARD.parent),
+                                    str(GUARD.parents[2] / "github"), str(fixture.root), str(fixture.bundle),
+                                    profile, server], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, text=True)
+        def stop():
+            if process.poll() is None:
+                process.kill()
+            process.communicate()
+        self.addCleanup(stop)
+        self.assertTrue(select.select([process.stdout], [], [], 5)[0], "Bridge did not request a call")
+        line = process.stdout.readline()
+        self.assertTrue(line, process.stderr.read() if process.poll() is not None else "Missing request")
+        frame = json.loads(line)
+        request = json.loads(Path(frame["file"]).read_text())
+        return fixture, process, frame, request
+
+    def run_mcp(self, host, project, tool, arguments, call_id="native-call", **context):
+        payload = {"hook_event_name": "PreToolUse", "cwd": str(project), "tool_name": tool,
+                   "tool_input": arguments, "tool_use_id": call_id, **context}
+        return subprocess.run([sys.executable, "-B", str(GUARD), "--host", host],
+                              input=json.dumps(payload), text=True, capture_output=True, timeout=5)
+
     def run_guard(self, host, command):
         payload = {"command": command} if host == "cursor" else {
             "hook_event_name": "PreToolUse", "toolName": "run_terminal_command", "toolInput": {"command": command}
@@ -65,6 +125,7 @@ class PullRequestGuardTests(unittest.TestCase):
             ("create_pull_request", {"draft": True, "body": "Prepared with fixture-model"}),
             ("update_pull_request", {"pullNumber": 42, "body": "Updated description"}),
             ("update_pull_request", {"pullNumber": 42, "body": ""}),
+            ("update_pull_request", {"pullNumber": 42, "draft": False}),
         )
         for host in ("codex", "claude"):
             for tool, arguments in cases:
@@ -76,6 +137,68 @@ class PullRequestGuardTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 2)
                     self.assertIn("to-pr", result.stderr)
 
+    def test_connector_publication_requires_a_prepared_call(self):
+        for tool, arguments in (
+            ("create_pull_request", {"draft": True}),
+            ("update_pull_request", {"pr_number": 42, "body": ""}),
+            ("mark_pull_request_ready_for_review", {"pr_number": 42}),
+            ("convert_pull_request_to_draft", {"pr_number": 42}),
+        ):
+            with self.subTest(tool=tool), tempfile.TemporaryDirectory() as project:
+                result = self.run_mcp("codex", project, "mcp__codex_apps__github_" + tool,
+                                      {"repository_full_name": "owner/repo", **arguments})
+                self.assertEqual(result.returncode, 2)
+
+    def test_prepared_mcp_call_reserves_one_native_call_without_relocking_the_bundle(self):
+        for host, profile, server in (("codex", "github", "github"), ("claude", "github", "team-github"),
+                                      ("codex", "codex", "github")):
+            with self.subTest(host=host, profile=profile, server=server):
+                fixture, process, frame, request = self.pending_bridge(profile, server)
+                result = self.run_mcp(host, fixture.root, request["tool"], request["arguments"])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                pending = json.loads(Path(frame["file"]).with_name("pending.json").read_text())
+                self.assertEqual(pending["reserved"], {"call_id": "native-call", "host": host})
+                duplicate = self.run_mcp(host, fixture.root, request["tool"], request["arguments"], "another-call")
+                self.assertEqual(duplicate.returncode, 2)
+                receipt = {"id": request["id"], "tool": request["tool"], "arguments": request["arguments"],
+                           "call_id": "native-call", "result": {"structuredContent": {"html_url": "fixture-pr"}}}
+                Path(frame["response_file"]).write_text(json.dumps(receipt))
+                response = {"kind": "response", "id": request["id"], "file": frame["response_file"]}
+                output, error = process.communicate(json.dumps(response) + "\n", timeout=5)
+                self.assertEqual(process.returncode, 0, error)
+                self.assertTrue(json.loads(output)["ok"], output)
+
+    def test_pending_alias_rejects_changed_arguments_and_missing_native_identity(self):
+        fixture, _, frame, request = self.pending_bridge(server="team-github")
+        for changed in ({"body": "Other body"}, {"repo": "other"}, {"maintainer_can_modify": True}):
+            with self.subTest(changed=changed):
+                result = self.run_mcp("claude", fixture.root, request["tool"], {**request["arguments"], **changed})
+                self.assertEqual(result.returncode, 2)
+        result = self.run_mcp("claude", fixture.root, request["tool"], request["arguments"], None)
+        self.assertEqual(result.returncode, 2)
+        self.assertIsNone(json.loads(Path(frame["file"]).with_name("pending.json").read_text())["reserved"])
+        result = self.run_mcp("claude", fixture.root, request["tool"], request["arguments"], cwd=None,
+                              workspace_root=str(fixture.root))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_pending_alias_rejects_expired_dead_and_changed_preparation(self):
+        for change in ("expired", "dead", "body", "bundle"):
+            with self.subTest(change=change):
+                fixture, process, frame, request = self.pending_bridge(server="team-github")
+                pending = Path(frame["file"]).with_name("pending.json")
+                if change == "expired":
+                    value = json.loads(pending.read_text())
+                    value["expires"] = 0
+                    pending.write_text(json.dumps(value))
+                elif change == "dead":
+                    process.kill()
+                    process.wait(timeout=5)
+                else:
+                    path = fixture.bundle / ("body.fallback.md" if change == "body" else "bundle.json")
+                    path.write_text(path.read_text() + "\n")
+                result = self.run_mcp("codex", fixture.root, request["tool"], request["arguments"])
+                self.assertEqual(result.returncode, 2)
+
     def test_github_mcp_preserves_other_operations(self):
         cases = (
             ("mcp__github__update_pull_request", {"title": "Updated title", "state": "closed"}),
@@ -83,6 +206,8 @@ class PullRequestGuardTests(unittest.TestCase):
             ("mcp__github__add_issue_comment", {"body": "Comment"}),
             ("mcp__github__pull_request_review_write", {"method": "create", "body": "Review"}),
             ("mcp__github__update_pull_request_branch", {}),
+            ("mcp__codex_apps__github_update_pull_request", {"pr_number": 42, "title": "Updated title"}),
+            ("mcp__codex_apps__github_add_issue_comment", {"body": "Comment"}),
             ("mcp__other__create_pull_request", {"body": "Other service"}),
             ("mcp__github__create_pull_request_extra", {"body": "Other tool"}),
         )
