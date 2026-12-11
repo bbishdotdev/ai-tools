@@ -1,6 +1,7 @@
 def configuration(host, reminder, guard, auto, events=None):
     if host in ("codex", "claude", "grok"):
-        hooks = {"PreToolUse": [{"matcher": "Bash", "hooks": [
+        matcher = r"^(Bash|mcp__.+)$" if host in ("codex", "claude") else "Bash"
+        hooks = {"PreToolUse": [{"matcher": matcher, "hooks": [
             {"type": "command", "command": guard, "timeout": 5}]}]}
         if auto:
             names = (("UserPromptSubmit", "PostToolUse") if host == "grok" else

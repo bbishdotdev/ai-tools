@@ -1,6 +1,7 @@
 """Exercise migration through the public installer without changing host settings."""
 from pathlib import Path
 import json
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -37,6 +38,18 @@ class InstallTests(unittest.TestCase):
                 for event, groups in expected["hooks"].items():
                     for group in groups:
                         self.assertIn(group, actual.get("hooks", {}).get(event, []), f"Missing {event} in {relative}")
+
+    def test_github_mcp_guard_bindings_remain_active_without_automatic_routing(self):
+        for host in ("codex", "claude"):
+            with self.subTest(host=host):
+                config = install.configuration(host, "reminder", "guard", False)
+                matchers = [group["matcher"] for group in config["hooks"]["PreToolUse"]]
+                for tool in ("Bash", "mcp__github__create_pull_request", "mcp__github__update_pull_request",
+                             "mcp__team-github__create_pull_request", "mcp__codex_apps__github_update_pull_request",
+                             "mcp__codex_apps__github_mark_pull_request_ready_for_review"):
+                    self.assertTrue(any(re.search(matcher, tool) for matcher in matchers), tool)
+                for tool in ("Read", "Write", "OtherBash"):
+                    self.assertFalse(any(re.search(matcher, tool) for matcher in matchers), tool)
 
     def test_configs_only_repairs_hooks_without_touching_conflicting_skills(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(install, "ROOT", Path(folder)):

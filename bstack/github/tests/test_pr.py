@@ -1,6 +1,7 @@
 """Publication contract tests. GitHub mutations run only against the fake transport."""
 
 import copy
+import fcntl
 import importlib.util
 import json
 from pathlib import Path
@@ -82,6 +83,15 @@ class FakeGitHub:
 
     def attachments_supported(self):
         return self.supports_attach and self.host == "github.com"
+
+    def verify_writer(self, target):
+        return None
+
+    def execute(self, operation, fields, directory):
+        return pr.CLITransport(self).write(operation, fields, directory)
+
+    def supports(self, operation):
+        return self.attachments_supported() if operation == "attachments" else True
 
     def run(self, args, cwd=None):
         self.calls.append((list(args), str(cwd)))
@@ -166,6 +176,19 @@ class PRTests(unittest.TestCase):
 
     def mutations(self, gh, command):
         return [args for args, _ in gh.calls if args[1] == command]
+
+    def reject_next(self, gh, command, message="HTTP 403: Resource not accessible by integration", applied=False):
+        original = gh.run
+        def run(args, cwd=None):
+            if args[1] != command:
+                return original(args, cwd)
+            gh.run = original
+            if applied:
+                original(args, cwd)
+            else:
+                gh.calls.append((list(args), str(cwd)))
+            return subprocess.CompletedProcess(args, 1, "", message)
+        gh.run = run
 
     def test_scan_contains_semantic_context_and_patches(self):
         result = self.scan(FakeGitHub([raw_pr()]))
@@ -270,10 +293,89 @@ class PRTests(unittest.TestCase):
         self.assertIn("Missing semantic review", gh.raw[99]["body"])
         self.assertEqual(pr.read_json(first / "publication.json")["status"], "superseded")
         calls = len(gh.calls)
+        self.assertTrue(pr.refresh_bundle(self.bundle, first, True, gh)["reused"])
+        self.assertEqual(len(gh.calls), calls)
+
+    def test_rejected_refresh_keeps_previous_ownership_and_can_retry(self):
+        gh, first = self.publish_then_prepare_refresh()
+        previous = gh.raw[99]["body"]
+        self.reject_next(gh, "edit")
         with self.assertRaises(pr.Error) as raised:
             pr.refresh_bundle(self.bundle, first, True, gh)
-        self.assertEqual(raised.exception.code, "bundle_used")
-        self.assertEqual(len(gh.calls), calls)
+        self.assertEqual(raised.exception.code, "mutation_rejected")
+        self.assertEqual(gh.raw[99]["body"], previous)
+        self.assertEqual(pr.read_json(first / "publication.json")["status"], "draft")
+        result = pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(result["status"], "draft")
+        self.assertEqual(len(self.mutations(gh, "edit")), 2)
+        self.assertEqual(gh.raw[99]["body"], (self.bundle / "body.fallback.md").read_text())
+
+    def test_refresh_reconciles_exact_prepared_body_and_required_draft(self):
+        gh, first = self.publish_then_prepare_refresh(draft=True)
+        gh.raw[99].update(body=(self.bundle / "body.fallback.md").read_text(), draft=False)
+        result = pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(result["status"], "draft")
+        self.assertFalse(self.mutations(gh, "edit"))
+        self.assertEqual(len(self.mutations(gh, "ready")), 1)
+        self.assertEqual(pr.read_json(first / "publication.json")["supersededBy"], str(self.bundle))
+
+    def test_refresh_recovers_applied_body_after_read_or_local_state_interruption(self):
+        gh, first = self.publish_then_prepare_refresh()
+        original_read = gh.pr
+        def interrupted(number):
+            if getattr(gh, "fail_pr_read", False):
+                gh.fail_pr_read = False
+                pr.fail("github_read_failed", "Transient post-edit read failure")
+            return original_read(number)
+        gh.pr = interrupted
+        gh.after_edit = lambda fake: setattr(fake, "fail_pr_read", True)
+        with self.assertRaises(pr.Error):
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        gh.after_edit = None
+        original_save = pr.save_state
+        def interrupt_supersession(directory, state):
+            if directory == first and state["status"] == "superseded":
+                raise OSError("Interrupted local ownership transfer")
+            return original_save(directory, state)
+        with mock.patch.object(pr, "save_state", side_effect=interrupt_supersession), self.assertRaises(OSError):
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(pr.read_json(self.bundle / "publication.json")["pr"]["number"], 99)
+        self.assertEqual(pr.refresh_bundle(self.bundle, first, True, gh)["status"], "draft")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+        self.assertEqual(pr.read_json(first / "publication.json")["status"], "superseded")
+
+    def test_refresh_desired_body_still_requires_target_freshness_and_full_body(self):
+        gh, first = self.publish_then_prepare_refresh()
+        expected = (self.bundle / "body.fallback.md").read_text()
+        gh.raw[99]["body"] = expected + "\nExternal changes"
+        with self.assertRaises(pr.Error) as raised:
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(raised.exception.code, "body_changed")
+        gh.raw[99]["body"] = expected
+        gh.raw[99]["base"]["ref"] = "unreviewed"
+        with self.assertRaises(pr.Error) as raised:
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(raised.exception.code, "ownership_changed")
+        gh.raw[99]["base"]["ref"] = "main"
+        gh.refs["head"]["sha"] = "new-head"
+        self.assertEqual(pr.refresh_bundle(self.bundle, first, True, gh)["status"], "review_stale")
+        self.assertFalse(self.mutations(gh, "edit"))
+
+    def test_refresh_locks_both_bundles_and_refuses_another_successor(self):
+        gh, first = self.publish_then_prepare_refresh()
+        for directory in (first, self.bundle):
+            with self.subTest(directory=directory), (directory / ".publish.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with self.assertRaises(pr.Error) as raised:
+                    pr.refresh_bundle(self.bundle, first, True, gh)
+                self.assertEqual(raised.exception.code, "publication_busy")
+        state = pr.read_json(first / "publication.json")
+        state.update(status="superseded", supersededBy=str(self.root / "other bundle"))
+        pr.save_state(first, state)
+        with self.assertRaises(pr.Error) as raised:
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(raised.exception.code, "ownership_changed")
+        self.assertFalse(self.mutations(gh, "edit"))
 
     def test_refresh_returns_ready_pr_to_draft_for_flagged_review(self):
         gh, first = self.publish_then_prepare_refresh(disposition="contradiction")
@@ -427,9 +529,17 @@ class PRTests(unittest.TestCase):
     def test_successful_edit_without_images_is_not_reported_attached(self):
         gh, _ = self.prepare(media=True)
         gh.after_edit = lambda fake: fake.raw[99].update(body=(self.bundle / "body.fallback.md").read_text())
-        result = pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(result["media"], "fallback_after_upload_failure")
+        with self.assertRaises(pr.Error) as caught:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(caught.exception.code, "upload_incomplete")
         self.assertNotIn("user-attachments", gh.raw[99]["body"])
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+        gh.after_edit = None
+        recovered = pr.publish_bundle(self.bundle, True, gh, media_method="fallback")
+        self.assertEqual(recovered["status"], "ready")
+        self.assertEqual(recovered["media"], "fallback_selected")
+        self.assertEqual(gh.raw[99]["body"], (self.bundle / "body.fallback.md").read_text())
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
 
     def test_upload_success_then_read_failure_recovers_without_duplicate(self):
         gh, _ = self.prepare(media=True)
@@ -449,19 +559,97 @@ class PRTests(unittest.TestCase):
         self.assertEqual(result["status"], "ready")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
 
-    def test_partial_upload_nonzero_restores_fallback_and_reuses_pr(self):
+    def test_partial_upload_stops_and_retries_only_reconcile(self):
         gh, _ = self.prepare(media=True)
         gh.partial_upload = True
-        result = pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(result["media"], "fallback_after_upload_failure")
-        self.assertEqual(gh.raw[99]["body"], (self.bundle / "body.fallback.md").read_text())
+        for _ in range(2):
+            with self.assertRaises(pr.Error) as caught:
+                pr.publish_bundle(self.bundle, True, gh)
+            self.assertEqual(caught.exception.code, "upload_uncertain")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
-        pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(len(self.mutations(gh, "create")), 1)
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+        self.assertTrue(gh.raw[99]["draft"])
+        state = pr.read_json(self.bundle / "publication.json")
+        self.assertTrue(state["mediaAttempted"])
+        self.assertEqual(state["lastMutation"]["disposition"], "unknown")
+        with self.assertRaises(pr.Error) as caught:
+            pr.publish_bundle(self.bundle, True, gh, media_method="fallback")
+        self.assertEqual(caught.exception.code, "media_method_changed")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+
 
     def test_nonzero_creation_with_remote_success_is_recovered(self):
         gh, _ = self.prepare()
         gh.create_result = 1
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
+        self.assertEqual(len(self.mutations(gh, "create")), 1)
+
+    def test_rejected_create_records_safe_diagnostics_and_retries_once(self):
+        for status in (401, 403, 422):
+            with self.subTest(status=status):
+                self.scan_path = self.root / f"scan-{status}.json"
+                self.bundle = self.root / f"bundle-{status}"
+                gh, _ = self.prepare(draft=True)
+                secret = "synthetic-sensitive-value"
+                message = f"HTTP {status}: Request rejected\nAuthorization: Bearer {secret}\n" + "x" * 3000
+                self.reject_next(gh, "create", message)
+                with self.assertRaises(pr.Error) as raised:
+                    pr.publish_bundle(self.bundle, True, gh)
+                self.assertEqual(raised.exception.code, "mutation_rejected")
+                state = pr.read_json(self.bundle / "publication.json")
+                self.assertEqual(state["lastMutation"]["exitCode"], 1)
+                self.assertEqual(state["lastMutation"]["disposition"], "rejected")
+                self.assertNotIn(secret, json.dumps(state))
+                self.assertLessEqual(len(state["lastMutation"]["diagnostic"]), 2000)
+                self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+                self.assertEqual(len(self.mutations(gh, "create")), 2)
+                self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+
+    def test_rejected_create_retry_checks_new_same_head_pr(self):
+        gh, _ = self.prepare(draft=True)
+        self.reject_next(gh, "create")
+        with self.assertRaises(pr.Error):
+            pr.publish_bundle(self.bundle, True, gh)
+        gh.raw[8] = raw_pr(8, "feature")
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+        self.assertEqual(len(self.mutations(gh, "create")), 1)
+
+    def test_html_rejection_diagnostic_excludes_page_body(self):
+        gh, _ = self.prepare(draft=True)
+        self.reject_next(gh, "create", "HTTP 403: Forbidden\n<html><head><title>Access denied</title></head>"
+                         "<body>private-proxy-page</body></html>")
+        with self.assertRaises(pr.Error) as raised:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(raised.exception.code, "mutation_rejected")
+        saved = json.dumps(pr.read_json(self.bundle / "publication.json"))
+        self.assertIn("HTTP 403", saved)
+        self.assertIn("Access denied", saved)
+        self.assertNotIn("private-proxy-page", saved)
+        self.assertNotIn("<html>", saved)
+
+    def test_rejected_attachment_stops_even_after_remote_effect_and_can_reconcile(self):
+        gh, _ = self.prepare(media=True)
+        self.reject_next(gh, "edit", applied=True)
+        with self.assertRaises(pr.Error) as raised:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(raised.exception.code, "mutation_rejected")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+        self.assertFalse(self.mutations(gh, "ready"))
+        with self.assertRaises(pr.Error) as caught:
+            pr.publish_bundle(self.bundle, True, gh, media_method="fallback")
+        self.assertEqual(caught.exception.code, "media_method_changed")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+        result = pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+
+    def test_rejected_readiness_preserves_draft_and_retry_reuses_pr(self):
+        gh, _ = self.prepare()
+        self.reject_next(gh, "ready")
+        with self.assertRaises(pr.Error) as raised:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(raised.exception.code, "mutation_rejected")
+        self.assertTrue(gh.raw[99]["draft"])
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
 
@@ -474,6 +662,35 @@ class PRTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "uncertain_creation")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
         self.assertTrue(pr.read_json(self.bundle / "publication.json")["attempted"])
+        state = pr.read_json(self.bundle / "publication.json")
+        self.assertEqual(state["lastMutation"]["disposition"], "unknown")
+        self.assertEqual(state["lastMutation"]["exitCode"], 1)
+        self.assertIn("uncertain connection failure", state["lastMutation"]["diagnostic"])
+
+    def test_unrelated_denial_text_does_not_authorize_duplicate_creation(self):
+        gh, _ = self.prepare(draft=True)
+        self.reject_next(gh, "create", "Connection lost after request; previous log contained 403 permission denied")
+        for _ in range(2):
+            with self.assertRaises(pr.Error) as raised:
+                pr.publish_bundle(self.bundle, True, gh)
+            self.assertEqual(raised.exception.code, "uncertain_creation")
+        self.assertEqual(len(self.mutations(gh, "create")), 1)
+
+    def test_timed_out_create_preserves_safe_stderr_without_retrying(self):
+        gh, _ = self.prepare(draft=True)
+        gh.run = lambda args, cwd=None: pr.GitHub.run(gh, args, cwd)
+        timeout = subprocess.TimeoutExpired("gh", 120, stderr="Connection interrupted\nAuthorization: Bearer private-timeout-token")
+        with mock.patch.object(pr.subprocess, "run", side_effect=timeout) as run:
+            for _ in range(2):
+                with self.assertRaises(pr.Error) as raised:
+                    pr.publish_bundle(self.bundle, True, gh)
+                self.assertEqual(raised.exception.code, "uncertain_creation")
+            self.assertEqual(run.call_count, 1)
+        outcome = pr.read_json(self.bundle / "publication.json")["lastMutation"]
+        self.assertEqual(outcome["disposition"], "unknown")
+        self.assertIsNone(outcome["exitCode"])
+        self.assertIn("Connection interrupted", outcome["diagnostic"])
+        self.assertNotIn("private-timeout-token", outcome["diagnostic"])
 
     def test_interrupted_create_recovers_marker_without_duplicate(self):
         gh, _ = self.prepare()
@@ -629,17 +846,23 @@ class PRTests(unittest.TestCase):
         media = self.root / "media.json"
         pr.write_json(media, [{"id": name, "file": f"{name}.svg", "alt": f"{name} visual",
                                "fallback": "```mermaid\nflowchart LR\n A --> B\n```"}
-                              for name in ("before", "logic")])
+                              for name in ("logic", "before")])
         gh = FakeGitHub()
         self.scan(gh)
         scan = pr.read_json(self.scan_path)
         pr.write_json(self.review_path, {"version": 1, "scanId": scan["scanId"], "reviews": []})
         result = pr.prepare_bundle(self.scan_path, self.review_path, "New", self.body_path, self.bundle, media)
         self.assertEqual(result["media"], 2)
+        expected = (self.bundle / "body.media.md").read_text()
+        for name in ("before", "logic"):
+            expected = expected.replace(f"](assets/{name}.svg)", f"](https://github.com/user-attachments/assets/{name})")
+        gh.after_edit = lambda fake: fake.raw[99].update(body=expected)
         with mock.patch.object(pr, "GitHub", return_value=gh):
             pr.publish_bundle(self.bundle, write=True)
         body = gh.raw[99]["body"]
-        self.assertEqual(body.count("https://github.com/user-attachments/assets/fixture"), 2)
+        self.assertEqual(body, expected)
+        bindings = pr.read_json(self.bundle / "publication.json")["mediaBindings"]
+        self.assertEqual({item["id"]: item["url"].rsplit("/", 1)[1] for item in bindings}, {"before": "before", "logic": "logic"})
         self.assertLess(body.index("before visual"), body.index("## How it works and why"))
         self.assertGreater(body.index("logic visual"), body.index("## How it works and why"))
         self.assertEqual(sum("--attach" in args for args, _ in gh.calls), 1)
