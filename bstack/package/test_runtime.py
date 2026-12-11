@@ -5,6 +5,8 @@ import importlib.util
 import json
 import os
 import shlex
+import re
+from urllib.parse import unquote
 from pathlib import Path
 import shutil
 import stat
@@ -18,6 +20,7 @@ SOURCE = Path(__file__).resolve().parent
 BSTACK = SOURCE.parent
 BASELINE_PATH = "shared/references/baseline-agents.md"
 BASELINE = "# Fixture baseline\n\nUse the agreed project behavior.\n"
+SHARED_IGNORE = "# bstack:begin\n/.bstack/*\n!/.bstack/config.json\n!/.bstack/instructions.md\n!/.bstack/package/\n# bstack:end\n"
 V1_BLOCK = (SOURCE / "fixtures/v1-baseline-block.md").read_text()
 PUBLIC_SKILLS = {
     "poteto-mode": "engineering/poteto-mode/SKILL.md",
@@ -27,7 +30,7 @@ PUBLIC_SKILLS = {
     "unslop": "shared/unslop/SKILL.md",
     "bstack-guide": "shared/bstack-guide/SKILL.md",
     "bstack-auto": "shared/bstack-auto/SKILL.md",
-    "setup-bstack": "shared/setup-bstack/SKILL.md",
+    "bstack-setup": "shared/bstack-setup/SKILL.md",
     "verify-bstack": "shared/verify-bstack/SKILL.md",
 }
 PUBLIC_SKILLS.update({name: "sdlc/" + name + "/SKILL.md" for name in (
@@ -52,6 +55,7 @@ class RuntimeTests(unittest.TestCase):
         for directory in ("scripts", "runtime", "shared/router", "shared/references", "shared/github", "github"):
             (root / directory).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(SOURCE / "runtime.py", root / "scripts/bstack.py")
+        shutil.copyfile(SOURCE / "launch.sh", root / "runtime/launch.sh")
         shutil.copyfile(BSTACK / "shared/host_hooks.py", root / "shared/host_hooks.py")
         shutil.copyfile(BSTACK / "shared/router/hook.py", root / "runtime/reminder.py")
         shutil.copyfile(BSTACK / "shared/router/reminder.txt", root / "runtime/reminder.txt")
@@ -83,7 +87,7 @@ class RuntimeTests(unittest.TestCase):
             "entrypoints": {"router": "shared/router/WORKFLOW.md", "mode": PUBLIC_SKILLS["poteto-mode"],
                             "unslop": PUBLIC_SKILLS["unslop"], "controller": "scripts/bstack.py",
                             "reminder": "runtime/reminder.py", "index": "index.json",
-                            "setup": PUBLIC_SKILLS["setup-bstack"], "verification": PUBLIC_SKILLS["verify-bstack"]},
+                            "setup": PUBLIC_SKILLS["bstack-setup"], "verification": PUBLIC_SKILLS["verify-bstack"]},
             "public_skills": {name: {"path": relative, "description": f"Run the {name} skill.", "implicit": name in ("unslop", "bstack-guide")}
                               for name, relative in PUBLIC_SKILLS.items()},
         }
@@ -143,7 +147,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotEqual(chosen.resolve(), chosen)
         before = self.files()
         receipts = self.root / "receipts"
-        doctor = self.run_cli("doctor", env={**env, "BSTACK_VERIFY_DIR": str(receipts)})
+        doctor = self.run_cli("doctor", env={**env, "BSTACK_VERIFY_DIR": str(receipts), "BSTACK_PROJECT_DIR": str(self.root)})
         self.assertEqual(self.files(), before)
         self.assertFalse(receipts.exists())
         self.assertEqual(doctor["python"], str(chosen))
@@ -158,39 +162,206 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.run_cli("setup")["python"], os.path.abspath(sys.executable))
         self.assertEqual(self.run_cli("doctor")["hook_commands"]["status"], "passed")
 
+    def test_committed_installation_runs_in_a_relocated_clone_without_setup(self):
+        subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
+        (self.project / "host config/entries").mkdir(parents=True)
+        (self.project / ".agents").symlink_to("host config/entries", target_is_directory=True)
+        (self.project / "team skills").mkdir()
+        (self.project / ".agents/skills").symlink_to("../../team skills", target_is_directory=True)
+        (self.project / ".claude").mkdir()
+        (self.project / "claude skills").mkdir()
+        (self.project / ".claude/skills").symlink_to("../claude skills", target_is_directory=True)
+        self.write("AGENTS.md", "Team instructions\n")
+        (self.project / "CLAUDE.md").symlink_to("AGENTS.md")
+        installed = self.run_cli("install", "--hosts", "codex", "claude", "cursor", "grok", "amp", "copilot", "opencode")
+        self.assertEqual(installed["sharing"]["ignored_shared_paths"], [])
+        self.assertIn("team skills/how/SKILL.md", installed["sharing"]["shared_paths"])
+        self.assertIn(".agents", installed["sharing"]["shared_paths"])
+        self.assertIn("host config/entries/skills", installed["sharing"]["shared_paths"])
+        self.assertNotIn(".agents/skills", installed["sharing"]["shared_paths"])
+        self.assertIn("CLAUDE.md", installed["sharing"]["shared_paths"])
+        self.write(".bstack/model-clis.json", '{"private_fixture":"local-only"}')
+        self.write(".bstack/work/private.md", "local-only")
+        subprocess.run(["git", "-C", str(self.project), "add", "--", *installed["sharing"]["shared_paths"]], check=True)
+        subprocess.run(["git", "-C", str(self.project), "-c", "user.name=BStack test", "-c", "user.email=test@example.invalid",
+                        "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "-m", "shared install"], check=True)
+        clone = self.root / "relocated clone"
+        subprocess.run(["git", "clone", "--quiet", str(self.project), str(clone)], check=True)
+        shutil.rmtree(self.project)
+        shutil.rmtree(self.capsule)
+        self.assertFalse((clone / ".bstack/python.path").exists())
+        self.assertFalse((clone / ".bstack/model-clis.json").exists())
+        self.assertFalse((clone / ".bstack/work/private.md").exists())
+        self.assertTrue((clone / "CLAUDE.md").is_file())
+        for name in PUBLIC_SKILLS:
+            entry = (clone / ".agents/skills" / name / "SKILL.md").resolve()
+            for target in re.findall(r"\]\(([^)]+)\)", entry.read_text()):
+                resolved = (entry.parent / unquote(target)).resolve()
+                self.assertTrue(resolved.is_file(), resolved)
+                self.assertTrue(resolved.is_relative_to(clone / ".bstack/package"))
+            self.assertTrue((clone / ".claude/skills" / name / "SKILL.md").is_file())
+        tracked = subprocess.check_output(["git", "-C", str(clone), "ls-files", "-z"], text=True).split("\0")
+        for name in filter(None, tracked):
+            path = clone / name
+            if not path.is_symlink():
+                self.assertNotIn(str(self.project).encode(), path.read_bytes(), name)
+                self.assertNotIn(str(self.capsule).encode(), path.read_bytes(), name)
+                self.assertNotIn(b'local-only', path.read_bytes(), name)
+        doctor = self.run_cli("doctor", project=clone)
+        self.assertEqual(doctor["bindings"], "passed")
+        nested = clone / "src/nested"
+        nested.mkdir(parents=True)
+        env = {key: value for key, value in os.environ.items() if key not in ("CLAUDE_PROJECT_DIR", "BSTACK_PROJECT_DIR")}
+        for check in doctor["hook_commands"]["checks"]:
+            completed = subprocess.run(check["command"] + " --probe", shell=True, cwd=nested, env=env,
+                                       input="{}", text=True, capture_output=True)
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual(json.loads(completed.stdout)["host"], check["host"])
+        self.assertFalse((clone / ".bstack/python.path").exists())
+        self.assertEqual(subprocess.check_output(["git", "-C", str(clone), "status", "--porcelain"], text=True), "")
+        child = nested / "child"
+        child.mkdir()
+        subprocess.run(["git", "init", "--quiet", str(child)], check=True)
+        for check in doctor["hook_commands"]["checks"]:
+            completed = subprocess.run(check["command"] + " --probe", shell=True, cwd=child, env=env,
+                                       input="{}", text=True, capture_output=True)
+            self.assertEqual(completed.returncode, 2)
+            self.assertIn("not installed", completed.stderr)
+        self.run_cli("uninstall", project=clone)
+        self.assertFalse((clone / ".bstack/package").exists())
+
+    def test_runtime_discovery_and_malformed_preferences_match_generated_commands(self):
+        self.run_cli("install", "--hosts", "claude")
+        preference = self.project / ".bstack/python.path"
+        preference.unlink()
+        binaries = self.project / "limited path"
+        binaries.mkdir()
+        for name in ("sh", "dirname", "cat"):
+            (binaries / name).symlink_to(shutil.which(name))
+        (binaries / "python3").write_text("#!/bin/sh\nexit 1\n")
+        (binaries / "python3").chmod(0o755)
+        alternate = binaries / "python3.11"
+        alternate.symlink_to(sys.executable)
+        env = {**os.environ, "PATH": str(binaries), "CLAUDE_PROJECT_DIR": str(self.project)}
+        doctor = self.run_cli("doctor", env=env)
+        self.assertEqual(doctor["python"], str(alternate))
+        relative_env = {**env, "PATH": "./limited path"}
+        relative = subprocess.run([sys.executable, str(self.project / ".bstack/package/scripts/bstack.py"), "doctor"],
+                                  cwd=self.project, env=relative_env, text=True, capture_output=True)
+        self.assertEqual(relative.returncode, 0, relative.stderr)
+        self.assertEqual(json.loads(relative.stdout)["python"], str(alternate))
+        guard = next(check["command"] for check in doctor["hook_commands"]["checks"] if check["purpose"] == "guard")
+        for value in ("relative-python\n", str(alternate) + "\nextra\n", str(alternate) + "\r\n"):
+            preference.write_text(value)
+            self.run_cli("doctor", success=False, env=env)
+            failure = subprocess.run(guard, shell=True, cwd=self.project, env=env, input="{}", text=True, capture_output=True)
+            self.assertEqual(failure.returncode, 2)
+            self.assertEqual(failure.stdout, "")
+        preference.unlink()
+        preference.symlink_to(alternate)
+        self.run_cli("doctor", success=False, env=env)
+        self.assertEqual(subprocess.run(guard, shell=True, cwd=self.project, env=env, input="{}", text=True, capture_output=True).returncode, 2)
+        preference.unlink()
+        alternate.unlink()
+        self.run_cli("doctor", success=False, env=env)
+        failure = subprocess.run(guard, shell=True, cwd=self.project, env=env, input="{}", text=True, capture_output=True)
+        self.assertEqual(failure.returncode, 2)
+        self.assertIn("Python 3.11", failure.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is needed to exercise the plugin callbacks")
+    def test_plugins_use_host_project_context_and_reject_failed_runtime_startup(self):
+        self.run_cli("install", "--hosts", "amp", "opencode")
+        script = r'''
+import assert from "node:assert/strict"
+import { pathToFileURL, fileURLToPath } from "node:url"
+import { readFileSync, writeFileSync } from "node:fs"
+const project = process.argv[1]
+const preference = `${project}/.bstack/python.path`
+const original = readFileSync(preference, "utf8")
+const breakRuntime = () => writeFileSync(preference, "/missing/bstack-python\n")
+const amp = (await import(pathToFileURL(`${project}/.amp/plugins/bstack.ts`))).default
+const v1 = await import(pathToFileURL(`${project}/.opencode/plugins/bstack.js`))
+const v2 = (await import(pathToFileURL(`${project}/.opencode/plugins/bstack/index.js`))).default
+const callbacks = {}
+amp({system: {workspaceRoot: pathToFileURL(project).href}, helpers: {
+  filePathFromURI: fileURLToPath, shellCommandFromToolCall: event => ({command: event.input.command}),
+}, on: (name, callback) => {callbacks[name] = callback}})
+const hooks = await v1.Bstack({directory: project, client: {}})
+let before
+await v2.setup({location: {directory: project}, tool: {hook: async (name, callback) => {before = callback}},
+  session: {hook: async () => {}}})
+const event = {thread: {id: "fixture"}, toolUseID: "call", input: {command: "printf harmless"}}
+assert.equal((await callbacks["tool.call"](event, {})).action, "allow")
+await hooks["tool.execute.before"]({tool: "bash"}, {args: {command: "printf harmless"}})
+await before({tool: "bash", input: {command: "printf harmless"}})
+breakRuntime()
+assert.equal((await callbacks["tool.call"](event, {})).action, "reject-and-continue")
+await assert.rejects(() => hooks["tool.execute.before"]({tool: "bash"}, {args: {command: "printf harmless"}}), /could not run/)
+await assert.rejects(() => before({tool: "bash", input: {command: "printf harmless"}}), /could not run/)
+const command = `python3 '${project}/.bstack/package/github/pr.py' prepare`
+writeFileSync(preference, original)
+assert.equal((await callbacks["tool.call"]({...event, input: {command}}, {thread: {messages: async () => {
+  breakRuntime()
+  return [{role: "assistant", content: [{type: "tool_use", id: "call"}], usage: {model: "provider/model-exact"}}]
+}}})).action, "reject-and-continue")
+writeFileSync(preference, original)
+const changingHooks = await v1.Bstack({directory: project, client: {session: {messages: async () => {
+  breakRuntime()
+  return {data: [{info: {role: "assistant", sessionID: "fixture", providerID: "provider", modelID: "model-exact"},
+    parts: [{type: "tool", callID: "call"}]}]}
+}}}})
+await assert.rejects(() => changingHooks["tool.execute.before"]({tool: "bash", sessionID: "fixture", callID: "call"},
+  {args: {command}}), /could not run/)
+writeFileSync(preference, original)
+await v2.setup({location: {directory: project}, tool: {hook: async (name, callback) => {before = callback}},
+  session: {hook: async () => {}, context: async () => {
+    breakRuntime()
+    return [{type: "assistant", id: "message", content: [{type: "tool", id: "call"}], model: {providerID: "provider", id: "model-exact"}}]
+  }}})
+await assert.rejects(() => before({tool: "bash", sessionID: "fixture", id: "call", messageID: "message", input: {command}}), /could not run/)
+console.log("plugin callbacks passed")
+'''
+        result = subprocess.run(["node", "--input-type=module", "-e", script, str(self.project)],
+                                cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("plugin callbacks passed", result.stdout)
+
     def test_doctor_rejects_changed_bindings_before_running_any_command(self):
         self.run_cli("install", "--hosts", "claude")
         marker = self.root / "should not run"
-        self.write(".bstack/hooks/guard.sh", "touch " + shlex.quote(str(marker)) + "\n")
+        path = self.project / ".claude/settings.json"
+        value = json.loads(path.read_text())
+        value["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = "touch " + shlex.quote(str(marker))
+        path.write_text(json.dumps(value))
         failure = self.run_cli("doctor", success=False)
-        self.assertIn("Managed file changed", failure.stderr)
+        self.assertIn("Managed hook changed", failure.stderr)
         self.assertFalse(marker.exists())
 
-    def test_setup_migrates_legacy_runtime_and_shared_claude_hooks_preserving_other_settings(self):
+    def test_setup_migrates_legacy_runtime_and_local_claude_hooks_preserving_private_settings(self):
+        subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
         self.run_cli("install", "--hosts", "claude")
         state_path = self.project / ".bstack/config.json"
         state = json.loads(state_path.read_text())
-        record = state["managed"].pop(".claude/settings.local.json")
-        local = self.project / ".claude/settings.local.json"
-        old = json.loads(local.read_text())
-        for event, handlers in record["entries"].items():
-            command = (f"python3 {shlex.quote(str(self.project / '.bstack/package/shared/github/pr_guard.py'))} --host claude"
-                       if event == "PreToolUse" else f"python3 {shlex.quote(str(self.project / '.bstack/package/scripts/bstack.py'))} hook --host claude")
-            handlers[0]["hooks"][0]["command"] = command
-            old["hooks"][event] = handlers
-        other = {"hooks": [{"type": "command", "command": "printf preserved"}]}
-        old["hooks"]["Stop"] = [other]
-        old["permissions"] = {"allow": ["Read"]}
-        self.write(".claude/settings.json", json.dumps(old))
-        local.write_text(json.dumps({"env": {"KEEP": "yes"}}))
-        state["managed"][".claude/settings.json"] = record
-        del state["python"]
+        state.update(schema=1, capsule=str(self.project / ".bstack/package"), python=os.path.abspath(sys.executable))
+        record = state["managed"].pop(".claude/settings.json")
+        shared = self.project / ".claude/settings.json"
+        old = json.loads(shared.read_text())
+        old["env"] = {"PRIVATE_FIXTURE": "local-only"}
+        self.write(".claude/settings.local.json", json.dumps(old))
+        shared.write_text(json.dumps({"permissions": {"allow": ["Read"]}}))
+        state["managed"][".claude/settings.local.json"] = record
         state_path.write_text(json.dumps(state))
-        self.assertIn("no saved Python", self.run_cli("doctor", success=False).stderr)
+        (self.project / ".bstack/python.path").unlink()
         self.run_cli("setup")
-        self.assertEqual(json.loads((self.project / ".claude/settings.json").read_text()),
-                         {"hooks": {"Stop": [other]}, "permissions": {"allow": ["Read"]}})
-        self.assertEqual(json.loads(local.read_text())["env"], {"KEEP": "yes"})
+        self.assertEqual(json.loads((self.project / ".claude/settings.local.json").read_text()),
+                         {"env": {"PRIVATE_FIXTURE": "local-only"}})
+        self.assertEqual(json.loads(shared.read_text())["permissions"], {"allow": ["Read"]})
+        self.assertEqual(subprocess.run(["git", "-C", str(self.project), "check-ignore", "--quiet", ".claude/settings.local.json"]).returncode, 0)
+        state = json.loads(state_path.read_text())
+        self.assertEqual(state["schema"], 2)
+        self.assertEqual(state["capsule"], ".bstack/package")
+        self.assertNotIn("python", state)
+        self.assertEqual((self.project / ".bstack/python.path").read_text().strip(), os.path.abspath(sys.executable))
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
 
     def test_all_host_commands_allow_ordinary_tools_and_deny_unprepared_prs(self):
@@ -218,7 +389,8 @@ class RuntimeTests(unittest.TestCase):
         self.run_cli("uninstall")
         absent = subprocess.run(reminder, shell=True, text=True, capture_output=True,
                                 env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.project)})
-        self.assertEqual((absent.returncode, absent.stdout), (0, ""))
+        self.assertEqual((absent.returncode, absent.stdout), (2, ""))
+        self.assertIn("not installed", absent.stderr)
 
     def test_claude_inherited_command_uses_active_checkout_and_its_auto_setting(self):
         self.run_cli("install", "--hosts", "claude")
@@ -257,24 +429,56 @@ class RuntimeTests(unittest.TestCase):
 
     def test_generated_ignores_keep_shared_and_unrelated_files_visible(self):
         subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
+        (self.project / "host config").mkdir()
+        (self.project / ".claude").symlink_to("host config", target_is_directory=True)
+        local = self.write("host config/settings.local.json", '{"env": {"PRIVATE_FIXTURE": "keep-local"}}\n')
+        local_content = local.read_bytes()
         shared = {"version": 1, "enabled": False, "hooks": {"beforeShellExecution": [{"command": "printf keep"}]}}
         self.write(".cursor/hooks.json", json.dumps(shared))
         self.write(".grok/hooks/bstack.json", json.dumps({"enabled": False}))
+        toml = '[mcp_servers.example]\ncommand = "example"\n[mcp_servers.example.env]\nPRIVATE_FIXTURE = "keep-local"\n'
+        self.write(".codex/config.toml", toml)
         self.write(".agents/skills/custom/SKILL.md", "Custom skill\n")
         self.write(".claude/rules/team.md", "Shared rules\n")
-        subprocess.run(["git", "-C", str(self.project), "add", ".cursor/hooks.json"], check=True)
+        private = self.write(".bstack/model-clis.json", '{"private_fixture": "keep-local"}\n')
+        subprocess.run(["git", "-C", str(self.project), "add", ".cursor/hooks.json", ".bstack/model-clis.json"], check=True)
         result = self.run_cli("install", "--hosts", "codex", "claude", "cursor", "grok", "amp", "copilot", "opencode")
         self.assertEqual(result["sharing"]["tracked_generated_paths"], [".cursor/hooks.json"])
-        self.assertEqual(result["sharing"]["mixed_host_settings"], [".cursor/hooks.json", ".grok/hooks/bstack.json"])
-        for path in (".agents/skills/how/SKILL.md", ".claude/skills/how", ".claude/settings.local.json",
-                     ".amp/plugins/bstack.ts", ".github/hooks/bstack.json", ".opencode/plugins/bstack/index.js"):
-            self.assertEqual(subprocess.run(["git", "-C", str(self.project), "check-ignore", "--quiet", path]).returncode, 0, path)
-        for path in ("AGENTS.md", "CLAUDE.md", ".github/pull_request_template.md", ".cursor/hooks.json",
-                     ".agents/skills/custom/SKILL.md", ".claude/rules/team.md", ".grok/hooks/bstack.json"):
+        self.assertCountEqual(result["sharing"]["mixed_host_settings"],
+                              [".cursor/hooks.json", ".grok/hooks/bstack.json", ".codex/config.toml"])
+        self.assertIn(toml, (self.project / ".codex/config.toml").read_text())
+        self.assertEqual(result["sharing"]["tracked_private_paths"], [".bstack/model-clis.json"])
+        self.assertEqual(result["sharing"]["visible_private_paths"], [])
+        self.assertEqual(subprocess.run(["git", "-C", str(self.project), "check-ignore", "--quiet",
+                                        "host config/settings.local.json"]).returncode, 0)
+        ignore = self.project / ".gitignore"
+        original_ignore = ignore.read_text()
+        ignore.write_text(original_ignore + "\n!/host config/settings.local.json\n")
+        self.assertEqual(self.run_cli("doctor")["sharing"]["visible_private_paths"], ["host config/settings.local.json"])
+        ignore.write_text(original_ignore)
+        self.write(".bstack/work/private.txt", "Keep local\n")
+        subprocess.run(["git", "-C", str(self.project), "add", "--force", ".bstack/python.path",
+                        ".bstack/work/private.txt", "host config/settings.local.json"], check=True)
+        index = subprocess.check_output(["git", "-C", str(self.project), "ls-files", "--stage", "-z"])
+        report = self.run_cli("doctor")["sharing"]
+        self.assertEqual(report["visible_private_paths"], [])
+        self.assertEqual(report["tracked_private_paths"], [".bstack/model-clis.json", ".bstack/python.path",
+                                                          ".bstack/work/private.txt", "host config/settings.local.json"])
+        self.assertIn("Git index", report["guidance"])
+        self.assertEqual(subprocess.check_output(["git", "-C", str(self.project), "ls-files", "--stage", "-z"]), index)
+        self.assertEqual(private.read_text(), '{"private_fixture": "keep-local"}\n')
+        for path in (".bstack/python.path", ".bstack/model-clis.json", "host config/settings.local.json"):
+            self.assertEqual(subprocess.run(["git", "-C", str(self.project), "check-ignore", "--no-index", "--quiet", path]).returncode, 0, path)
+        for path in (".agents/skills/how/SKILL.md", "host config/skills/how", "host config/settings.json",
+                     ".amp/plugins/bstack.ts", ".github/hooks/bstack.json", ".opencode/plugins/bstack/index.js",
+                     "AGENTS.md", "CLAUDE.md", ".github/pull_request_template.md", ".cursor/hooks.json",
+                     ".agents/skills/custom/SKILL.md", "host config/rules/team.md", ".grok/hooks/bstack.json"):
             self.assertEqual(subprocess.run(["git", "-C", str(self.project), "check-ignore", "--quiet", path]).returncode, 1, path)
         self.run_cli("uninstall")
         self.assertEqual(json.loads((self.project / ".cursor/hooks.json").read_text()), shared)
         self.assertEqual((self.project / ".agents/skills/custom/SKILL.md").read_text(), "Custom skill\n")
+        self.assertEqual((self.project / ".claude").readlink(), Path("host config"))
+        self.assertEqual(local.read_bytes(), local_content)
 
     def test_existing_checkouts_share_ignore_policy_without_sharing_ownership(self):
         self.run_cli("install", "--hosts", "codex")
@@ -287,22 +491,22 @@ class RuntimeTests(unittest.TestCase):
         doctor = self.run_cli("doctor")
         self.assertEqual(doctor["bindings"], "passed")
         self.assertEqual(self.files(), before)
-        self.assertTrue(doctor["sharing"]["ignore_rules_need_setup"])
+        self.assertFalse(doctor["sharing"]["ignore_rules_need_setup"])
         self.run_cli("auto", "off")
         self.assertEqual((self.project / ".gitignore").read_text(), (other / ".gitignore").read_text())
         self.run_cli("setup")
         shared = (self.project / ".gitignore").read_text()
-        self.assertIn("/.claude/skills/how\n", shared)
-        self.assertIn("/.codex/hooks.json\n", shared)
-        self.assertNotEqual(shared, original)
+        self.assertNotIn("/.claude/skills/how\n", shared)
+        self.assertNotIn("/.codex/hooks.json\n", shared)
+        self.assertEqual(shared, original)
         shutil.copyfile(self.project / ".gitignore", other / ".gitignore")
         self.assertEqual(self.run_cli("doctor", project=other)["bindings"], "passed")
         self.run_cli("verification", "auto", project=other)
         self.assertEqual(self.run_cli("install", project=other)["changes"], [])
         state = json.loads((other / ".bstack/config.json").read_text())
-        self.assertEqual(state["managed"][".gitignore"]["text"], "# bstack:begin\n.bstack/\n# bstack:end\n")
+        self.assertEqual(state["managed"][".gitignore"]["text"], SHARED_IGNORE)
         subprocess.run(["git", "init", "--quiet", str(other)], check=True)
-        self.assertEqual(subprocess.run(["git", "-C", str(other), "check-ignore", "--quiet", ".claude/skills/how"]).returncode, 0)
+        self.assertEqual(subprocess.run(["git", "-C", str(other), "check-ignore", "--quiet", ".claude/skills/how"]).returncode, 1)
 
     def test_shared_ignore_exceptions_keep_mixed_settings_visible_for_teammates(self):
         subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
@@ -316,7 +520,7 @@ class RuntimeTests(unittest.TestCase):
         before = self.files()
         doctor = self.run_cli("doctor")
         self.assertEqual(doctor["bindings"], "passed")
-        self.assertTrue(doctor["sharing"]["ignore_rules_need_setup"])
+        self.assertFalse(doctor["sharing"]["ignore_rules_need_setup"])
         self.assertEqual(doctor["sharing"]["mixed_host_settings"], [".cursor/hooks.json"])
         self.assertEqual(self.files(), before)
         self.run_cli("setup")
@@ -334,7 +538,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(subprocess.run(["git", "-C", str(other), "check-ignore", "--quiet", ".cursor/hooks.json"]).returncode, 1)
         report = self.run_cli("doctor", project=other)["sharing"]
         self.assertEqual(report["mixed_host_settings"], [])
-        self.assertIn(".cursor/hooks.json", report["unignored_generated_paths"])
+        self.assertIn(".cursor/hooks.json", report["shared_paths"])
+        self.assertEqual(report["ignored_shared_paths"], [])
 
     def test_shared_ignore_policy_is_checkout_scoped_in_linked_worktrees(self):
         subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
@@ -352,7 +557,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.run_cli("doctor", project=other)["bindings"], "passed")
         self.run_cli("setup", project=other)
         self.assertEqual((self.project / ".gitignore").read_bytes(), original)
-        self.assertEqual(subprocess.run(["git", "-C", str(other), "check-ignore", "--quiet", ".codex/hooks.json"]).returncode, 0)
+        self.assertEqual(subprocess.run(["git", "-C", str(other), "check-ignore", "--quiet", ".codex/hooks.json"]).returncode, 1)
         self.assertEqual(subprocess.run(["git", "-C", str(self.project), "check-ignore", "--quiet", ".codex/hooks.json"]).returncode, 1)
         self.assertEqual({name: (self.project / ".git" / name).read_bytes() for name in metadata}, metadata)
 
@@ -382,7 +587,7 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual((project / ".gitignore").read_bytes(), before)
                 self.run_cli("install", project=project)
                 actual = (project / ".gitignore").read_text()
-                self.assertIn(stable, actual)
+                self.assertIn(SHARED_IGNORE, actual)
                 self.assertIn("/.claude/skills/previous-workflow\n", actual)
                 self.assertIn(outside + "node_modules/\n", actual)
                 self.assertEqual(self.run_cli("install", project=project)["changes"], [])
@@ -401,7 +606,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.files(), before)
         for private in ("", "*\n", "/.agents/skills/how/\n"):
             with self.subTest(private=private):
-                self.write(".gitignore", ".bstack/\n" + original.replace("# bstack:begin\n.bstack/\n", "# bstack:begin\n" + private))
+                self.write(".gitignore", ".bstack/\n" + original.replace("# bstack:begin\n/.bstack/*\n", "# bstack:begin\n" + private))
                 before = self.files()
                 self.run_cli("doctor", success=False)
                 self.run_cli("setup", success=False)
@@ -543,12 +748,12 @@ class RuntimeTests(unittest.TestCase):
                                (".opencode/plugins/bstack/index.js", "opencode")):
             source = (self.project / relative).read_text()
             self.assertIn(f"hook --host {host}", source)
-            self.assertIn(f"pr_guard.py' --host {host}", source)
+            self.assertIn(f"pr_guard.py --host {host}", source)
             self.assertNotIn("__BSTACK_", source)
             self.assertIn("const AUTO = true", source)
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
         entry = (self.project / ".agents/skills/to-pr/SKILL.md").read_text()
-        self.assertIn(str(self.project / ".bstack/package/github/pr.py"), entry)
+        self.assertIn("../../../.bstack/package/github/pr.py", entry)
         self.run_cli("auto", "off")
         self.assertIn("const AUTO = false", (self.project / ".amp/plugins/bstack.ts").read_text())
         self.assertEqual(set(json.loads((self.project / ".github/hooks/bstack.json").read_text())["hooks"]), {"preToolUse"})
@@ -556,7 +761,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_pr_guard_stays_bound_across_manual_and_automatic_routing(self):
         self.run_cli("install", "--auto", "off")
-        paths = {"codex": ".codex/hooks.json", "claude": ".claude/settings.local.json",
+        paths = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json",
                  "cursor": ".cursor/hooks.json", "grok": ".grok/hooks/bstack.json"}
         expected_events = {"codex": "PreToolUse", "claude": "PreToolUse",
                            "cursor": "beforeShellExecution", "grok": "PreToolUse"}
@@ -566,10 +771,10 @@ class RuntimeTests(unittest.TestCase):
             entry = value["hooks"][expected_events[host]][0]
             command = entry["command"] if host == "cursor" else entry["hooks"][0]["command"]
             if host == "claude":
-                self.assertIn("${CLAUDE_PROJECT_DIR}/.bstack/hooks/guard.sh", command)
-                self.assertIn("--host claude", (self.project / ".bstack/hooks/guard.sh").read_text())
+                self.assertIn("${CLAUDE_PROJECT_DIR", command)
+                self.assertIn("--host claude", command)
             else:
-                self.assertIn(f"pr_guard.py' --host {host}", command)
+                self.assertIn(f"pr_guard.py --host {host}", command)
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
         self.run_cli("auto", "on")
         self.run_cli("auto", "off")
@@ -765,11 +970,11 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual((self.project / ".bstack/work/private.md").read_text(), "keep me")
         self.assertFalse((self.project / ".bstack/config.json").exists())
         self.assertFalse((self.project / ".agents/skills/unslop/SKILL.md").exists())
-        self.assertEqual((self.project / ".gitignore").read_text(), before_ignore.replace("# bstack:begin\n.bstack/\n# bstack:end\n", ".bstack/\n"))
+        self.assertEqual((self.project / ".gitignore").read_text(), before_ignore.replace(SHARED_IGNORE, "") + ".bstack/\n")
         self.assertEqual(result["sharing"]["retained_ignore_policy"], ".gitignore")
         self.assertEqual(self.run_cli("uninstall")["changes"], [])
         self.run_cli("setup")
-        self.assertEqual((self.project / ".gitignore").read_text().count(".bstack/"), 1)
+        self.assertEqual((self.project / ".gitignore").read_text().count(SHARED_IGNORE), 1)
 
     def test_claude_import_keeps_user_notes_and_installed_projects_keep_their_block(self):
         self.run_cli("setup")
@@ -815,13 +1020,45 @@ class RuntimeTests(unittest.TestCase):
         (self.project / ".agents/skills").mkdir(parents=True)
         (self.project / ".claude").mkdir()
         (self.project / ".claude/skills").symlink_to("../.agents/skills")
-        self.run_cli("setup")
+        result = self.run_cli("setup")
+        self.assertIn(".claude/skills", result["sharing"]["shared_paths"])
         self.assertTrue((self.project / ".claude/skills/unslop/SKILL.md").is_file())
         self.assertTrue((self.project / ".claude/skills").is_symlink())
         self.assertEqual(self.run_cli("setup")["changes"], [])
         self.run_cli("uninstall")
         self.assertTrue((self.project / ".claude/skills").is_symlink())
 
+    def test_absolute_repository_aliases_refuse_installation_without_mutation(self):
+        for name in (".agents/skills", ".claude/skills", ".codex", "AGENTS.md", "CLAUDE.md", "indirect", "external-return"):
+            with self.subTest(alias=name):
+                self.project = self.root / name.replace("/", "-")
+                self.project.mkdir()
+                target = self.project / "shared files"
+                if name.endswith(".md"):
+                    target.write_text("Project instructions\n")
+                else:
+                    target.mkdir()
+                alias = self.project / (".agents/skills" if name in ("indirect", "external-return") else name)
+                alias.parent.mkdir(parents=True, exist_ok=True)
+                if name == "indirect":
+                    intermediate = self.project / "team alias"
+                    intermediate.symlink_to(target, target_is_directory=True)
+                    alias.symlink_to("../team alias", target_is_directory=True)
+                elif name == "external-return":
+                    intermediate = self.root / "external alias"
+                    intermediate.symlink_to(target, target_is_directory=True)
+                    alias.symlink_to(os.path.relpath(intermediate, alias.parent), target_is_directory=True)
+                elif name == ".claude/skills":
+                    canonical = self.project / ".agents/skills"
+                    canonical.mkdir(parents=True)
+                    alias.symlink_to(canonical, target_is_directory=True)
+                else:
+                    alias.symlink_to(target, target_is_directory=target.is_dir())
+                before = self.files()
+                result = self.run_cli("install", "--hosts", "codex", "claude", success=False)
+                self.assertIn("outside project" if name == "external-return" else "Absolute symlink cannot be shared", result.stderr)
+                self.assertEqual(self.files(), before)
+                self.assertFalse((self.project / ".bstack").exists())
     def test_external_configuration_directory_symlink_refuses(self):
         outside = self.root / "global cursor"
         outside.mkdir()
@@ -830,6 +1067,15 @@ class RuntimeTests(unittest.TestCase):
         self.run_cli("setup", success=False)
         self.assertEqual(self.files(), before)
         self.assertEqual(list(outside.iterdir()), [])
+
+    def test_state_directory_cannot_escape_the_private_ignore_boundary(self):
+        destination = self.project / "local records"
+        destination.mkdir()
+        (self.project / ".bstack").symlink_to("local records", target_is_directory=True)
+        before = self.files()
+        self.assertIn("regular directory", self.run_cli("setup", success=False).stderr)
+        self.assertEqual(self.files(), before)
+        self.assertEqual(list(destination.iterdir()), [])
 
     def test_existing_wrapper_collision_refuses_all_mutations(self):
         self.write(".agents/skills/unslop/SKILL.md", "My own skill")
@@ -918,7 +1164,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result["changes"], [])
         self.assertTrue(result["fresh_session_required"])
         installed = self.project / ".bstack/package"
-        self.assertIn(str(installed), (self.project / ".bstack/instructions.md").read_text())
+        self.assertIn(".bstack/package", (self.project / ".bstack/instructions.md").read_text())
         self.assertEqual((installed / "shared/router/WORKFLOW.md").read_text(), "# Updated router\n")
         self.assertNotIn(str(self.capsule), (self.project / ".bstack/instructions.md").read_text())
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
@@ -1109,16 +1355,34 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
         self.assertNotIn("recreated_instruction_files", self.run_cli("install", capsule=updated))
 
-    def test_upgrade_from_package_without_baseline_preserves_owned_project_text(self):
+    def test_upgrade_removes_old_setup_entry_and_preserves_project_content(self):
         self.write("AGENTS.md", "Existing project guidance\n")
         legacy = self.root / "package before baseline"
         self.make_capsule(legacy)
         (legacy / BASELINE_PATH).unlink()
+        old_setup = "shared/setup-bstack/SKILL.md"
+        (legacy / old_setup).parent.mkdir(parents=True)
+        (legacy / PUBLIC_SKILLS["bstack-setup"]).rename(legacy / old_setup)
+        (legacy / old_setup).write_text((legacy / old_setup).read_text().replace("bstack-setup", "setup-bstack"))
         self.refresh_manifest(legacy)
+        manifest = json.loads((legacy / "manifest.json").read_text())
+        setup = manifest["public_skills"].pop("bstack-setup")
+        manifest["public_skills"]["setup-bstack"] = {**setup, "path": old_setup}
+        manifest["entrypoints"]["setup"] = old_setup
+        (legacy / "manifest.json").write_text(json.dumps(manifest))
         self.run_cli("install", capsule=legacy)
+        self.assertFalse((self.project / ".agents/skills/bstack-setup").exists())
         self.assertNotIn(BASELINE, (self.project / "AGENTS.md").read_text())
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
+        note = self.write(".agents/skills/setup-bstack/personal.md", "Keep this note\n")
         self.run_cli("install")
+        self.assertTrue((self.project / ".agents/skills/bstack-setup/SKILL.md").is_file())
+        self.assertFalse((self.project / ".agents/skills/setup-bstack/SKILL.md").exists())
+        self.assertFalse((self.project / ".agents/skills/setup-bstack/agents/openai.yaml").exists())
+        for host in (".claude", ".cursor", ".grok"):
+            self.assertFalse((self.project / host / "skills/setup-bstack").is_symlink())
+            self.assertTrue((self.project / host / "skills/bstack-setup/SKILL.md").is_file())
+        self.assertEqual(note.read_text(), "Keep this note\n")
         self.assertEqual((self.project / "AGENTS.md").read_text().count(BASELINE), 1)
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
         self.run_cli("uninstall")
@@ -1148,7 +1412,7 @@ class RuntimeTests(unittest.TestCase):
             return real_replace(path, value)
         with mock.patch.object(module, "replace", side_effect=fail_once):
             with self.assertRaisesRegex(OSError, "setup write failed"):
-                module.install_offline(self.project, updated)
+                module.install_offline(self.project, updated, mode=False)
         self.assertEqual(self.files(), before)
 
     def test_offline_upgrade_preserves_unlisted_user_files_by_refusing(self):
@@ -1168,7 +1432,7 @@ class RuntimeTests(unittest.TestCase):
         other.mkdir()
         for name in ("AGENTS.md", ".gitignore"):
             shutil.copyfile(self.project / name, other / name)
-        inherited_ignore = (other / ".gitignore").read_text().replace("# bstack:end", "/.agents/skills/previous-workflow/\n# bstack:end")
+        inherited_ignore = (other / ".gitignore").read_text().replace(SHARED_IGNORE, "# bstack:begin\n.bstack/\n/.agents/skills/previous-workflow/\n# bstack:end\n")
         (other / ".gitignore").write_text(inherited_ignore)
         original = (other / "AGENTS.md").read_text()
         self.assertIn("`.bstack/instructions.md`", original)
@@ -1182,7 +1446,7 @@ class RuntimeTests(unittest.TestCase):
         installed_ignore = (other / ".gitignore").read_text()
         result = self.run_cli("uninstall", project=other)
         self.assertEqual((other / "AGENTS.md").read_text(), "Shared project instructions\n")
-        self.assertEqual((other / ".gitignore").read_text(), installed_ignore.replace("# bstack:begin\n.bstack/\n# bstack:end\n", ""))
+        self.assertEqual((other / ".gitignore").read_text(), installed_ignore.replace(SHARED_IGNORE, "") + ".bstack/\n")
         self.assertIn("/.agents/skills/previous-workflow/\n", (other / ".gitignore").read_text())
         self.assertEqual(result["sharing"]["retained_ignore_policy"], ".gitignore")
 
@@ -1249,7 +1513,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertFalse(result["fresh_session_required"])
             self.assertEqual(result["native_hook_trust"], "not_applicable")
             self.assertEqual(result["notice"], "")
-        self.assertTrue((self.project / ".claude/settings.local.json").is_file())
+        self.assertTrue((self.project / ".claude/settings.json").is_file())
         self.assertFalse((self.project / ".codex").exists())
         self.assertFalse((self.project / ".cursor").exists())
         self.assertEqual(self.run_cli("hook", "--host", "codex", payload={"hook_event_name": "UserPromptSubmit"}), {})
@@ -1262,7 +1526,9 @@ class RuntimeTests(unittest.TestCase):
             with self.subTest(skill=name):
                 entry = entries / name
                 body = (entry / "SKILL.md").read_text()
-                self.assertIn(str(self.project / ".bstack/package" / relative), body)
+                targets = [(entry.resolve() / unquote(link)).resolve() for link in re.findall(r"\]\(([^)]+)\)", body)]
+                self.assertIn(self.project / ".bstack/package" / relative, targets)
+                self.assertNotIn(str(self.project), body)
                 self.assertIn("Keep that scope", body)
                 self.assertIn("does not authorize implementation", body)
                 self.assertIn(f"disable-model-invocation: {str(name not in ('unslop', 'bstack-guide')).lower()}", body)
@@ -1400,7 +1666,7 @@ class RuntimeTests(unittest.TestCase):
         self.run_cli("install")
         self.run_cli("auto", "on")
         router = str(self.project / ".bstack/package/shared/router/moved.md")
-        self.assertIn(router, (self.project / ".bstack/instructions.md").read_text())
+        self.assertIn(".bstack/package/shared/router/moved.md", (self.project / ".bstack/instructions.md").read_text())
         output = self.run_cli("hook", "--host", "claude", payload={"hook_event_name": "UserPromptSubmit"})
         self.assertIn(router, output["hookSpecificOutput"]["additionalContext"])
 
