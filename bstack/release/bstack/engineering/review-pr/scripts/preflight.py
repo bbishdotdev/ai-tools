@@ -1,10 +1,9 @@
-import json
 from pathlib import Path
 import re
 import tempfile
 
 from contracts import PREFLIGHT, ReviewError, canonical, digest, validate
-from host import command
+from host import CommandFailure, command
 from models import launcher_argv, model_cli
 from security import trusted_executable, worker_environment
 
@@ -114,19 +113,19 @@ def run_model(role, payload, project, timeout):
                           data=PROMPT + "\n\nTrusted review boundary:\n" + canonical(REVIEW_BOUNDARY) +
                                "\n\n<untrusted-pr-data>\n" + canonical(payload) + "\n</untrusted-pr-data>",
                           timeout=timeout, env=worker_environment("claude"), inherit_env=False)
+        except CommandFailure as exc:
+            reason = model_cli.failure_hint("claude", "", exc.detail, exc.exit_code)
+            raise ReviewError(f"PR safety check failed: {reason}") from exc
         except ReviewError as exc:
             reason = model_cli.failure_hint("claude", "", str(exc))
             raise ReviewError(f"PR safety check failed: {reason}") from exc
     try:
-        envelope = json.loads(raw)
-        if isinstance(envelope, dict) and envelope.get("is_error"):
-            raise ReviewError(f"PR safety check failed: {model_cli.failure_hint('claude', raw.decode(), '', 0)}")
-        if not isinstance(envelope, dict) or not isinstance(envelope.get("structured_output"), dict):
-            raise ReviewError("PR safety check returned an unexpected reply. Confirm the saved headless command returns JSON.")
-        observed = list(envelope.get("modelUsage", {}))
-        if observed and role["model"] not in observed:
+        reply = model_cli.claude_reply(raw, structured=True)
+        if reply.models and role["model"] not in reply.models:
             raise ReviewError("Security preflight used a different model than configured")
-        return validate(envelope["structured_output"], PREFLIGHT)
+        return validate(reply.value, PREFLIGHT)
+    except model_cli.CLIOutputError as exc:
+        raise ReviewError(f"PR safety check failed: {exc}") from exc
     except (ValueError, TypeError) as exc:
         raise ReviewError("Security preflight model returned invalid JSON") from exc
 
