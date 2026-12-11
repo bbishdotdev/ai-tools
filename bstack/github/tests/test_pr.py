@@ -534,6 +534,12 @@ class PRTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "upload_incomplete")
         self.assertNotIn("user-attachments", gh.raw[99]["body"])
         self.assertEqual(len(self.mutations(gh, "edit")), 1)
+        gh.after_edit = None
+        recovered = pr.publish_bundle(self.bundle, True, gh, media_method="fallback")
+        self.assertEqual(recovered["status"], "ready")
+        self.assertEqual(recovered["media"], "fallback_selected")
+        self.assertEqual(gh.raw[99]["body"], (self.bundle / "body.fallback.md").read_text())
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
 
     def test_upload_success_then_read_failure_recovers_without_duplicate(self):
         gh, _ = self.prepare(media=True)
@@ -566,6 +572,10 @@ class PRTests(unittest.TestCase):
         state = pr.read_json(self.bundle / "publication.json")
         self.assertTrue(state["mediaAttempted"])
         self.assertEqual(state["lastMutation"]["disposition"], "unknown")
+        with self.assertRaises(pr.Error) as caught:
+            pr.publish_bundle(self.bundle, True, gh, media_method="fallback")
+        self.assertEqual(caught.exception.code, "media_method_changed")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
 
 
     def test_nonzero_creation_with_remote_success_is_recovered(self):
@@ -625,6 +635,10 @@ class PRTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "mutation_rejected")
         self.assertEqual(len(self.mutations(gh, "edit")), 1)
         self.assertFalse(self.mutations(gh, "ready"))
+        with self.assertRaises(pr.Error) as caught:
+            pr.publish_bundle(self.bundle, True, gh, media_method="fallback")
+        self.assertEqual(caught.exception.code, "media_method_changed")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
         result = pr.publish_bundle(self.bundle, True, gh)
         self.assertEqual(result["status"], "ready")
         self.assertEqual(len(self.mutations(gh, "edit")), 1)
@@ -832,17 +846,23 @@ class PRTests(unittest.TestCase):
         media = self.root / "media.json"
         pr.write_json(media, [{"id": name, "file": f"{name}.svg", "alt": f"{name} visual",
                                "fallback": "```mermaid\nflowchart LR\n A --> B\n```"}
-                              for name in ("before", "logic")])
+                              for name in ("logic", "before")])
         gh = FakeGitHub()
         self.scan(gh)
         scan = pr.read_json(self.scan_path)
         pr.write_json(self.review_path, {"version": 1, "scanId": scan["scanId"], "reviews": []})
         result = pr.prepare_bundle(self.scan_path, self.review_path, "New", self.body_path, self.bundle, media)
         self.assertEqual(result["media"], 2)
+        expected = (self.bundle / "body.media.md").read_text()
+        for name in ("before", "logic"):
+            expected = expected.replace(f"](assets/{name}.svg)", f"](https://github.com/user-attachments/assets/{name})")
+        gh.after_edit = lambda fake: fake.raw[99].update(body=expected)
         with mock.patch.object(pr, "GitHub", return_value=gh):
             pr.publish_bundle(self.bundle, write=True)
         body = gh.raw[99]["body"]
-        self.assertEqual(body.count("https://github.com/user-attachments/assets/fixture"), 2)
+        self.assertEqual(body, expected)
+        bindings = pr.read_json(self.bundle / "publication.json")["mediaBindings"]
+        self.assertEqual({item["id"]: item["url"].rsplit("/", 1)[1] for item in bindings}, {"before": "before", "logic": "logic"})
         self.assertLess(body.index("before visual"), body.index("## How it works and why"))
         self.assertGreater(body.index("logic visual"), body.index("## How it works and why"))
         self.assertEqual(sum("--attach" in args for args, _ in gh.calls), 1)

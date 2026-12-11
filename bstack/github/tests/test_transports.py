@@ -507,6 +507,74 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(pr.publish_bundle(fixture.bundle, True, forge, media_method="host")["status"], "draft")
         self.assertEqual(sum(call[0].endswith("create_pull_request") for call in connection.calls), 1)
 
+    def test_refresh_recovery_applies_selected_existing_image_body(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(draft=True)
+        pr.publish_bundle(fixture.bundle, True, fake)
+        previous = fixture.bundle
+        fixture.bundle, fixture.scan_path = fixture.root / "media-refresh", fixture.root / "media-refresh-scan.json"
+        fixture.prepare(gh=fake, media=True, draft=True)
+        original = fake.execute
+        uploads = []
+        def rejected_upload(operation, fields, directory):
+            if fields.get("attachments"):
+                uploads.append(fields)
+                return pr.WriteResult(False, detail="HTTP 403: attachment rejected", exit_code=1, status_code=403)
+            return original(operation, fields, directory)
+        fake.execute = rejected_upload
+        with self.assertRaises(pr.Error) as caught:
+            pr.refresh_bundle(fixture.bundle, previous, True, fake)
+        self.assertEqual(caught.exception.code, "mutation_rejected")
+        self.assertEqual(fake.raw[99]["body"], (fixture.bundle / "body.fallback.md").read_text())
+        bundle, _, _ = pr.load_bundle(fixture.bundle)
+        bindings = fixture.root / "refresh-bindings.json"
+        pr.write_json(bindings, [{"id": "flow", "sha256": bundle["files"]["assets/flow.svg"],
+                                  "url": "https://github.com/user-attachments/assets/selected-refresh",
+                                  "verification": "host-receipt", "receipt": "Verified existing upload"}])
+        result = pr.refresh_bundle(fixture.bundle, previous, True, fake, media_method="existing", media_bindings=bindings)
+        self.assertEqual(result["media"], "resolved")
+        self.assertEqual(fake.raw[99]["body"], (fixture.bundle / "body.resolved.md").read_text())
+        self.assertIn("user-attachments/assets/selected-refresh", fake.raw[99]["body"])
+        writes = len(fake.calls)
+        self.assertTrue(pr.refresh_bundle(fixture.bundle, previous, True, fake, media_method="existing", media_bindings=bindings)["reused"])
+        self.assertEqual(len(fake.calls), writes)
+        self.assertEqual(len(uploads), 1)
+
+    def test_interrupted_refresh_can_resolve_images_after_exact_body_recovery(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(draft=True)
+        pr.publish_bundle(fixture.bundle, True, fake)
+        previous = fixture.bundle
+        fixture.bundle, fixture.scan_path = fixture.root / "interrupted-media", fixture.root / "interrupted-media-scan.json"
+        fixture.prepare(gh=fake, media=True, draft=True)
+        read = fake.pr
+        def interrupted_read(number):
+            if getattr(fake, "interrupt_read", False):
+                fake.interrupt_read = False
+                pr.fail("github_read_failed", "Read interrupted after applying refresh body")
+            return read(number)
+        fake.pr = interrupted_read
+        fake.after_edit = lambda value: setattr(value, "interrupt_read", True)
+        with self.assertRaises(pr.Error) as caught:
+            pr.refresh_bundle(fixture.bundle, previous, True, fake)
+        self.assertEqual(caught.exception.code, "github_read_failed")
+        self.assertIsNone(pr.read_json(fixture.bundle / "publication.json")["pr"])
+        fake.after_edit = None
+        bundle, _, _ = pr.load_bundle(fixture.bundle)
+        bindings = fixture.root / "interrupted-bindings.json"
+        pr.write_json(bindings, [{"id": "flow", "sha256": bundle["files"]["assets/flow.svg"],
+                                  "url": "https://github.com/user-attachments/assets/interrupted-refresh",
+                                  "verification": "host-receipt", "receipt": "Confirmed existing image"}])
+        result = pr.refresh_bundle(fixture.bundle, previous, True, fake, media_method="existing", media_bindings=bindings)
+        self.assertEqual(result["media"], "resolved")
+        self.assertEqual(fake.raw[99]["body"], (fixture.bundle / "body.resolved.md").read_text())
+        self.assertEqual(sum(args[:2] == ["pr", "edit"] for args, _ in fake.calls), 2)
+        self.assertFalse(any("--attach" in args for args, _ in fake.calls))
+
 
 if __name__ == "__main__":
     unittest.main()
