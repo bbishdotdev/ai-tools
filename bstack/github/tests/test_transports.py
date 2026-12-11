@@ -97,6 +97,65 @@ class OfficialConnection:
 
 
 class TransportTests(unittest.TestCase):
+    def required_image(self, size=0):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake = FakeGitHub()
+        connection = MCPFixture(fake)
+        forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=connection)
+        fixture.prepare(gh=forge, draft=True)
+        source = fixture.root / "screen shot.svg"
+        source.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>' + " " * size)
+        media = fixture.root / "required-media.json"
+        pr.write_json(media, [{"id": "screen", "file": str(source), "alt": "A saved screen"}])
+        fixture.body_path.write_text("A visible behavior change.\n\n<!-- bstack-visual:screen -->\n")
+        fixture.bundle = fixture.root / ".bstack" / "required-image"
+        pr.prepare_bundle(fixture.scan_path, fixture.review_path, "Visible behavior", fixture.body_path,
+                          fixture.bundle, media, draft=True)
+        return fixture, fake, connection, forge
+
+    def test_required_image_stops_before_publication_without_an_uploader(self):
+        fixture, fake, connection, forge = self.required_image()
+        with mock.patch("subprocess.run", side_effect=AssertionError("MCP must not run gh")):
+            for method in ("auto", "fallback", "cli"):
+                with self.subTest(method=method), self.assertRaises(pr.Error) as error:
+                    pr.publish_bundle(fixture.bundle, True, forge, media_method=method)
+                self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+        for method in ("auto", "cli"):
+            with self.subTest(route="cli", method=method), self.assertRaises(pr.Error) as error:
+                pr.publish_bundle(fixture.bundle, True, fake, media_method=method)
+            self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+            self.assertEqual(fake.calls, [])
+        self.assertFalse(any(context.get("write") for _, _, context in connection.calls))
+        self.assertNotIn("mermaid", (fixture.bundle / "body.media.md").read_text())
+
+    def test_required_image_delivery_accepts_verified_large_host_assets(self):
+        for method in ("host", "existing"):
+            with self.subTest(method=method):
+                fixture, fake, _, forge = self.required_image(10 * 1024 * 1024)
+                bundle, _, _ = pr.load_bundle(fixture.bundle)
+                record = {"id": "screen", "sha256": bundle["files"]["assets/screen.svg"],
+                          "url": "https://github.com/user-attachments/assets/verified",
+                          "verification": "readback", "readback_file": str(fixture.root / "screen shot.svg")}
+                bindings = fixture.root / "bindings.json"
+                pr.write_json(bindings, [record])
+                calls = []
+                class Host:
+                    def exchange(self, tool, arguments, **context):
+                        if fake.raw:
+                            raise AssertionError("No PR write before required image upload")
+                        calls.append((tool, arguments))
+                        return record
+                with mock.patch("subprocess.run", side_effect=AssertionError("Host and MCP must not run gh")):
+                    result = pr.publish_bundle(fixture.bundle, True, forge, media_method=method,
+                                               bridge=Host(), media_bindings=bindings if method == "existing" else None)
+                    self.assertEqual(result["status"], "draft")
+                    self.assertTrue(pr.publish_bundle(fixture.bundle, True, forge, media_method=method)["reused"])
+                self.assertEqual(len(calls), 1 if method == "host" else 0)
+                self.assertIn("![A saved screen](https://github.com/user-attachments/assets/verified)", fake.raw[99]["body"])
+                self.assertNotIn("pending", fake.raw[99]["body"])
+
     def test_mcp_only_scan_publish_and_refresh_without_gh(self):
         fixture = fixtures.PRTests()
         fixture.setUp()

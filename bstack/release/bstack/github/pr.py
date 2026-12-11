@@ -26,7 +26,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/github"))
 from attribution import resolve as resolve_attribution
-from attachments import AttachmentError, NativeUploader
 from cli_output import command_failure
 from bridge import BridgeError, HostBridge
 from media import MediaError, resolve as resolve_media, validate_binding
@@ -589,7 +588,7 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
     if required and method == "fallback":
         fail("attachment_capability_unavailable", "Required images need an upload or verified existing URL; no fallback was prepared")
     if method in {"auto", "cli"} and (required or method == "cli" and not gh.attachments_supported()):
-        fail("attachment_capability_unavailable", "The selected route cannot upload required images; explicitly select native, host or existing media delivery")
+        fail("attachment_capability_unavailable", "The selected route cannot upload required images; explicitly select host or existing media delivery")
     if state.get("mediaMethod") and state["mediaMethod"] != method:
         rejected = not state.get("assetPending") and state.get("lastMutation", {}).get("disposition") == "rejected"
         resolving = method == "existing" and bindings_path is not None
@@ -605,13 +604,13 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
     if state.get("resolvedBodyHash"):
         publication_body(directory, state)
         return
-    if method not in {"existing", "host", "native"}:
+    if method not in {"existing", "host"}:
         return
     records = read_json(bindings_path) if bindings_path else []
-    if method in {"host", "native"} and not bindings_path:
+    if method == "host" and not bindings_path:
         if state.get("assetPending"):
             fail("upload_uncertain", "A previous upload may have succeeded; supply its verified URL bindings before continuing")
-        if method == "host" and bridge is None:
+        if bridge is None:
             fail("missing_bridge", "Host uploads need an active host bridge")
         assets = {asset["id"]: asset for asset in media}
         records = state.get("assetReceipts", [])
@@ -624,12 +623,6 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
                 completed.add(record["id"])
         except (MediaError, OSError, ValueError, TypeError, KeyError) as exc:
             fail("invalid_media", "Saved upload receipts need reconciliation", detail=str(exc))
-        uploader = None
-        if method == "native" and len(completed) < len(assets):
-            try:
-                uploader = NativeUploader(directory, bundle, media)
-            except AttachmentError as exc:
-                fail(exc.code, github_diagnostic("", str(exc)), disposition=exc.disposition)
         for asset in assets.values():
             if asset["id"] in completed:
                 continue
@@ -638,7 +631,7 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
                          "sha256": bundle["files"][asset["file"]], "repo": bundle["repo"],
                          "host": bundle["host"], "approved_hosts": list(hosts)}
             try:
-                result = uploader.upload(asset) if method == "native" else bridge.exchange(
+                result = bridge.exchange(
                     "host.upload_asset", arguments, operation="upload_asset", write=True, bundle=directory)
                 if not isinstance(result, dict) or result.get("isError"):
                     detail = github_diagnostic("", json.dumps(result, ensure_ascii=False))
@@ -646,14 +639,6 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
                     save_state(directory, state)
                     fail("upload_failed", "The selected upload failed; no alternate upload or PR write was attempted", detail=detail)
                 validate_binding(asset, bundle, result, hosts)
-            except AttachmentError as exc:
-                detail = github_diagnostic("", str(exc))
-                state["assetError"] = {"diagnostic": detail, "disposition": exc.disposition, "httpStatus": exc.status}
-                if exc.disposition == "rejected":
-                    state["assetPending"] = None
-                save_state(directory, state)
-                fail(exc.code, "The selected upload did not complete; no alternate upload or PR write was attempted",
-                     detail=detail, disposition=exc.disposition)
             except (BridgeError, OSError, ValueError) as exc:
                 detail = github_diagnostic("", str(exc))
                 state["assetError"] = {"diagnostic": detail, "disposition": "unknown"}
@@ -1139,7 +1124,7 @@ def main(argv=None):
             command.add_argument("--project", type=Path, default=Path.cwd())
             command.add_argument("--bridge-timeout", type=int, default=180)
         for command in (publish, refresh):
-            command.add_argument("--media-method", choices=("auto", "cli", "existing", "host", "native", "fallback"), default="auto")
+            command.add_argument("--media-method", choices=("auto", "cli", "existing", "host", "fallback"), default="auto")
             command.add_argument("--media-bindings", type=Path)
             command.add_argument("--media-host", action="append", default=[])
         args = parser.parse_args(argv)

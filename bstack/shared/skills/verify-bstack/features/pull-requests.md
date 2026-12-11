@@ -4,7 +4,7 @@
 
 The owned `to-pr` entry replaces Opening a PR in the generated package. It produces a short visual explanation from the actual diff and accepted decisions, preserves consumer template requirements, and checks open work immediately before publishing. Duplicate intent, contradictory contracts and demonstrated hard conflicts keep an authorized PR in draft with linked warnings. Shared files alone are not a conflict. Incomplete evidence stays explicit and draft.
 
-The agent owns semantic review. The Python helper owns collection, coverage checks, immutable prepared files, freshness, publication state and media delivery. It uses an explicit CLI, direct REST, or supported MCP route for pushed same-repository branches. Reads follow that route unless a separate route was selected explicitly. Native attachment upload, host upload and approved existing URLs are independent of CLI attachments. Media without a declared fallback requires successful upload or a verified existing URL before PR writes. Other forges and fork publishing require separate supported tools. This is independent of planning and ticket provider selection.
+The agent owns semantic review. The Python helper owns collection, coverage checks, immutable prepared files, freshness, publication state and media delivery. It uses an explicit CLI, direct REST, or supported MCP route for pushed same-repository branches. Reads follow that route unless a separate route was selected explicitly. Host upload and approved existing URLs are independent of CLI attachments. Media without a declared fallback requires successful upload or a verified existing URL before PR writes. Other forges and fork publishing require separate supported tools. This is independent of planning and ticket provider selection.
 
 ## Local checks
 
@@ -32,7 +32,7 @@ Package checks must resolve public `to-pr` and internal `opening-a-pr` to the sa
 
 ## Required image upload path
 
-Prepare a screenshot without a diagram fallback. Drive native attachment upload and MCP body publication with gh unavailable. Verify the transmitted bytes, returned attachment URL, final body and unchanged tracked-file inventory. Check every prepared file before the first upload. Reject unsupported hosts, invalid destinations, redirects and identity mismatches without forwarding credentials. A denied upload must stop without another route or PR write. An uncertain upload must preserve pending state and completed receipts for reconciliation. Selecting `auto` or `fallback` without a capable uploader must not silently replace a required screenshot with a diagram.
+Prepare a screenshot without a diagram fallback. Discover an approved host upload capability, then drive it and MCP body publication with gh unavailable. Verify the prepared file hash, observed upload receipt, returned attachment URL, final body and unchanged tracked-file inventory. Download the URL through an approved tool to compare image bytes when supported; otherwise report receipt-only verification. Check every prepared file before the first upload. Reject invalid destinations and identity mismatches before PR writes. A denied upload must stop without another route or PR write. An uncertain upload must preserve pending state and completed receipts for reconciliation. Selecting `auto`, `cli` or `fallback` must not silently replace a required screenshot with a diagram. When no approved upload capability is available, record that limitation and verify the existing-URL path separately. BStack must not supply its own attachment HTTP client.
 
 ## Agent review
 

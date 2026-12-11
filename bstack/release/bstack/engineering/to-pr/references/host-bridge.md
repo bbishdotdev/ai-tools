@@ -41,9 +41,9 @@ A hosted tool environment without native hook delivery can still execute the exa
 
 ## Host asset uploads
 
-A request with `tool: "host.upload_asset"` is a host operation, not an MCP tool name. Its arguments identify the prepared file, asset ID, SHA-256, target repository, GitHub host and any approved media hosts. Use a permitted native GitHub upload or an available MCP uploader whose real schema and destination have been checked. Do not assume either supported GitHub MCP profile can upload files; neither currently binds an uploader.
+A request with `tool: "host.upload_asset"` is a host operation, not an MCP tool name. Its arguments identify the prepared file, asset ID, SHA-256, target repository, GitHub host and any approved media hosts. Use a permitted browser upload or an available upload tool whose real schema and destination have been checked. Do not assume either supported GitHub MCP profile can upload files; neither currently binds an uploader.
 
-The helper's separate `--media-method native` uses its own direct attachment uploader and environment token. It does not emit a host upload request. Select `host` when the available uploader belongs to the calling host, including a browser or an actual custom MCP tool. Both methods can supply an attachment URL for an MCP PR body update without committing the image.
+Select `host` only when the calling host has an approved upload capability, including a browser or an actual discovered MCP tool. BStack has no attachment HTTP client or upload service. The host supplies the attachment URL for the selected PR writer to embed without committing the image. If the host has no permitted uploader, report that limitation and keep the prepared screenshot local.
 
 Return the observed asset binding as `result`: `id`, `sha256`, `url`, and either `verification: "readback"` with a file downloaded from that URL, or `verification: "host-receipt"` with a bounded receipt description. The [publishing guide](publishing.md) defines destination and verification requirements. The bridge's `call_id` is the actual upload call ID if exposed, otherwise `null`. This host upload is workflow-validated; it is not a native PR mutation guard receipt.
 

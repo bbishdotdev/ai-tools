@@ -132,8 +132,7 @@
     "github/media.py",
     "github/pull_request_template.md",
     "github/reviews.py",
-    "shared/github/review_actions.py",
-    "github/attachments.py"
+    "shared/github/review_actions.py"
   ],
   "implicit_skills": [
     "unslop",
