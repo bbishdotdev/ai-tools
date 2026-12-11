@@ -9,12 +9,21 @@ import uuid
 
 sys.dont_write_bytecode = True
 from attribution import ExistingContext, attach, helper_positions
-from attribution_hosts import arguments, capture
+from attribution_hosts import arguments, capture, identity
+from bridge import authorize_pending, pending_tool
 
 
 HELPER = Path(__file__).resolve().parents[2] / "github/pr.py"
-MESSAGE = (f"Use bstack's to-pr skill before creating a PR or replacing its body. Run its helper's scan, prepare, "
+MESSAGE = (f"Use bstack's to-pr skill before creating a PR or changing its body or draft state. Run its helper's scan, prepare, "
            f"then publish steps: {shlex.join([os.path.abspath(sys.executable), str(HELPER)])}")
+MCP_MUTATIONS = {
+    "mcp__github__create_pull_request": "create",
+    "mcp__github__update_pull_request": "update",
+    "mcp__codex_apps__github_create_pull_request": "create",
+    "mcp__codex_apps__github_update_pull_request": "update",
+    "mcp__codex_apps__github_mark_pull_request_ready_for_review": "ready",
+    "mcp__codex_apps__github_convert_pull_request_to_draft": "draft",
+}
 
 
 def commands(source):
@@ -91,6 +100,24 @@ def shell_command(host, payload):
     return detail.get("command") if isinstance(detail, dict) else None
 
 
+def mcp_publication_denied(host, payload):
+    tool = payload.get("tool_name", payload.get("toolName"))
+    if not isinstance(tool, str) or not tool.startswith("mcp__"):
+        return False
+    detail = arguments(payload.get("tool_input", payload.get("toolInput", payload.get("toolArgs"))))
+    project = (payload.get("cwd") or payload.get("workspace_root") or payload.get("workspaceRoot") or
+               next(iter(payload.get("workspace_roots") or []), None))
+    if not isinstance(project, str):
+        project = None
+    operation = MCP_MUTATIONS.get(tool)
+    guarded = (operation in ("create", "ready", "draft") or
+               operation == "update" and ("body" in detail or "draft" in detail) or
+               project is not None and pending_tool(project, tool))
+    if not guarded:
+        return False
+    return project is None or not authorize_pending(project, tool, detail, identity(payload)[1], host)
+
+
 def attributed_input(host, payload, command):
     if not isinstance(command, str) or host == "cursor" and payload.get("hook_event_name") != "preToolUse":
         return None
@@ -140,7 +167,8 @@ def main():
     except (ValueError, OSError):
         payload = {}
     command = shell_command(args.host, payload) if isinstance(payload, dict) else None
-    denied = isinstance(command, str) and bypasses_to_pr(command)
+    denied = (isinstance(command, str) and bypasses_to_pr(command) or
+              isinstance(payload, dict) and mcp_publication_denied(args.host, payload))
     message, rewritten = MESSAGE, None
     if not denied and isinstance(payload, dict):
         try:
