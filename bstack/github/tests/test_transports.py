@@ -26,6 +26,8 @@ class MCPFixture:
             if path.startswith("git/ref/heads/"):
                 ref = path.rsplit("/", 1)[1]
                 value = {"ref": "refs/heads/" + ref, "object": {"sha": "base-sha" if ref == "main" else "head-sha"}}
+            elif path.startswith("commits/"):
+                value = {"sha": path.split("/", 1)[1], "html_url": "https://github.com/acme/tool/commit/" + path.split("/", 1)[1]}
             elif path == "pulls":
                 value = [copy.deepcopy(value) for value in self.forge.raw.values() if value["state"] == "open"]
             elif path.startswith("compare/"):
@@ -147,7 +149,9 @@ class TransportTests(unittest.TestCase):
         class Official:
             def exchange(self, tool, arguments, **context):
                 calls.append((tool, arguments))
-                if tool.endswith("list_branches"):
+                if tool.endswith("get_commit"):
+                    value = {"sha": arguments["sha"], "html_url": "https://forge.example/acme/tool/commit/" + arguments["sha"]}
+                elif tool.endswith("list_branches"):
                     value = [{"name": "main", "sha": "base-sha", "protected": True},
                              {"name": "feature", "sha": "head-sha", "protected": False}]
                 elif tool.endswith("list_pull_requests"):
@@ -477,6 +481,31 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(fake.raw[99]["body"], before)
         self.assertFalse(any(call[2].get("write") for call in connection.calls))
         self.assertFalse(pr.read_json(fixture.bundle / "publication.json")["attempted"])
+
+    def test_writer_change_during_upload_does_not_consume_creation_attempt(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(gh=FakeGitHub(), media=True, draft=True)
+        connection = OfficialConnection(fake)
+        forge = pr.GitHub(fake.repo, transport="mcp", bridge=connection)
+        class Host:
+            def exchange(self, tool, arguments, **context):
+                connection.identity["html_url"] = "https://different.example/acme/tool/commit/head-sha"
+                return {"id": arguments["id"], "sha256": arguments["sha256"],
+                        "url": "https://github.com/user-attachments/assets/observed",
+                        "verification": "host-receipt", "receipt": "Selected upload completed"}
+        with self.assertRaises(pr.Error) as caught:
+            pr.publish_bundle(fixture.bundle, True, forge, media_method="host", bridge=Host())
+        self.assertEqual(caught.exception.code, "writer_target_mismatch")
+        state = pr.read_json(fixture.bundle / "publication.json")
+        self.assertFalse(state["attempted"])
+        self.assertNotIn("lastMutation", state)
+        self.assertTrue(state["mediaDone"])
+        self.assertFalse(any(call[2].get("write") for call in connection.calls))
+        connection.identity["html_url"] = "https://github.com/acme/tool/commit/head-sha"
+        self.assertEqual(pr.publish_bundle(fixture.bundle, True, forge, media_method="host")["status"], "draft")
+        self.assertEqual(sum(call[0].endswith("create_pull_request") for call in connection.calls), 1)
 
 
 if __name__ == "__main__":

@@ -159,6 +159,14 @@ class GitHub:
         except (TransportError, ValueError) as error:
             fail(getattr(error, "code", "github_read_failed"), str(error))
 
+    def verify_writer(self, target):
+        if self.transport != "mcp":
+            return
+        try:
+            self.writer.verify_target(target["head"]["sha"])
+        except TransportError as error:
+            fail(error.code, str(error))
+
     def execute(self, operation, fields, directory):
         try:
             return self.writer.write(operation, fields, directory)
@@ -750,9 +758,12 @@ def publication_locks(*directories):
 
 def mutation(gh, operation, fields, directory, state, stage):
     outcome = {"stage": stage, "disposition": "unknown", "exitCode": None, "diagnostic": ""}
-    load_bundle(directory)
+    _, scan, _ = load_bundle(directory)
+    gh.verify_writer(scan["target"])
     if "body_file" in fields:
         outcome["bodyHash"] = digest(Path(fields["body_file"]).read_text())
+    if operation == "create" or stage == "refreshing":
+        state["attempted"] = True
     event(directory, state, stage, lastMutation=outcome)
     try:
         result = gh.execute(operation, fields, directory)
@@ -837,6 +848,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
     gh = gh or GitHub(bundle["repo"], bundle["host"])
     with publication_locks(directory):
         bundle, scan, state = load_bundle(directory)
+        gh.verify_writer(scan["target"])
         body_path = publication_body(directory, state)
         pr = reconcile(gh, bundle, state) if state["attempted"] else None
         rejected_create = (state.get("lastMutation", {}).get("stage") == "creating" and
@@ -896,7 +908,6 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
                         "message": "Review evidence changed while resolving media; rescan before publication"}
             if any(same_head(item, scan) for item in current["openPrs"]):
                 fail("existing_pr", "A same-head PR appeared while resolving media; no creation authorized")
-            event(directory, state, "creating", attempted=True)
             result = mutation(gh, "create", {"base": bundle["base"], "head": bundle["head"], "title": bundle["title"],
                                               "body_file": body_path}, directory, state, "creating")
             pr = reconcile(gh, bundle, state)
@@ -983,6 +994,7 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
     with publication_locks(previous, directory):
         bundle, scan, state = load_bundle(directory)
         old_bundle, _, old_state = load_bundle(previous)
+        gh.verify_writer(scan["target"])
         body_path = publication_body(directory, state)
         if not old_state.get("pr"):
             fail("missing_pr", "The previous bundle has no published PR to refresh")
@@ -1023,7 +1035,6 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
                 return {"status": "review_stale", "pr": actual["url"],
                         "message": "Target SHAs or other open PRs changed since the new scan; rescan before refreshing"}
         if observed == "previous":
-            event(directory, state, "refreshing", attempted=True)
             mutation(gh, "body", {"number": number, "body_file": body_path},
                      directory, state, "refreshing")
             actual = gh.pr(number)

@@ -230,6 +230,23 @@ class MCPTransport:
             return value.get("files") if isinstance(value, dict) else value
         return {"body": "", **value}
 
+    def verify_target(self, sha):
+        context = {"operation": "verify_writer", "write": False}
+        if self.profile == "github":
+            value = self.call("get_commit", {"owner": self.owner, "repo": self.name, "sha": sha, "detail": "none"}, **context)
+        else:
+            value = self.call("fetch", {"url": f"https://api.github.com/repos/{self.repo}/commits/{quote(sha, safe='')}?per_page=1"}, **context)
+        try:
+            url = urlparse(value.get("html_url", "")) if isinstance(value, dict) else urlparse("")
+            matches = (isinstance(value, dict) and value.get("sha") == sha and url.scheme == "https"
+                       and url.hostname == self.host.casefold() and not (url.username or url.password)
+                       and url.port in {None, 443} and not (url.query or url.fragment or url.params)
+                       and url.path.rstrip("/").casefold() == f"/{self.repo}/commit/{sha}".casefold())
+        except (AttributeError, TypeError, ValueError):
+            matches = False
+        if not matches:
+            raise TransportError("writer_target_mismatch", "The selected MCP writer did not verify the pinned commit on the requested HTTPS host and repository; no write was dispatched")
+
     def write(self, operation, fields, directory):
         if fields.get("attachments"):
             raise TransportError("unsupported_capability", "This MCP binding has no attachment upload tool")

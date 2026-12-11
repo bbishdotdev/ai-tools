@@ -84,6 +84,9 @@ class FakeGitHub:
     def attachments_supported(self):
         return self.supports_attach and self.host == "github.com"
 
+    def verify_writer(self, target):
+        return None
+
     def execute(self, operation, fields, directory):
         return pr.CLITransport(self).write(operation, fields, directory)
 
