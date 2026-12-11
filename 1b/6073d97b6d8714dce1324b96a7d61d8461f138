@@ -1,0 +1,22 @@
+bstack/shared/skills/verify-bstack/scripts/fallback.py
+  s_c3b71504dbe57a::t_aae79fcdd1c3e1 12,16
+  s_c3b71504dbe57a::t_a6e9b5df5f10ce 17
+bstack/package/runtime.py
+  s_c3b71504dbe57a::t_aae79fcdd1c3e1 218-222,228,237,691,716
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1b6073d97b6d8714dce1324b96a7d61d8461f138",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}

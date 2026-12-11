@@ -1,0 +1,22 @@
+bstack/package/test_runtime.py
+  s_c3b71504dbe57a::t_b870b871d71f6f 411-412
+  s_c3b71504dbe57a::t_09b3cc57713f3b 839-856
+bstack/package/runtime.py
+  s_c3b71504dbe57a::t_f688d98e61c5f4 219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c9357d69dcfea30e21f519df99a7eb7491393216",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
