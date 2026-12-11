@@ -24,11 +24,13 @@ Full docs and overview: [bstack guide](https://www.bbish.dev/bstack).
 
 ## Install
 
-The complete `release/bstack/` folder also works as one `/bstack` installer skill without an archive. Keep the whole folder together; setup creates the project skills. All routes install the same bundled skills, dependencies, and customizations. Python 3.11+ on macOS or Linux is required. The full [installation guide](INSTALL.md) covers host selection, upgrades, and removal.
+Use the repository installation below when Skills CLI is available. For catalogs that import only release assets, the complete `release/bstack/` folder also works as a `/bstack` installer skill. Keep the folder intact and invoke `/bstack setup`; no second setup invocation is needed. Its optional dependency metadata lists the bundled skills for importers that support it. All routes install the same bundled skills, dependencies, and customizations. Python 3.11+ on macOS or Linux is required. The full [installation guide](INSTALL.md) covers host selection, upgrades, and removal.
 
 The [security overview](SECURITY.md) explains package contents, installation effects, and network behavior.
 
 Installation includes a concise [seven-rule baseline](shared/references/baseline-agents.md) in your project instructions, even with automatic routing off. Existing guidance is preserved; project-specific initialization is optional. See [project instructions](INSTALL.md#project-instructions).
+
+One maintainer can [commit the portable installation](INSTALL.md#share-an-installation-with-your-team) for the team. Teammates get its skills, package, and project defaults when they clone. Local Python selection, credentials, host trust, and private work remain individual. Use `bstack-setup` to change or check the installed configuration; `setup-bstack` remains a compatibility entry.
 
 ### With skills.sh
 

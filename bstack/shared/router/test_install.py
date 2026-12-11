@@ -23,7 +23,7 @@ class InstallTests(unittest.TestCase):
         selection.write_text(json.dumps(SELECTION))
         paths = list(SELECTION["owned_skills"].values()) + ["shared/skills/" + name for name in ("bstack-router", "unslop", "verify-bstack")]
         paths += ["release/bstack/engineering/" + name for name in SELECTION["skills"] if not name.startswith("principle-")]
-        paths += ["release/bstack/shared/" + name for name in ("setup-bstack", "bstack-auto")]
+        paths += ["release/bstack/shared/" + name for name in ("bstack-setup", "setup-bstack", "bstack-auto")]
         for relative in paths:
             entry = root / "bstack" / relative / ("INSTRUCTIONS.md" if relative.startswith("release/") else "SKILL.md")
             entry.parent.mkdir(parents=True, exist_ok=True)
@@ -133,7 +133,7 @@ class InstallTests(unittest.TestCase):
             custom.write_text("User skill\n")
             install.install(True)
             for host in (".agents", ".claude", ".cursor", ".grok"):
-                for name in ("wayfinder", "prototype", "research", "handoff", "implement", "how", "setup-bstack"):
+                for name in ("wayfinder", "prototype", "research", "handoff", "implement", "how", "bstack-setup", "setup-bstack"):
                     self.assertTrue((root / host / "skills" / name / "SKILL.md").is_file())
             self.assertEqual(custom.read_text(), "User skill\n")
             self.assertEqual(install.install(), [])

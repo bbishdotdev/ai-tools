@@ -42,7 +42,8 @@ SKILL_WHY = {
     "reflect": "Find recurring workflow lessons without turning one mistake into a permanent rule.",
     "resolve-pr": "Judge review feedback before replying or changing code.",
     "review-pr": "Challenge a PR independently and filter out weak findings.",
-    "setup-bstack": "Check or adjust the package and host bindings in this project.",
+    "setup-bstack": "Use the compatibility entry for bstack-setup.",
+    "bstack-setup": "Check or adjust the package and host bindings in this project.",
     "show-me-your-work": "Leave a compact decision trail for work someone must audit later.",
     "swarm": "Cover independent work in parallel and return one usable report.",
     "tdd": "Use a failing behavioral test when it is a useful way to drive the change.",
@@ -148,7 +149,7 @@ def area(path, name):
         return "PR work"
     if path.startswith("sdlc/"):
         return "Planning"
-    if name in ("bstack-auto", "bstack-guide", "setup-bstack", "poteto-mode"):
+    if name in ("bstack-auto", "bstack-guide", "bstack-setup", "setup-bstack", "poteto-mode"):
         return "Setup and routing"
     if name in ("handoff", "unslop", "verify-bstack"):
         return "Continuity"
@@ -186,14 +187,14 @@ def catalog():
                                  ["prototype"] if name == "prototype" else []})
     for name, what, why in (
         ("bstack-router", "Apply BStack's policy over selected PStack and SDLC workflows.", "Keep routing and host behavior consistent."),
-        ("setup-pstack", "Compatibility name for setup-bstack.", "Keep older references working without a second setup process."),
-        ("setup-matt-pocock-skills", "Compatibility name for setup-bstack.", "Keep older references working without a second setup process."),
+        ("setup-pstack", "Compatibility name for bstack-setup.", "Keep older references working without a second setup process."),
+        ("setup-matt-pocock-skills", "Compatibility name for bstack-setup.", "Keep older references working without a second setup process."),
     ):
         items.append({"name": name, "kind": "internal", "area": "Internal and aliases",
                       "what": what, "why": why,
-                      "loading": "Internal reference; use setup-bstack for setup" if name != "bstack-router" else
+                      "loading": "Internal reference; use bstack-setup for setup" if name != "bstack-router" else
                                  "Loaded by project instructions or the automatic routing hook when enabled",
-                      "related": ["setup-bstack"] if name != "bstack-router" else ["poteto-mode"]})
+                      "related": ["bstack-setup"] if name != "bstack-router" else ["poteto-mode"]})
     assert len(items) == len(index["skills"]) + len(index["playbooks"])
     return {"version": manifest["version"], "counts": {"skills": len(public), "principles": len(principles),
             "playbooks": len(index["playbooks"]), "internal": 3}, "items": items}

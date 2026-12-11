@@ -1,6 +1,6 @@
 # Install optional shared memory
 
-Ask the agent: "Use setup-bstack to enable shared personal memory on this machine."
+Ask the agent: "Use bstack-setup to enable shared personal memory on this machine."
 
 Memory setup is separate from engineering auto mode. It configures Codex native memory, Claude's native memory directory, and Cursor's file bridge. It requires Python 3.11+ on POSIX. There is no Grok memory adapter.
 

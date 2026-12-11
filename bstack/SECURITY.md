@@ -8,7 +8,9 @@ This overview covers the complete `bstack/` consumer folder produced by release 
 
 The bundled Python installer validates and copies the package into the target project's `.bstack/package/`. Installation itself needs no package download or provider connection. It writes the selected hosts' skill entries and adapters, managed instruction blocks, and ignore rules. It adds a PR template only when the project has none. Existing unrelated settings and project instructions are preserved.
 
-Hooks run local bundled commands through the saved Python interpreter. They provide routing reminders and the PR creation guard; their files and launch paths are part of the installation. `doctor` checks package integrity, owned bindings, and command startup. Native host trust and live model behavior are separate checks.
+The package, portable bindings, and project ownership record can be committed with the repository. Ignore rules keep personal launch commands, local Python selection, workspace records, and review artifacts private. Setup preserves unrelated host settings; review mixed configuration files before sharing them.
+
+Hooks run bundled commands using a locally selected Python interpreter or a compatible interpreter on PATH. They provide routing reminders and the PR creation guard; their files and launch paths are part of the installation. `doctor` checks package integrity, owned bindings, and command startup. Native host trust and live model behavior are separate checks. Committing hook configuration does not grant trust on a teammate's machine.
 
 Optional shared memory requires a separate preview and approval. Activation installs a user runtime and updates supported user-wide host configuration. Ordinary project installation does not enable it.
 

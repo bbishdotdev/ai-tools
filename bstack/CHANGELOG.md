@@ -4,6 +4,8 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
+- Repository installations can be committed for teammates. Portable skills, package files, and project defaults survive cloning; interpreter choices and private work stay local. Existing installations migrate through the newer installer.
+- `bstack-setup` is the canonical setup entry; `setup-bstack` remains compatible. The complete-folder bootstrap handles `/bstack setup` in one invocation and declares optional relative-path skill dependencies for supporting importers.
 - Bundled helper startup preserves package integrity. Setup collision errors include resolved paths and leave existing project files untouched.
 - Model checks validate complete CLI responses before accepting an answer. Review launches preserve user identity and report bounded, redacted failure details.
 - Setup asks you to type the command you use for each model CLI and no longer shows sample commands.

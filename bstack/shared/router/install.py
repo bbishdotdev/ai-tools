@@ -61,7 +61,7 @@ def development_skills():
               if not name.startswith("principle-")}
     skills.update({name: "bstack/" + path for name, path in selection["owned_skills"].items()})
     skills.update({name: "bstack/shared/skills/" + name for name in ("bstack-router", "unslop", "verify-bstack")})
-    skills.update({name: "bstack/release/bstack/shared/" + name for name in ("setup-bstack", "bstack-auto")})
+    skills.update({name: "bstack/release/bstack/shared/" + name for name in ("bstack-setup", "setup-bstack", "bstack-auto")})
     return skills, selection["implicit_skills"]
 
 
