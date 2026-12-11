@@ -1468,17 +1468,17 @@
     {
       "mode": 420,
       "path": "engineering/to-pr/references/host-bridge.md",
-      "sha256": "608438a912803745c5a661f56480e79d314d3c534b8db45ca143fbdfc599ec18",
+      "sha256": "839cdd51d3a235d91ba174707ab8b07259ec57301422fb8d05ab85a9f47efc4b",
       "source": "bstack/engineering/to-pr/references/host-bridge.md",
-      "source_sha256": "608438a912803745c5a661f56480e79d314d3c534b8db45ca143fbdfc599ec18",
+      "source_sha256": "839cdd51d3a235d91ba174707ab8b07259ec57301422fb8d05ab85a9f47efc4b",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/to-pr/references/publishing.md",
-      "sha256": "7682ec3c2661aeccc12f3c1f910da25713084cdb93d8ecea047fd4d7dfb39c00",
+      "sha256": "bc505cb249e384390ca19f970a7c0caedba3f66e8317713c367482f6966eb30d",
       "source": "bstack/engineering/to-pr/references/publishing.md",
-      "source_sha256": "7682ec3c2661aeccc12f3c1f910da25713084cdb93d8ecea047fd4d7dfb39c00",
+      "source_sha256": "bc505cb249e384390ca19f970a7c0caedba3f66e8317713c367482f6966eb30d",
       "transforms": []
     },
     {
@@ -1698,9 +1698,9 @@
     {
       "mode": 420,
       "path": "github/forge.py",
-      "sha256": "f021df81c7d574b475a3ff9db2317023f409b5793a4d68018d627714a9dd98e0",
+      "sha256": "39bcd2e789a9d9950ec8b4ea24c1ce9f452f81aee78385ab719322612296d6dc",
       "source": "bstack/github/forge.py",
-      "source_sha256": "f021df81c7d574b475a3ff9db2317023f409b5793a4d68018d627714a9dd98e0",
+      "source_sha256": "39bcd2e789a9d9950ec8b4ea24c1ce9f452f81aee78385ab719322612296d6dc",
       "transforms": []
     },
     {
@@ -1714,9 +1714,9 @@
     {
       "mode": 493,
       "path": "github/pr.py",
-      "sha256": "ee12b66fac9fd7abe76a0b40f8f1cad8c5cc2fe70e45ebed6c2830a7f390f319",
+      "sha256": "fb397d2b73e896ae98c51dd59cfd445e11f707de61ebdc4b81c5e5e9b80895ec",
       "source": "bstack/github/pr.py",
-      "source_sha256": "ee12b66fac9fd7abe76a0b40f8f1cad8c5cc2fe70e45ebed6c2830a7f390f319",
+      "source_sha256": "fb397d2b73e896ae98c51dd59cfd445e11f707de61ebdc4b81c5e5e9b80895ec",
       "transforms": []
     },
     {
@@ -2377,9 +2377,9 @@
     {
       "mode": 420,
       "path": "shared/references/setup-requirements.md",
-      "sha256": "ea1c5dccca28a41234b12c3b5a24400d7dd5a22ee2fa6a47c0da62566c553dc4",
+      "sha256": "e7597c8b9bdd49f2876c2bd69b5c191b84e3c5f5ff13cd156c252be820e21a55",
       "source": "bstack/shared/references/setup-requirements.md",
-      "source_sha256": "ea1c5dccca28a41234b12c3b5a24400d7dd5a22ee2fa6a47c0da62566c553dc4",
+      "source_sha256": "e7597c8b9bdd49f2876c2bd69b5c191b84e3c5f5ff13cd156c252be820e21a55",
       "transforms": []
     },
     {
