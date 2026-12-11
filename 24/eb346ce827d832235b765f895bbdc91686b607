@@ -1,0 +1,30 @@
+.claude/settings.json
+  s_c3b71504dbe57a::t_026d63a918e006 38
+bstack/shared/github/pr_guard.py
+  s_c3b71504dbe57a::t_026d63a918e006 94-101,151-152
+bstack/shared/host_hooks.py
+  s_c3b71504dbe57a::t_026d63a918e006 3-4
+.codex/hooks.json
+  s_c3b71504dbe57a::t_026d63a918e006 38
+bstack/package/test_runtime.py
+  s_c3b71504dbe57a::t_56da3b095d619f 522-523
+bstack/shared/skills/verify-bstack/features/pr-guard.md
+  s_c3b71504dbe57a::t_56da3b095d619f 8
+  s_c3b71504dbe57a::t_026d63a918e006 3,5-7,9-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "24eb346ce827d832235b765f895bbdc91686b607",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
