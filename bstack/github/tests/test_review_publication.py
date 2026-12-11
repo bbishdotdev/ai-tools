@@ -10,11 +10,13 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "engineering/review-pr/scripts"
 sys.path.insert(0, str(SCRIPTS))
 from contracts import ReviewError, digest
 from publication import publish_result
+from reviews import ReviewGitHub
 from shared import config_digest, context_digest, decoded_receipt, model_state, public_receipt
 
 
-class FakeGitHub:
+class FakeGitHub(ReviewGitHub):
     def __init__(self, state, user="reviewer"):
+        self.connection = {"transport": "cli"}
         self.current = copy.deepcopy(state)
         self.target = state["target"]
         self.user = user
@@ -47,7 +49,7 @@ class FakeGitHub:
             raise ReviewError("Connection closed after GitHub accepted the request")
         return {**item, "user": {"login": self.user}}
 
-    def api(self, path, pages=False, data=None, global_path=False):
+    def _api(self, path, pages=False, data=None, global_path=False):
         if path == "user":
             return {"login": self.user}
         if path.startswith("collaborators/"):
