@@ -1,0 +1,19 @@
+bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_34eede24d0cf5c 179,187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "78ef1588abd2d39747194cf9a32bce1a93b3a657",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
