@@ -646,6 +646,22 @@ class PRTests(unittest.TestCase):
             self.assertEqual(raised.exception.code, "uncertain_creation")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
 
+    def test_timed_out_create_preserves_safe_stderr_without_retrying(self):
+        gh, _ = self.prepare(draft=True)
+        gh.run = lambda args, cwd=None: pr.GitHub.run(gh, args, cwd)
+        timeout = subprocess.TimeoutExpired("gh", 120, stderr="Connection interrupted\nAuthorization: Bearer private-timeout-token")
+        with mock.patch.object(pr.subprocess, "run", side_effect=timeout) as run:
+            for _ in range(2):
+                with self.assertRaises(pr.Error) as raised:
+                    pr.publish_bundle(self.bundle, True, gh)
+                self.assertEqual(raised.exception.code, "uncertain_creation")
+            self.assertEqual(run.call_count, 1)
+        outcome = pr.read_json(self.bundle / "publication.json")["lastMutation"]
+        self.assertEqual(outcome["disposition"], "unknown")
+        self.assertIsNone(outcome["exitCode"])
+        self.assertIn("Connection interrupted", outcome["diagnostic"])
+        self.assertNotIn("private-timeout-token", outcome["diagnostic"])
+
     def test_interrupted_create_recovers_marker_without_duplicate(self):
         gh, _ = self.prepare()
         gh.after_create = lambda fake: setattr(fake, "fail_next_pulls", True)

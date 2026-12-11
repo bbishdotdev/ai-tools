@@ -6,9 +6,11 @@ Semantic review is agent-authored data; shared paths never imply a conflict.
 """
 
 import argparse
+from contextlib import ExitStack, contextmanager
 import datetime
 import fcntl
 import hashlib
+from html import unescape
 import json
 import os
 from pathlib import Path
@@ -20,8 +22,10 @@ import uuid
 from urllib.parse import quote
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/github"))
 from attribution import resolve as resolve_attribution
+from cli_output import command_failure
 
 VERSION = 1
 MAX_PRS = 500
@@ -126,8 +130,9 @@ class GitHub:
                                     timeout=120, env={**os.environ, "GH_HOST": self.host, "GH_PROMPT_DISABLED": "1"})
         except FileNotFoundError:
             fail("gh_missing", "Install and authenticate gh before scanning or publishing")
-        except subprocess.TimeoutExpired:
-            fail("gh_timeout", "gh timed out; a publication attempt may have succeeded")
+        except subprocess.TimeoutExpired as exc:
+            fail("gh_timeout", "gh timed out; a publication attempt may have succeeded",
+                 detail=github_diagnostic(exc.stdout or "", exc.stderr or ""))
         if len(result.stdout.encode()) > MAX_BYTES:
             fail("response_too_large", "GitHub response exceeds the 50 MiB read limit")
         return result
@@ -138,7 +143,8 @@ class GitHub:
             args.extend(["--paginate", "--slurp"])
         result = self.run(args)
         if result.returncode:
-            fail("github_read_failed", f"GitHub read failed: {suffix}", detail=result.stderr.strip()[:2000])
+            fail("github_read_failed", f"GitHub read failed: {suffix}",
+                 detail=github_diagnostic(result.stdout, result.stderr), exitCode=result.returncode)
         try:
             return json.loads(result.stdout)
         except ValueError:
@@ -559,14 +565,59 @@ def event(directory, state, stage, **values):
     save_state(directory, state)
 
 
+def github_diagnostic(output, error):
+    detail = command_failure(output, error)
+    html = re.search(r"(?is)<!doctype\s+html\b|<(?:html|head|body)\b", detail)
+    if html:
+        title = re.search(r"(?is)<title\b[^>]*>(.*?)</title\s*>", detail)
+        summary = re.sub(r"<[^>]*>", "", unescape(title[1]))[:200] if title else "HTML error response"
+        detail = command_failure("", detail[:html.start()].strip()[:200] + "\n" + summary)
+    return detail
+
+
+def rejected_response(detail):
+    return re.match(r"(?i)^(?:(?:gh:|pull request (?:create|update|edit|ready) failed:)\s*)?"
+                    r"HTTP(?:/\d(?:\.\d)?)?\s+(?:401|403|422)\b", detail) is not None
+
+
+@contextmanager
+def publication_locks(*directories):
+    with ExitStack() as stack:
+        for directory in sorted(set(directories)):
+            lock = stack.enter_context((directory / ".publish.lock").open("a"))
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                fail("publication_busy", "Another publication is using this bundle")
+        yield
+
+
 def mutation(gh, args, directory, state, stage):
-    event(directory, state, stage)
+    outcome = {"stage": stage, "disposition": "unknown", "exitCode": None, "diagnostic": ""}
+    if "--body-file" in args:
+        outcome["bodyHash"] = digest(Path(args[args.index("--body-file") + 1]).read_text())
+    event(directory, state, stage, lastMutation=outcome)
     try:
-        return gh.run(args, cwd=directory)
+        result = gh.run(args, cwd=directory)
+        outcome["exitCode"] = result.returncode
+        if result.returncode:
+            outcome["diagnostic"] = github_diagnostic(result.stdout, result.stderr)
+            outcome["disposition"] = "rejected" if rejected_response(outcome["diagnostic"]) else "unknown"
+        else:
+            outcome["disposition"] = "succeeded"
     except Error as exc:
-        state["lastError"] = {"code": exc.code, "message": str(exc)}
-        save_state(directory, state)
-        return subprocess.CompletedProcess(args, 1, "", str(exc))
+        outcome["diagnostic"] = github_diagnostic("", str(exc) + "\n" + exc.details.get("detail", ""))
+        outcome["disposition"] = "rejected" if exc.code == "gh_missing" else "unknown"
+        outcome["errorCode"] = exc.code
+        result = subprocess.CompletedProcess(args, 1, "", outcome["diagnostic"])
+    state["events"][-1]["mutation"] = outcome.copy()
+    if outcome["disposition"] != "succeeded":
+        state["lastError"] = outcome.copy()
+    save_state(directory, state)
+    if outcome["disposition"] == "rejected":
+        fail("mutation_rejected", "GitHub rejected the write. Resolve the reported restriction before retrying this bundle; no further writes were made.",
+             **outcome)
+    return result
 
 
 def reconcile(gh, bundle, state):
@@ -626,14 +677,12 @@ def publish_bundle(directory, write=False, gh=None):
                 "steps": ["Check branch SHAs and all open PR metadata", "Create draft with complete fallback body",
                           "Attach supported media and verify actual body", "Recheck overlap freshness before marking ready"]}
     gh = gh or GitHub(bundle["repo"], bundle["host"])
-    with (directory / ".publish.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            fail("publication_busy", "Another publication is using this bundle")
+    with publication_locks(directory):
         bundle, scan, state = load_bundle(directory)
         pr = reconcile(gh, bundle, state) if state["attempted"] else None
-        if state["attempted"] and pr is None:
+        rejected_create = (state.get("lastMutation", {}).get("stage") == "creating" and
+                           state["lastMutation"]["disposition"] == "rejected")
+        if state["attempted"] and pr is None and not rejected_create:
             fail("uncertain_creation", "A previous create may have succeeded; no matching open PR was found. Do not retry creation blindly")
         if pr and pr["state"] != "open":
             fail("pr_closed", "The recorded PR is closed; no changes made", pr=pr["url"])
@@ -727,66 +776,114 @@ def publish_bundle(directory, write=False, gh=None):
                 "media": state.get("mediaResult", "none")}
 
 
+def observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number):
+    fresh, current = freshness(gh, scan, number)
+    actual = next((item for item in current["openPrs"] if item["number"] == number), None)
+    if actual is None:
+        fail("ownership_changed", "Owned PR is no longer open; no further writes authorized")
+    if owned(actual, bundle):
+        fallback = (directory / "body.fallback.md").read_text()
+        recorded = state.get("pr") and state.get("lastBodyHash") == digest(actual["body"])
+        recovered_media = state.get("stage") == "attaching" and generated_media_body(actual["body"], directory)
+        if actual["body"] != fallback and not recorded and not recovered_media:
+            fail("body_changed", "PR body differs from the prepared or last published body; no further writes authorized", pr=actual["url"])
+        if recovered_media:
+            state.update(mediaDone=True, mediaResult="attached_recovered")
+        return fresh, actual, "desired"
+    check_owned_body(actual, old_bundle, old_state)
+    if state.get("pr") or old_state.get("supersededBy"):
+        fail("body_changed", "PR body reverted after the refresh was recorded; no further writes authorized", pr=actual["url"])
+    return fresh, actual, "previous"
+
+
 def refresh_bundle(directory, previous, write=False, gh=None):
     directory, previous = Path(directory).resolve(), Path(previous).resolve()
     bundle, scan, state = load_bundle(directory)
     old_bundle, _, old_state = load_bundle(previous)
     if not old_state.get("pr"):
         fail("missing_pr", "The previous bundle has no published PR to refresh")
-    if any(bundle[key] != old_bundle[key] for key in ("repo", "host", "base", "head")):
-        fail("target_changed", "The new bundle targets a different repository, base, or head")
-    if state["attempted"]:
-        fail("bundle_used", "This bundle was already published; prepare a new bundle")
-    number = old_state["pr"]["number"]
+    if directory == previous or any(bundle[key] != old_bundle[key] for key in ("repo", "host", "base", "head")):
+        fail("target_changed", "Refresh needs distinct bundles targeting the same repository, base, and head")
     if not write:
         return {"status": "plan", "pr": old_state["pr"]["url"], "bundle": str(directory),
                 "retainDraft": bundle["retainDraft"],
-                "steps": ["Confirm the PR is still owned by the previous bundle and unedited",
+                "steps": ["Confirm the pinned PR has the previous or exact prepared body",
                           "Check branch SHAs and all other open PRs against the new scan",
                           "Return the PR to draft when required, then replace the body and attach media without promoting it"]}
     gh = gh or GitHub(bundle["repo"], bundle["host"])
-    fresh, pr = publication_freshness(gh, scan, old_bundle, old_state, number)
-    if fresh and bundle["retainDraft"] and not pr["draft"]:
-        mutation(gh, ["pr", "ready", str(number), "--repo", bundle["repo"], "--undo"], directory, state, "returning_to_draft")
-        pr = gh.pr(number)
-        check_owned_body(pr, old_bundle, old_state)
-        if not pr["draft"]:
-            fail("draft_restore_failed", "The refreshed review requires draft, but draft status could not be verified", pr=pr["url"])
-        fresh, pr = publication_freshness(gh, scan, old_bundle, old_state, number)
-    if not fresh:
-        return {"status": "review_stale", "pr": pr["url"],
-                "message": "Target SHAs or other open PRs changed since the new scan; rescan before refreshing"}
-    event(directory, state, "refreshing", attempted=True)
-    mutation(gh, ["pr", "edit", str(number), "--repo", bundle["repo"], "--body-file",
-                  str(directory / "body.fallback.md")], directory, state, "refreshing")
-    actual = gh.pr(number)
-    check_owned_body(actual, bundle, state)
-    if actual["body"] != (directory / "body.fallback.md").read_text():
-        fail("refresh_failed", "The refreshed body could not be verified", pr=actual["url"])
-    event(directory, state, "refreshed", pr={"number": number, "url": actual["url"]}, lastBodyHash=digest(actual["body"]))
-    event(previous, old_state, "superseded", status="superseded", supersededBy=str(directory))
-    media = read_json(directory / "media.json")
-    if media:
-        if gh.attachments_supported():
-            result, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.media.md", attach=True)
-            if result.returncode or not generated_media_body(actual["body"], directory):
-                _, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.fallback.md")
-                state["mediaResult"] = "fallback_after_upload_failure"
+    with publication_locks(previous, directory):
+        bundle, scan, state = load_bundle(directory)
+        old_bundle, _, old_state = load_bundle(previous)
+        if not old_state.get("pr"):
+            fail("missing_pr", "The previous bundle has no published PR to refresh")
+        if any(bundle[key] != old_bundle[key] for key in ("repo", "host", "base", "head")):
+            fail("target_changed", "The new bundle targets a different repository, base, or head")
+        number = old_state["pr"]["number"]
+        relationship = {"directory": str(previous), "marker": old_bundle["marker"], "number": number}
+        if (state.get("previous") not in (None, relationship) or
+                old_state.get("supersededBy") not in (None, str(directory)) or
+                state.get("pr") and state["pr"]["number"] != number):
+            fail("ownership_changed", "A different publication owns this refresh relationship; no changes made")
+        state["previous"] = relationship
+        save_state(directory, state)
+        reused = state.get("status") in {"ready", "draft"}
+        fresh, actual, observed = observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number)
+        if not fresh:
+            return {"status": "review_stale", "pr": actual["url"],
+                    "message": "Target SHAs or other open PRs changed since the new scan; rescan before refreshing"}
+        if bundle["retainDraft"] and not actual["draft"]:
+            mutation(gh, ["pr", "ready", str(number), "--repo", bundle["repo"], "--undo"], directory, state, "returning_to_draft")
+            actual = gh.pr(number)
+            check_owned_body(actual, bundle if observed == "desired" else old_bundle,
+                             state if observed == "desired" else old_state)
+            if not actual["draft"]:
+                fail("draft_restore_failed", "The refreshed review requires draft, but draft status could not be verified", pr=actual["url"])
+            fresh, actual, observed = observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number)
+            if not fresh:
+                return {"status": "review_stale", "pr": actual["url"],
+                        "message": "Target SHAs or other open PRs changed since the new scan; rescan before refreshing"}
+        if observed == "previous":
+            event(directory, state, "refreshing", attempted=True)
+            mutation(gh, ["pr", "edit", str(number), "--repo", bundle["repo"], "--body-file",
+                          str(directory / "body.fallback.md")], directory, state, "refreshing")
+            actual = gh.pr(number)
+            if owned(actual, old_bundle) and digest(actual["body"]) == old_state.get("lastBodyHash"):
+                fail("refresh_failed", "The prepared body was not applied; inspect the saved mutation outcome before retrying", pr=actual["url"])
+            check_owned_body(actual, bundle, state)
+            if actual["body"] != (directory / "body.fallback.md").read_text():
+                fail("refresh_failed", "The refreshed body could not be verified", pr=actual["url"])
+        event(directory, state, "refreshed", attempted=True,
+              pr={"number": number, "url": actual["url"]}, lastBodyHash=digest(actual["body"]))
+        if old_state.get("supersededBy") != str(directory):
+            event(previous, old_state, "superseded", status="superseded", supersededBy=str(directory))
+        media = read_json(directory / "media.json")
+        if media and not state.get("mediaDone"):
+            if gh.attachments_supported():
+                result, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.media.md", attach=True)
+                if result.returncode or not generated_media_body(actual["body"], directory):
+                    _, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.fallback.md")
+                    if actual["body"] != (directory / "body.fallback.md").read_text():
+                        fail("fallback_restore_failed", "Media upload was incomplete and the full fallback could not be verified", pr=actual["url"])
+                    state["mediaResult"] = "fallback_after_upload_failure"
+                else:
+                    state["mediaResult"] = "attached"
             else:
-                state["mediaResult"] = "attached"
-        else:
-            state["mediaResult"] = "fallback_attach_unavailable"
-    actual = gh.pr(number)
-    check_owned_body(actual, bundle, state)
-    if bundle["retainDraft"] and not actual["draft"]:
-        mutation(gh, ["pr", "ready", str(number), "--repo", bundle["repo"], "--undo"], directory, state, "returning_to_draft")
-        actual = gh.pr(number)
-        check_owned_body(actual, bundle, state)
-        if not actual["draft"]:
-            fail("draft_restore_failed", "The refreshed review requires draft, but draft status could not be verified", pr=actual["url"])
-    status = "draft" if actual["draft"] else "ready"
-    event(directory, state, "complete", status=status)
-    return {"status": status, "pr": actual["url"], "draft": actual["draft"], "media": state.get("mediaResult", "none")}
+                state["mediaResult"] = "fallback_attach_unavailable"
+            state["mediaDone"] = True
+            save_state(directory, state)
+        fresh, actual = publication_freshness(gh, scan, bundle, state, number)
+        if not fresh:
+            return stale_draft(gh, directory, bundle, state, actual)
+        if bundle["retainDraft"] and not actual["draft"]:
+            mutation(gh, ["pr", "ready", str(number), "--repo", bundle["repo"], "--undo"], directory, state, "returning_to_draft")
+            actual = gh.pr(number)
+            check_owned_body(actual, bundle, state)
+            if not actual["draft"]:
+                fail("draft_restore_failed", "The refreshed review requires draft, but draft status could not be verified", pr=actual["url"])
+        status = "draft" if actual["draft"] else "ready"
+        event(directory, state, "complete", status=status)
+        return {"status": status, "pr": actual["url"], "draft": actual["draft"],
+                "media": state.get("mediaResult", "none"), "reused": reused}
 
 
 class Parser(argparse.ArgumentParser):
