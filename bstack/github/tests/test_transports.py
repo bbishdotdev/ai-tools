@@ -131,6 +131,115 @@ class TransportTests(unittest.TestCase):
         with self.assertRaises(pr.Error):
             pr.publish_bundle(fixture.bundle, True, fake, media_method="existing", media_bindings=bindings)
 
+    def test_rest_scan_create_and_refresh_without_cli_credentials_or_readiness(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake = FakeGitHub([raw_pr()])
+        calls = []
+        class Response:
+            def __init__(self, value, status=200):
+                self.value, self.status = json.dumps(value).encode(), status
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return None
+            def read(self, size):
+                return self.value[:size]
+        class HTTP:
+            def open(self, request, timeout):
+                calls.append(request)
+                suffix = urlparse(request.full_url).path.split("/acme/tool/", 1)[1]
+                if request.method == "GET":
+                    envelope = MCPFixture(fake).exchange("github_fetch", {"url": request.full_url})
+                    return Response(json.loads(envelope["structuredContent"]["content"]))
+                data = json.loads(request.data)
+                if request.method == "POST":
+                    fake.raw[99] = raw_pr(99, data["head"], data["body"])
+                    fake.raw[99].update(title=data["title"], draft=data["draft"])
+                    fake.raw[99]["head"]["sha"] = "head-sha"
+                else:
+                    fake.raw[int(suffix.split("/")[1])]["body"] = data["body"]
+                return Response(fake.raw[99], 201 if request.method == "POST" else 200)
+        forge = pr.GitHub(fake.repo, transport="rest")
+        with mock.patch.dict("os.environ", {"GH_TOKEN": "fixture-token"}), mock.patch("forge.build_opener", return_value=HTTP()), mock.patch("subprocess.run", side_effect=AssertionError("REST must not invoke gh")):
+            fixture.prepare(gh=forge)
+            result = pr.publish_bundle(fixture.bundle, True, forge)
+            self.assertEqual(result["status"], "draft")
+            self.assertIn("readiness", result["limitations"][0])
+            previous = fixture.bundle
+            fixture.bundle = fixture.root / "rest-second"
+            fixture.scan_path = fixture.root / "rest-second-scan.json"
+            fixture.prepare(gh=forge, draft=True)
+            self.assertEqual(pr.refresh_bundle(fixture.bundle, previous, True, forge)["status"], "draft")
+        writes = [call for call in calls if call.method != "GET"]
+        self.assertEqual([call.method for call in writes], ["POST", "PATCH"])
+        self.assertEqual(writes[0].get_header("Authorization"), "Bearer fixture-token")
+        self.assertEqual(json.loads(writes[1].data), {"body": (fixture.bundle / "body.fallback.md").read_text()})
+
+    def test_unknown_create_is_never_repeated_through_another_route(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(draft=True)
+        bridge = MCPFixture(fake)
+        bridge.reject = "Connection closed without a response"
+        forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge)
+        for selected in (forge, fake):
+            with self.assertRaises(pr.Error) as caught:
+                pr.publish_bundle(fixture.bundle, True, selected)
+            self.assertEqual(caught.exception.code, "uncertain_creation")
+        self.assertEqual(len([call for call in bridge.calls if call[2].get("write")]), 1)
+        self.assertFalse(any(args[:2] == ["pr", "create"] for args, _ in fake.calls))
+
+    def test_host_upload_resolves_before_create_and_never_repeats_uncertain_upload(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(media=True, draft=True)
+        calls = []
+        class Host:
+            def exchange(self, tool, arguments, **context):
+                calls.append(arguments)
+                self.assertion = "No publication write before asset upload"
+                if len(calls) == 1:
+                    raise pr.BridgeError("Host disconnected")
+                raise AssertionError("Uncertain asset must not upload again")
+        for _ in range(2):
+            with self.assertRaises(pr.Error) as caught:
+                pr.publish_bundle(fixture.bundle, True, fake, media_method="host", bridge=Host())
+            self.assertEqual(caught.exception.code, "upload_uncertain")
+        self.assertFalse(any(args[0] == "pr" for args, _ in fake.calls))
+        bundle, _, state = pr.load_bundle(fixture.bundle)
+        self.assertEqual(state["assetPending"], "flow")
+        bindings = fixture.root / "host-receipts.json"
+        pr.write_json(bindings, [{"id": "flow", "sha256": bundle["files"]["assets/flow.svg"],
+                                  "url": "https://github.com/user-attachments/assets/confirmed",
+                                  "verification": "readback", "readback_file": str(fixture.bundle / "assets/flow.svg")}])
+        result = pr.publish_bundle(fixture.bundle, True, fake, media_method="host", media_bindings=bindings)
+        self.assertEqual(result["media"], "resolved")
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(any("--attach" in args for args, _ in fake.calls))
+
+    def test_asset_hash_and_destination_are_checked_before_any_write(self):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(media=True, draft=True)
+        bundle, _, _ = pr.load_bundle(fixture.bundle)
+        bindings = fixture.root / "invalid-bindings.json"
+        item = {"id": "flow", "sha256": "wrong", "url": "https://assets.example/image.svg",
+                "verification": "host-receipt", "receipt": "host upload"}
+        for value in (item, {**item, "sha256": bundle["files"]["assets/flow.svg"]}):
+            pr.write_json(bindings, [value])
+            with self.assertRaises(pr.Error) as caught:
+                pr.publish_bundle(fixture.bundle, True, fake, media_method="existing", media_bindings=bindings)
+            self.assertEqual(caught.exception.code, "invalid_media")
+        self.assertFalse(any(args[0] == "pr" for args, _ in fake.calls))
+        result = pr.publish_bundle(fixture.bundle, True, fake, media_method="existing", media_bindings=bindings, media_hosts=["assets.example"])
+        self.assertEqual(result["status"], "draft")
+        self.assertIn("https://assets.example/image.svg", fake.raw[99]["body"])
+
 
 if __name__ == "__main__":
     unittest.main()

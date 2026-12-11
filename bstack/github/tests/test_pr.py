@@ -84,6 +84,12 @@ class FakeGitHub:
     def attachments_supported(self):
         return self.supports_attach and self.host == "github.com"
 
+    def execute(self, operation, fields, directory):
+        return pr.CLITransport(self).write(operation, fields, directory)
+
+    def supports(self, operation):
+        return self.attachments_supported() if operation == "attachments" else True
+
     def run(self, args, cwd=None):
         self.calls.append((list(args), str(cwd)))
         command = args[1]
@@ -520,9 +526,11 @@ class PRTests(unittest.TestCase):
     def test_successful_edit_without_images_is_not_reported_attached(self):
         gh, _ = self.prepare(media=True)
         gh.after_edit = lambda fake: fake.raw[99].update(body=(self.bundle / "body.fallback.md").read_text())
-        result = pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(result["media"], "fallback_after_upload_failure")
+        with self.assertRaises(pr.Error) as caught:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(caught.exception.code, "upload_incomplete")
         self.assertNotIn("user-attachments", gh.raw[99]["body"])
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
 
     def test_upload_success_then_read_failure_recovers_without_duplicate(self):
         gh, _ = self.prepare(media=True)
@@ -542,15 +550,20 @@ class PRTests(unittest.TestCase):
         self.assertEqual(result["status"], "ready")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
 
-    def test_partial_upload_nonzero_restores_fallback_and_reuses_pr(self):
+    def test_partial_upload_stops_and_retries_only_reconcile(self):
         gh, _ = self.prepare(media=True)
         gh.partial_upload = True
-        result = pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(result["media"], "fallback_after_upload_failure")
-        self.assertEqual(gh.raw[99]["body"], (self.bundle / "body.fallback.md").read_text())
+        for _ in range(2):
+            with self.assertRaises(pr.Error) as caught:
+                pr.publish_bundle(self.bundle, True, gh)
+            self.assertEqual(caught.exception.code, "upload_uncertain")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
-        pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(len(self.mutations(gh, "create")), 1)
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+        self.assertTrue(gh.raw[99]["draft"])
+        state = pr.read_json(self.bundle / "publication.json")
+        self.assertTrue(state["mediaAttempted"])
+        self.assertEqual(state["lastMutation"]["disposition"], "unknown")
+
 
     def test_nonzero_creation_with_remote_success_is_recovered(self):
         gh, _ = self.prepare()
