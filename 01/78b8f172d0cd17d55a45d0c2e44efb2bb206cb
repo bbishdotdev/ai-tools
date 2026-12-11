@@ -1,0 +1,94 @@
+bstack/shared/cli_output.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 1-121
+bstack/engineering/review-pr/scripts/models.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 12,181,191-193,202-206,240
+bstack/release/bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 52-53,56-57,60-61,84-92
+bstack/release/bstack/engineering/review-pr/scripts/models.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 12,181,191-193,202-206,240
+bstack/engineering/review-pr/scripts/reviewer_cli.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 1-2,20-27,49-75
+bstack/release/bstack/engineering/review-pr/scripts/reviewer_cli.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 1-2,20-27,49-75
+bstack/release/bstack/engineering/review-pr/scripts/preflight.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 2-3,8,20,45-48,65,104-180,188,190-192,197-198,200-202,207,209,212-231
+bstack/release/bstack/engineering/review-pr/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 26-28
+bstack/release/bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 35-37
+bstack/shared/model_cli.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 16,207,210-220
+bstack/package/selection.json
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 119
+bstack/engineering/review-pr/SKILL.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 26-28
+bstack/github/tests/test_reviewer_cli.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 2,37-68
+  s_c3b71504dbe57a::t_82686b932c1f73 69
+bstack/package/test_runtime.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 411-412
+bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 11,25-26,32,164-197,209-210,212,216,220-233,243-244,265-285,290,300,330,385,417-418,424-425,465-466,532,547
+bstack/package/templates/folder-install.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 36-38
+bstack/release/bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 11,25-26,32,164-197,209-210,212,216,220-233,243-244,265-285,290,300,330,385,417-418,424-425,465-466,532,547
+bstack/release/bstack/shared/model_cli.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 16,207,210-220
+bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 35-37
+bstack/release/bstack/engineering/review-pr/scripts/security.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 73
+bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 52-53,56-57,60-61,84-92
+bstack/release/bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 8,13-14,16,19-23,51,83,135-138,140,179,187
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 20-23,28
+bstack/engineering/review-pr/scripts/preflight.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 2-3,8,20,45-48,65,104-180,188,190-192,197-198,200-202,207,209,212-231
+bstack/release/skills-sh/install-bstack/SKILL.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 38-40
+bstack/shared/tests/test_model_cli.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 41-42,155-203,231-235,239-240,244-245,256-262
+bstack/INSTALL.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 203-206
+bstack/github/tests/test_review.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 34-35,104-124,143-146,149-151,180,182-195,272,282-286,294-335,350-444,658,713-714,719,721,745,846-847,849,851,867-919
+bstack/release/bstack/SKILL.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 36-38
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 60,62,1155,1157,1203,1205,1243,1245,1251,1253,1259,1261,1275,1277,1283,1285,1299,1301,1711,2091-2098,2286,2288,2348,2350,2420,2422
+bstack/release/bstack/shared/setup-bstack/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 58,62
+bstack/engineering/review-pr/scripts/security.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 73
+bstack/package/templates/setup.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 58,62
+bstack/release/bstack/shared/cli_output.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 1-121
+bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 8,13-14,16,19-23,51,83,135-138,140,179,187
+bstack/shared/tests/test_workflow.py
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 259
+bstack/package/templates/install.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 38-40
+bstack/CHANGELOG.md
+  s_c3b71504dbe57a::t_ad8ee2c97aece4 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0178b8f172d0cd17d55a45d0c2e44efb2bb206cb",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
