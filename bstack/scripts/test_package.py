@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from urllib.parse import unquote
 from unittest.mock import patch
 
 import package
@@ -30,10 +31,11 @@ class PackageTests(unittest.TestCase):
                     "create-verification-skill", "deslop", "figure-it-out", "how", "interrogate",
                     "maintain-verification-skill", "no-comments", "poteto-mode", "recall", "reflect", "worktree-cleanup",
                     "show-me-your-work", "swarm", "tdd", "teach", "technical-writing",
-                    "typescript-best-practices", "why", "unslop", "setup-bstack", "bstack-auto", "verify-bstack",
+                    "typescript-best-practices", "why", "unslop", "bstack-setup", "bstack-auto", "verify-bstack",
                     "grilling", "grill-me", "grill-with-docs", "domain-modeling", "wayfinder", "to-spec",
                     "to-tickets", "triage", "to-questionnaire", "handoff", "research", "prototype", "implement", "to-pr", "review-pr", "resolve-pr", "bstack-guide", "configure-pr"}
         self.assertEqual(set(manifest["public_skills"]), expected)
+        self.assertFalse(any("/setup-bstack/" in path for path in self.assets))
         public_files = {path for path in self.assets if path.endswith("/SKILL.md")}
         paths = {"bstack/" + record["path"] for record in manifest["public_skills"].values()}
         self.assertEqual(public_files, {"bstack/SKILL.md", "skills-sh/install-bstack/SKILL.md"})
@@ -58,6 +60,20 @@ class PackageTests(unittest.TestCase):
         self.assertNotIn("user-invocable: false", header)
         policy = self.assets[package.TRANSPORT + "/agents/openai.yaml"].data.decode()
         self.assertIn("allow_implicit_invocation: true", policy)
+
+    def test_root_dependency_metadata_names_the_complete_bundled_public_catalog(self):
+        manifest = json.loads(self.assets["bstack/manifest.json"].data)
+        header = self.assets["bstack/SKILL.md"].data.decode().split("---", 2)[1]
+        block = re.search(r"(?m)^  dependencies:\n((?:    - .+\n)+)", header)
+        self.assertIsNotNone(block)
+        dependencies = [json.loads(line.removeprefix("    - ")) for line in block[1].splitlines()]
+        self.assertEqual(len(dependencies), len(set(dependencies)))
+        self.assertEqual(set(dependencies), {"./" + item["path"] for item in manifest["public_skills"].values()})
+        self.assertIn("./shared/bstack-setup/INSTRUCTIONS.md", dependencies)
+        for dependency in dependencies:
+            self.assertFalse(Path(dependency).is_absolute())
+            self.assertNotIn("..", Path(dependency).parts)
+            self.assertIn("bstack/" + dependency.removeprefix("./"), self.assets)
 
     def test_folder_installer_is_the_only_discoverable_entry_and_survives_source_removal(self):
         with tempfile.TemporaryDirectory(prefix="bstack folder distribution ") as directory:
@@ -153,7 +169,7 @@ class PackageTests(unittest.TestCase):
         index = json.loads(self.assets["bstack/index.json"].data)
         self.assertEqual(index["skills"]["poteto-mode"], package.ENTRYPOINTS["mode"])
         self.assertEqual(index["skills"]["unslop"], package.UNSLOP)
-        self.assertEqual(index["skills"]["setup-pstack"], "shared/setup-bstack/INSTRUCTIONS.md")
+        self.assertEqual(index["skills"]["setup-pstack"], "shared/bstack-setup/INSTRUCTIONS.md")
         adapted = self.assets["bstack/" + package.UNSLOP]
         self.assertEqual(adapted.source, "bstack/shared/skills/unslop/SKILL.md")
         self.assertIn("Then write it like Brenden would say it out loud.", adapted.data.decode())
@@ -301,7 +317,7 @@ class PackageTests(unittest.TestCase):
                              for path in self.assets))
         self.assertNotIn("bstack/shared/memory/scripts/install.py", self.assets)
         self.assertNotIn("bstack/shared/memory/scripts/status.py", self.assets)
-        self.assertIn("memory setup", self.assets["bstack/shared/setup-bstack/INSTRUCTIONS.md"].data.decode())
+        self.assertIn("memory setup", self.assets["bstack/shared/bstack-setup/INSTRUCTIONS.md"].data.decode())
 
     def test_owned_pr_replaces_opening_playbook_and_ships_helper(self):
         index = json.loads(self.assets["bstack/index.json"].data)
@@ -556,7 +572,8 @@ class DownloadTests(unittest.TestCase):
             for prefix in (".agents", ".claude"):
                 skill = self.consumer / prefix / "skills" / name / "SKILL.md"
                 self.assertTrue(skill.is_file())
-                self.assertIn(str(self.consumer / ".bstack/package" / record["path"]), skill.read_text())
+                targets = [(skill.parent / unquote(link)).resolve() for link in re.findall(r"\]\(([^)]+)\)", skill.read_text())]
+                self.assertIn(self.consumer / ".bstack/package" / record["path"], targets)
                 self.assertEqual(skill.resolve(), self.consumer / ".agents/skills" / name / "SKILL.md")
         for enabled in (False, True):
             mode = subprocess.run([sys.executable, "-B", str(self.consumer / ".bstack/package/scripts/bstack.py"),

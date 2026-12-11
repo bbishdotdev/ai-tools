@@ -23,16 +23,19 @@ import stat
 import subprocess
 import tempfile
 import tomllib
+from urllib.parse import quote
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
 from host_hooks import configuration
 
-SCHEMA = 1
+SCHEMA = 2
 HOSTS = ("codex", "claude", "cursor", "grok", "amp", "copilot", "opencode")
 DEFAULT_HOSTS = ("codex", "claude", "cursor", "grok")
 STATE = ".bstack/config.json"
 PACKAGE = ".bstack/package"
+PYTHON = ".bstack/python.path"
+SHARED_STATE = ("config.json", "instructions.md", "package/")
 BASELINE = "shared/references/baseline-agents.md"
 PR_TEMPLATE = "github/pull_request_template.md"
 PR_TEMPLATE_DESTINATION = ".github/pull_request_template.md"
@@ -175,7 +178,8 @@ def package_check(capsule, legacy=False):
                     errors.append(f"Public skill needs a description: {name}")
                 if not isinstance(skill.get("implicit"), bool):
                     errors.append(f"Public skill needs a boolean implicit setting: {name}")
-            for name, entrypoint in (("poteto-mode", "mode"), ("unslop", "unslop"), ("setup-bstack", "setup"), ("verify-bstack", "verification")):
+            setup_name = "bstack-setup" if "bstack-setup" in public else "setup-bstack"
+            for name, entrypoint in (("poteto-mode", "mode"), ("unslop", "unslop"), (setup_name, "setup"), ("verify-bstack", "verification")):
                 if not isinstance(public.get(name), dict) or public[name].get("path") != entrypoints.get(entrypoint):
                     errors.append(f"Public skill does not match its entrypoint: {name}")
             if "bstack-auto" not in public:
@@ -183,6 +187,31 @@ def package_check(capsule, legacy=False):
     if errors:
         raise Conflict("; ".join(errors))
     return manifest
+
+
+def portable_aliases(project, path):
+    pending, aliases = [path], set()
+    while pending:
+        candidate = pending.pop()
+        for entry in reversed((candidate, *candidate.parents)):
+            if not entry.is_relative_to(project) or not entry.is_symlink():
+                continue
+            alias = entry.parent.resolve() / entry.name
+            if alias in aliases:
+                continue
+            if not alias.is_relative_to(project):
+                raise Conflict(f"Refusing a symlink outside project: {alias}")
+            target = alias.readlink()
+            if target.is_absolute():
+                raise Conflict(f"Absolute symlink cannot be shared across checkouts: {alias}. "
+                               "Replace it with a relative link inside the repository before setup; BStack will not rewrite it")
+            destination = Path(os.path.abspath(alias.parent / target))
+            if not destination.is_relative_to(project):
+                raise Conflict(f"Refusing a symlink target outside project: {alias}. "
+                               "Use a relative link that stays inside the repository before setup")
+            aliases.add(alias)
+            pending.append(destination)
+    return aliases
 
 
 def safe_path(project, relative, follow_leaf=False):
@@ -193,23 +222,30 @@ def safe_path(project, relative, follow_leaf=False):
     resolved = path.resolve() if follow_leaf else path.parent.resolve() / path.name
     if not resolved.is_relative_to(project):
         raise Conflict(f"Refusing to write outside project through a symlink: {path}")
+    portable_aliases(project, path if follow_leaf else path.parent)
     return resolved if follow_leaf else path
 
 
 def state_read(project):
+    if (project / ".bstack").is_symlink():
+        raise Conflict("The .bstack directory must stay inside the repository as a regular directory")
     path = safe_path(project, STATE)
     if not path.exists():
         return None
     if path.is_symlink():
         raise Conflict(f"State file must not be a symlink: {path}")
     state = read_json(path)
-    if state.get("schema") != SCHEMA or not isinstance(state.get("managed"), dict):
+    if state.get("schema") not in (1, SCHEMA) or not isinstance(state.get("managed"), dict):
         raise Conflict(f"Unsupported or malformed bstack state: {path}")
     if not isinstance(state.get("auto"), bool) or not isinstance(state.get("hosts"), list) or any(h not in HOSTS for h in state["hosts"]):
         raise Conflict(f"Malformed bstack mode or host settings: {path}")
     if state.get("verification", "ask") not in VERIFICATION_MODES:
         raise Conflict(f"Malformed bstack verification setting: {path}")
     state.setdefault("verification", "ask")
+    if state["schema"] == SCHEMA:
+        if state.get("capsule") != PACKAGE or "python" in state:
+            raise Conflict(f"Malformed portable bstack state: {path}")
+        state["capsule"] = str(safe_path(project, PACKAGE))
     if "python" in state and (not isinstance(state["python"], str) or not Path(state["python"]).is_absolute()):
         raise Conflict(f"Malformed bstack Python runtime: {path}")
     return state
@@ -335,10 +371,27 @@ def startup(command, *, shell=False, cwd=None, env=None):
         return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
-def runtime_python(current=None, select=False):
+def runtime_python(current=None, select=False, project=None):
     executable = os.path.abspath(sys.executable) if select else (current or {}).get("python")
+    if not select and project is not None:
+        preference = safe_path(project, PYTHON)
+        if preference.is_symlink():
+            raise Conflict(f"Python runtime preference must not be a symlink: {preference}")
+        if preference.exists():
+            executable = preference.read_bytes().decode().rstrip("\n")
+        elif (current or {}).get("schema") == SCHEMA:
+            for candidate in ("python3", "python3.14", "python3.13", "python3.12", "python3.11", "python"):
+                found = shutil.which(candidate)
+                if found:
+                    try:
+                        return runtime_python({"python": os.path.abspath(found)})
+                    except Conflict:
+                        continue
+            raise Conflict("BStack needs Python 3.11 or newer on PATH; run bstack-setup to select a local interpreter")
     if not executable:
         raise Conflict("This installation has no saved Python runtime; run setup with Python 3.11 or newer")
+    if not Path(executable).is_absolute() or "\n" in executable or "\r" in executable:
+        raise Conflict("Saved Python runtime must be one absolute path; run bstack-setup to repair it")
     try:
         result = startup([executable, "-B", "-c",
                           "import json,sys,tomllib; print(json.dumps(list(sys.version_info[:3])))"])
@@ -350,22 +403,23 @@ def runtime_python(current=None, select=False):
     return executable
 
 
-def hook_commands(project, capsule, hosts, auto, executable, controller="scripts/bstack.py"):
+def hook_commands(hosts, auto, controller="scripts/bstack.py"):
     commands = {}
     for host in hosts:
-        reminder = shlex.join([executable, str(capsule / controller), "hook", "--host", host,
-                               "--project", str(project)])
-        guard = shlex.join([executable, str(capsule / PR_GUARD), "--host", host])
-        launchers = {}
-        if host == "claude":
-            for purpose, command in (("reminder", reminder), ("guard", guard)):
-                launchers[f".bstack/hooks/{purpose}.sh"] = f'exec {command} "$@"\n'
-            prefix = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh '
-            reminder = prefix + '"${CLAUDE_PROJECT_DIR}/.bstack/hooks/reminder.sh"'
-            guard = prefix + '"${CLAUDE_PROJECT_DIR}/.bstack/hooks/guard.sh"'
+        location = '${CLAUDE_PROJECT_DIR:-${BSTACK_PROJECT_DIR:-$PWD}}' if host == "claude" else '${BSTACK_PROJECT_DIR:-$PWD}'
+        locate = (f'bstack_root="{location}"; '
+                  'case "$bstack_root" in /*) ;; *) printf "%s\\n" "BStack needs an absolute project directory" >&2; exit 2;; esac; '
+                  'while [ ! -f "$bstack_root/.bstack/config.json" ]; do '
+                  'if [ -e "$bstack_root/.git" ] || [ "$bstack_root" = / ]; then '
+                  'printf "%s\\n" "BStack is not installed in this project" >&2; exit 2; fi; '
+                  'bstack_root=$(dirname "$bstack_root"); done; ')
+        launcher = 'exec sh "$bstack_root/.bstack/package/runtime/launch.sh" "$bstack_root" '
+        reminder = shlex.join(["sh", "-c", locate + launcher + shlex.join([controller, "hook", "--host", host]) +
+                              ' --project "$bstack_root" "$@"', "bstack"])
+        guard = shlex.join(["sh", "-c", locate + launcher + shlex.join([PR_GUARD, "--host", host]) + ' "$@"', "bstack"])
         events = {event: f"{reminder} --event {event}" for event in
                   ("sessionStart", "userPromptSubmitted", "subagentStart")} if host == "copilot" and auto else {}
-        commands[host] = {"guard": guard, "reminder": reminder, "events": events, "launchers": launchers}
+        commands[host] = {"guard": guard, "reminder": reminder, "events": events}
     return commands
 
 
@@ -378,7 +432,7 @@ def probe_commands(project, commands, auto, executable):
         for purpose, command in selected:
             try:
                 completed = startup(command + " --probe", shell=True, cwd=project,
-                                    env={**os.environ, "CLAUDE_PROJECT_DIR": str(project)})
+                                    env={**os.environ, "CLAUDE_PROJECT_DIR": str(project), "BSTACK_PROJECT_DIR": str(project)})
                 observed = json.loads(completed.stdout) if completed.returncode == 0 else None
             except (OSError, subprocess.TimeoutExpired, ValueError) as error:
                 raise Conflict(f"Hook command startup failed for {host} {purpose}; run setup to repair its runtime") from error
@@ -420,97 +474,124 @@ def merge_ignore_policy(content, rules, path):
     if IGNORE_BEGIN in content or IGNORE_END in content:
         if content.count(IGNORE_BEGIN) != 1 or content.count(IGNORE_END) != 1 or match is None:
             raise Conflict(f"Malformed shared bstack ignore policy: {path}. Repair its generated-bindings markers before setup")
-    lines = match.group(1).splitlines() if match else []
+    original_lines = match.group(1).splitlines() if match else []
+    lines = [line for line in original_lines if line not in rules.get("remove", [])]
     positive = sorted(set(rules["ignored"]) - set(lines))
     negative = sorted({"!" + name for name in rules["visible"]} - set(lines))
-    if not positive and not negative:
+    if not positive and not negative and lines == original_lines:
         return content
     block = IGNORE_BEGIN + "\n" + "\n".join([*positive, *lines, *negative]) + "\n" + IGNORE_END + "\n"
     return content[:match.start()] + block + content[match.end():] if match else block + content
 
 
+def local_claude_path(project):
+    path = (project / ".claude").resolve() / "settings.local.json"
+    return str(path.relative_to(project)) if path.is_relative_to(project) else None
+
+
 def local_ignores(project, records, old, public):
-    paths = {f"/.agents/skills/{name}/" for name in public}
-    visible = set()
-    for relative, record in records.items():
-        if relative.startswith(".bstack/") or relative in ("AGENTS.md", "CLAUDE.md"):
-            continue
-        if record["kind"] in ("file", "link") and not relative.startswith(".agents/skills/"):
-            paths.add("/" + relative)
-        if record["kind"] == "json":
-            path = safe_path(project, relative)
-            content = text_snapshot(snapshot(path), path)
-            remaining = json_reconcile(content, old.get(relative), None, path)
-            if shared_settings(remaining):
-                visible.add("/" + relative)
-            else:
-                paths.add("/" + relative)
     ignore = safe_path(project, ".gitignore", follow_leaf=True)
     key = str(ignore.relative_to(project))
     content = text_snapshot(snapshot(ignore), ignore)
-    prior = legacy_ignore_block(content)
-    record = {"kind": "block", "text": marker_block(".bstack/", "shell"), "adopt": True}
-    if not prior and not old.get(key):
+    paths = {f"/.agents/skills/{name}/" for name in public}
+    paths.update(f"/{directory}/skills/{name}" for directory in (".claude", ".cursor", ".grok") for name in public)
+    paths.update("/" + path for path in set(old) | set(records)
+                 if not path.startswith(".bstack/") and path not in ("AGENTS.md", "CLAUDE.md", key))
+    paths.update({"/.codex/hooks.json", "/.claude/settings.local.json", "/.claude/settings.json",
+                  "/.cursor/hooks.json", "/.grok/hooks/bstack.json", "/.github/hooks/bstack.json"})
+    prior = old.get(key, {})
+    paths.update(prior.get("ignore_policy", {}).get("ignored", []))
+    paths.update(prior.get("ignore_policy", {}).get("remove", []))
+    private = {"/.claude/settings.local.json"}
+    local = local_claude_path(project)
+    if local:
+        private.add("/" + local)
+    paths.difference_update(private)
+    text = "/.bstack/*\n" + "\n".join("!/.bstack/" + path for path in SHARED_STATE)
+    record = {"kind": "block", "text": marker_block(text, "shell"), "adopt": True,
+              "ignore_policy": {"ignored": sorted(private), "visible": [], "remove": sorted(paths)}}
+    if prior.get("restore"):
+        record["restore"] = prior["restore"]
+    elif not prior:
         bare = next((match for match in re.finditer(r"(?m)^/?\.bstack/(?:\n|$)", content)
                      if content.rfind(IGNORE_BEGIN, 0, match.start()) <= content.rfind(IGNORE_END, 0, match.start())), None)
         if bare and content.count(bare.group()) == 1:
             record["restore"] = bare.group()
-    if old.get(key, {}).get("restore") in (".bstack/\n", "/.bstack/\n", ".bstack/", "/.bstack/"):
-        record["restore"] = old[key]["restore"]
-    settings = {"/.codex/hooks.json", "/.claude/settings.local.json", "/.cursor/hooks.json",
-                "/.grok/hooks/bstack.json", "/.github/hooks/bstack.json"}
-    for pattern in settings & (paths | set(content.splitlines())):
-        relative = pattern[1:]
-        path = safe_path(project, relative)
-        before = snapshot(path)
-        if relative not in records and before is not None:
-            if relative not in old or shared_settings(json_reconcile(text_snapshot(before, path), old[relative], None, path)):
-                visible.add(pattern)
-    record["ignore_policy"] = {"ignored": sorted(paths), "visible": sorted(visible)}
     records[key] = record
 
 
-def sharing_status(project, records):
-    settings = [path for path, record in records.items() if record["kind"] == "json"]
-    generated = [path for path, record in records.items() if record["kind"] in ("file", "link", "json")]
+def sharing_status(project, records, hosts):
+    shared = {STATE, PACKAGE + "/", ".bstack/instructions.md"}
+    for relative in records:
+        path = safe_path(project, relative)
+        shared.add(str((path.parent.resolve() / path.name).relative_to(project)))
+        shared.update(str(alias.relative_to(project)) for alias in portable_aliases(project, path.parent))
+    references = [".gitignore", "AGENTS.md", *(("CLAUDE.md",) if "claude" in hosts else ()),
+                  *(f".{host}/skills" for host in hosts if host in ("claude", "cursor", "grok"))]
+    for relative in references:
+        shared.update(str(alias.relative_to(project)) for alias in portable_aliases(project, project / relative))
+    shared = sorted(shared)
+    ignored = None
     tracked = []
-    unignored = None
+    tracked_private = []
+    visible_private = []
+    local = local_claude_path(project)
     if shutil.which("git"):
-        result = subprocess.run(["git", "-C", str(project), "ls-files", "-z", "--", *generated],
+        result = subprocess.run(["git", "-C", str(project), "ls-files", "-z", "--", *shared],
                                 text=True, capture_output=True)
         if result.returncode == 0:
             tracked = sorted(filter(None, result.stdout.split("\0")))
-            result = subprocess.run(["git", "-C", str(project), "check-ignore", "-z", "--stdin"],
-                                    input="\0".join(generated) + "\0", text=True, capture_output=True)
+            result = subprocess.run(["git", "-C", str(project), "ls-files", "-z", "--", ".bstack", *([local] if local else [])],
+                                    text=True, capture_output=True)
+            if result.returncode == 0:
+                tracked_private = sorted(path for path in result.stdout.split("\0")
+                                         if path and path not in (STATE, ".bstack/instructions.md")
+                                         and not path.startswith(PACKAGE + "/"))
+            result = subprocess.run(["git", "-C", str(project), "check-ignore", "--no-index", "-z", "--stdin"],
+                                    input="\0".join(shared) + "\0", text=True, capture_output=True)
             if result.returncode in (0, 1):
-                unignored = sorted(set(generated) - set(result.stdout.split("\0")))
+                ignored = sorted(filter(None, result.stdout.split("\0")))
+            private = [path for path in (PYTHON, ".bstack/model-clis.json", local)
+                       if path and (project / path).exists()]
+            if private:
+                result = subprocess.run(["git", "-C", str(project), "check-ignore", "--no-index", "-z", "--stdin"],
+                                        input="\0".join(private) + "\0", text=True, capture_output=True)
+                if result.returncode in (0, 1):
+                    visible_private = sorted(set(private) - set(result.stdout.split("\0")))
     mixed = []
-    for relative in settings:
+    for relative, record in records.items():
+        if record["kind"] != "json" and not (record["kind"] == "block" and relative.endswith(".toml")):
+            continue
         path = safe_path(project, relative)
         content = text_snapshot(snapshot(path), path)
-        remaining = json_reconcile(content, records[relative], None, path)
-        if shared_settings(remaining):
+        remaining = (shared_settings(json_reconcile(content, record, None, path)) if record["kind"] == "json"
+                     else bool(without_block(content, record, path).strip()))
+        if remaining:
             mixed.append(relative)
-    result = {"tracked_generated_paths": tracked, "mixed_host_settings": mixed,
-              "unignored_generated_paths": unignored, "ignore_rules_need_setup": False}
+    needs_setup = False
+    policy_error = None
     for relative, record in records.items():
         if "ignore_policy" in record:
             path = safe_path(project, relative)
             content = text_snapshot(snapshot(path), path)
             try:
-                legacy = legacy_ignore_block(content)
-                result["ignore_rules_need_setup"] = (merge_ignore_policy(content, record["ignore_policy"], path) != content
-                                                       or bool(legacy and legacy.group() != marker_block(".bstack/", "shell")))
+                needs_setup = (merge_ignore_policy(content, record["ignore_policy"], path) != content
+                               or bool(legacy_ignore_block(content)))
             except Conflict as error:
-                result.update(ignore_rules_need_setup=True, ignore_policy_error=str(error))
-    if tracked or mixed or unignored or result["ignore_rules_need_setup"]:
-        result["guidance"] = ("Generated bindings belong to this checkout. Git ignores do not hide tracked changes. "
-                              "Review visible generated paths and keep unrelated shared settings. Setup updates the shared "
-                              "ignore policy without removing existing visibility exceptions.")
-    return result
+                needs_setup, policy_error = True, str(error)
+    return {"shared_paths": shared, "ignored_shared_paths": ignored, "visible_private_paths": visible_private,
+            "tracked_private_paths": tracked_private,
+            "tracked_generated_paths": tracked, "mixed_host_settings": mixed,
+            "ignore_rules_need_setup": needs_setup, **({"ignore_policy_error": policy_error} if policy_error else {}),
+            "guidance": "Review and commit the shared paths so teammates receive BStack with the repository. "
+                        "Review unrelated content in mixed host settings before committing. "
+                        "Keep local Python selection, model launchers, credentials and work records private. "
+                        "Resolve any ignored shared paths in the repository's own ignore rules." +
+                        (" Review tracked private paths and remove them from the Git index while keeping the local files; "
+                         "ignore rules do not untrack existing files." if tracked_private else "")}
 
 
-def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=None, verification="ask", executable=None):
+def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=None, verification="ask"):
     manifest = manifest or package_check(capsule)
     included = {entry["path"] for entry in manifest["files"]}
     for relative in (PR_GUARD, VERIFICATION_POLICY):
@@ -519,7 +600,7 @@ def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=No
     baseline = read_baseline(capsule, manifest) if baseline is None else baseline
     router = capsule / manifest["entrypoints"]["router"]
     unslop = capsule / manifest["entrypoints"]["unslop"]
-    commands = hook_commands(project, capsule, hosts, auto, executable, manifest["entrypoints"]["controller"])
+    commands = hook_commands(hosts, auto, manifest["entrypoints"]["controller"])
     records = {}
 
     def add(relative, value, instructions=False):
@@ -531,9 +612,13 @@ def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=No
 
     for name, skill in manifest["public_skills"].items():
         source = capsule / skill["path"]
-        helper = f"Its helper is `{capsule / SKILL_HELPERS[name]}`. " if name in SKILL_HELPERS else ""
-        body = (f"Read `{router}` and `{source}` in full, then follow the skill under that policy. {helper}"
-                f"Run bundled Python helpers with `{executable}`. Resolve its bundled references from `{source.parent}`, not this generated entry directory.\n\n"
+        entry = safe_path(project, f".agents/skills/{name}/SKILL.md")
+        relative = lambda path: quote(os.path.relpath(path, entry.parent.resolve()), safe="/.-_")
+        helper = f"Its [helper]({relative(capsule / SKILL_HELPERS[name])}) runs from this repository. " if name in SKILL_HELPERS else ""
+        body = (f"Read [BStack policy]({relative(router)}) and [{name}]({relative(source)}) in full, then follow the skill under that policy. {helper}"
+                "Resolve these links from this entry's real file location, following any directory symlink. "
+                "Use an available Python 3.11+ interpreter for bundled Python helpers. "
+                "Resolve the selected workflow's own bundled references from that workflow file, not this entry directory.\n\n"
                 f"This entry selects `{name}` and the dependencies needed for the user's requested deliverable. "
                 "Keep that scope. Invoking a planning, explanation, or review skill does not authorize implementation.\n")
         text = wrapper(name, skill["description"], body, manual=not skill["implicit"])
@@ -542,14 +627,17 @@ def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=No
     for host in hosts:
         directory = {"claude": ".claude", "cursor": ".cursor", "grok": ".grok"}.get(host)
         if directory:
+            skills = safe_path(project, f"{directory}/skills", follow_leaf=True)
             for name in manifest["public_skills"]:
-                if (project / directory / "skills").resolve() == (project / ".agents/skills").resolve():
+                if skills == (project / ".agents/skills").resolve():
                     continue
-                add(f"{directory}/skills/{name}", {"kind": "link", "target": f"../../.agents/skills/{name}"})
+                entry = safe_path(project, f"{directory}/skills/{name}")
+                target = os.path.relpath(safe_path(project, f".agents/skills/{name}").resolve(), entry.parent.resolve())
+                add(f"{directory}/skills/{name}", {"kind": "link", "target": target})
 
-    instruction = f"Apply `{unslop}` to prose. Read it when its instructions are unavailable.\n"
+    instruction = f"Resolve BStack paths from the repository root. Apply `{PACKAGE}/{manifest['entrypoints']['unslop']}` to prose. Read it when its instructions are unavailable.\n"
     if auto:
-        instruction += (f"Use `{router}` as the engineering router. Read it in full before substantive engineering work, "
+        instruction += (f"Use `{PACKAGE}/{manifest['entrypoints']['router']}` as the engineering router. Read it in full before substantive engineering work, "
                         "reuse available instructions, and reread after compaction if missing. Continue the active workflow. "
                         "Preserve the router path, active workflow, and next step when compacting.\n")
     else:
@@ -558,7 +646,7 @@ def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=No
                         "other entries select their named workflow within the user's requested scope. Continue an "
                         "explicitly invoked workflow across turns. Otherwise follow ordinary project guidance without "
                         "activating bstack engineering workflows.\n")
-    instruction += (f"Project verification mode: {verification}. Read `{capsule / VERIFICATION_POLICY}` "
+    instruction += (f"Project verification mode: {verification}. Read `{PACKAGE}/{VERIFICATION_POLICY}` "
                     "when changing a feature or fixing a bug.\n")
     add(".bstack/instructions.md", {"kind": "file", "text": "# bstack project instructions\n\n" + instruction})
     body = baseline + "\n\n" + POINTER if baseline else POINTER
@@ -577,21 +665,16 @@ def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=No
     if "cursor" in hosts:
         rule = "---\ndescription: bstack prose and optional engineering routing\nalwaysApply: true\n---\n\n" + POINTER
         add(".cursor/rules/bstack.mdc", {"kind": "file", "text": rule})
-    if "claude" not in hosts:
-        for purpose in ("reminder", "guard"):
-            add(f".bstack/hooks/{purpose}.sh", {"kind": "file", "text": "printf '{}\\n'\n"})
 
     for host in hosts:
         plan = commands[host]
         command, guard = plan["reminder"], plan["guard"]
-        for target, text in plan["launchers"].items():
-            add(target, {"kind": "file", "text": text})
         if host in PLUGINS:
             for target, template in PLUGINS[host]:
                 add(target, {"kind": "file", "text": plugin_source(
                     (capsule_root() / template).read_text(), command, guard, auto)})
         else:
-            paths = {"codex": ".codex/hooks.json", "claude": ".claude/settings.local.json",
+            paths = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json",
                      "cursor": ".cursor/hooks.json", "copilot": ".github/hooks/bstack.json",
                      "grok": ".grok/hooks/bstack.json"}
             config = configuration(host, command, guard, auto, plan["events"])
@@ -750,7 +833,7 @@ def reconcile(project, previous, desired, restore_missing=(), update_ignore_poli
                     output = text or None
                 elif (new and "ignore_policy" in new) or legacy_paths:
                     rules = new["ignore_policy"] if new and "ignore_policy" in new else {"ignored": [], "visible": []}
-                    rules = {**rules, "ignored": [*rules["ignored"], *legacy_paths]}
+                    rules = {**rules, "ignored": [*rules["ignored"], *(path for path in legacy_paths if path not in rules.get("remove", []))]}
                     output = merge_ignore_policy(output or "", rules, path)
             after = {"kind": "file", "data": output.encode(), "mode": before.get("mode", 0o644) if before else 0o644} if output is not None else None
         if before != after:
@@ -825,22 +908,22 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
             desired = {}
             state = None
         else:
-            executable = executable or runtime_python(current, select=action == "setup")
+            executable = executable or runtime_python(current, select=action == "setup", project=project)
             manifest = package_check(capsule)
             chosen_hosts = list(dict.fromkeys(hosts if hosts is not None else current["hosts"] if current else DEFAULT_HOSTS))
             enabled = mode if mode is not None else current["auto"] if current else True
             verification_mode = verification if verification is not None else current["verification"] if current else "ask"
             install_kind = installation or (current.get("installation", "external") if current else "external")
             desired = build_records(project, capsule, chosen_hosts, enabled, old, manifest=manifest,
-                                    verification=verification_mode, executable=executable)
+                                    verification=verification_mode)
             if action != "setup":
                 ignore_key = str(safe_path(project, ".gitignore", follow_leaf=True).relative_to(project))
                 if ignore_key in old:
                     desired[ignore_key] = {**old[ignore_key], "ignore_policy": desired[ignore_key]["ignore_policy"]}
                 else:
                     desired.pop(ignore_key, None)
-            state = {"schema": SCHEMA, "capsule": str(capsule), "hosts": chosen_hosts, "auto": enabled,
-                     "verification": verification_mode, "managed": desired, "installation": install_kind, "python": executable}
+            state = {"schema": SCHEMA, "capsule": PACKAGE, "hosts": chosen_hosts, "auto": enabled,
+                     "verification": verification_mode, "managed": desired, "installation": install_kind}
         restored = missing_instruction_blocks(project, old, desired) if action == "setup" else []
         changes = reconcile(project, old, desired, restore_missing=restored, update_ignore_policy=action in ("setup", "uninstall"))
         template_status = None
@@ -872,9 +955,17 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
                     changes[key] = (before, {"kind": "file", "data": text.encode(), "mode": before.get("mode", 0o644) if before else 0o644})
         path = safe_path(project, STATE)
         before = snapshot(path)
-        after = {"kind": "file", "data": (json.dumps(state, indent=2) + "\n").encode(), "mode": 0o600} if state else None
+        after = {"kind": "file", "data": (json.dumps(state, indent=2) + "\n").encode(), "mode": 0o644} if state else None
         if before != after:
             changes[STATE] = (before, after)
+        if action == "setup":
+            preference = safe_path(project, PYTHON)
+            before_runtime = snapshot(preference)
+            if before_runtime and before_runtime["kind"] != "file":
+                raise Conflict(f"Python runtime preference must not be a symlink: {preference}")
+            after_runtime = {"kind": "file", "data": (executable + "\n").encode(), "mode": 0o600}
+            if before_runtime != after_runtime:
+                changes[PYTHON] = (before_runtime, after_runtime)
         apply(project, changes)
         result = {"installed": state is not None, "auto": state["auto"] if state else False,
                 "verification": state["verification"] if state else "ask",
@@ -882,8 +973,8 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
                 **session_guidance(state["auto"] if state else False, state["hosts"] if state else [], bindings_changed,
                                    codex_hooks_disabled(project, state["hosts"]) if state else False)}
         if state:
-            result["python"] = state["python"]
-            result["sharing"] = sharing_status(project, desired)
+            result["python"] = executable
+            result["sharing"] = sharing_status(project, desired, state["hosts"])
         elif IGNORE_BEGIN in text_snapshot(snapshot(safe_path(project, ".gitignore", follow_leaf=True)), project / ".gitignore"):
             result["sharing"] = {"retained_ignore_policy": ".gitignore",
                                  "guidance": "Shared generated-binding ignore rules remain in .gitignore. Review them before reusing those paths for unrelated files."}
@@ -926,7 +1017,7 @@ def install_offline(project, capsule, hosts=None, mode=None, verification=None):
         verification_mode = verification if verification is not None else current["verification"] if current else "ask"
         previous = current["managed"] if current else {}
         desired = build_records(project, target, chosen_hosts, enabled, previous, manifest=manifest,
-                                baseline=read_baseline(capsule, manifest), verification=verification_mode, executable=executable)
+                                baseline=read_baseline(capsule, manifest), verification=verification_mode)
         preflight = dict(previous)
         if legacy:
             for relative in desired:
@@ -1029,20 +1120,16 @@ def status(project, capsule, check=False):
         if current:
             if current["capsule"] != str(capsule):
                 raise Conflict("This command is from another package location; run the installed package command")
-            executable = current.get("python")
-            if not executable:
-                raise Conflict("This installation has no saved Python runtime; run setup with Python 3.11 or newer")
+            executable = runtime_python(current, project=project)
             expected = build_records(project, capsule, current["hosts"], current["auto"], current["managed"],
-                                     manifest=manifest, verification=current["verification"], executable=executable)
+                                     manifest=manifest, verification=current["verification"])
             changes = reconcile(project, current["managed"], expected, update_ignore_policy=False)
             if changes:
                 raise Conflict("Bindings need setup reconciliation: " + ", ".join(changes))
-            runtime_python(current)
             result["python"] = executable
-            result["hook_commands"] = probe_commands(project, hook_commands(project, capsule, current["hosts"],
-                                                                            current["auto"], executable, manifest["entrypoints"]["controller"]),
+            result["hook_commands"] = probe_commands(project, hook_commands(current["hosts"], current["auto"], manifest["entrypoints"]["controller"]),
                                                      current["auto"], executable)
-            result["sharing"] = sharing_status(project, expected)
+            result["sharing"] = sharing_status(project, expected, current["hosts"])
         result["package_integrity"] = "passed"
         result["bindings"] = "passed" if current else "not_configured"
     return result

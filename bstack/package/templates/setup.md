@@ -1,6 +1,6 @@
 ---
-name: setup-bstack
-description: Configure or check bstack's local project bindings and selected agent tools.
+name: bstack-setup
+description: Set up BStack for a repository, update its shared configuration, or check this machine's readiness.
 disable-model-invocation: true
 metadata:
   package: bstack
@@ -10,7 +10,7 @@ metadata:
 
 If the request is only to enable, update, or check personal memory, go directly to **Optional personal memory** below. Do not reconfigure project bindings or initialize or serve the workspace for that request.
 
-Resolve the installed package from the [controller](../../scripts/bstack.py). Target the Git repository containing the work, even if this skill was discovered from a parent workspace. A parent-only setup does not bind a child repo's Claude skills or auto hook. Choose a Python 3.11+ interpreter and run the controller with the requested project. Setup validates and saves this exact interpreter for hooks; rerun setup to change or repair that selection:
+Resolve the installed package from the [controller](../../scripts/bstack.py). Target the Git repository containing the work, even if this skill was discovered from a parent workspace. A parent-only setup does not bind a child repo's Claude skills or auto hook. Choose a Python 3.11+ interpreter and run the controller with the requested project. Setup validates this interpreter and saves the choice only in ignored `.bstack/python.path`. A fresh clone discovers compatible Python on PATH without setup. Rerun setup to repair or change a local selection:
 
 ```sh
 python3.12 <absolute-package-path>/scripts/bstack.py setup --project <project-root>
@@ -18,9 +18,9 @@ python3.12 <absolute-package-path>/scripts/bstack.py setup --project <project-ro
 
 For a new installation, add `--hosts` with the requested or detected tools, including the current host: `codex`, `claude`, `cursor`, `grok`, `amp`, `copilot`, `opencode`. On upgrade, omit `--hosts` to preserve the saved selection unless the user requests a change.
 
-Setup creates direct public skill entries and project instructions. Run it separately in each checkout. Its `sharing` report lists mixed host settings and tracked generated files; ignores do not hide tracked edits. Claude uses local settings and private launch scripts, and only previously owned hooks migrate from shared settings. New projects start with automatic engineering routing on and project verification set to `ask`. Upgrades keep both choices. Use `--auto off` for manual routing or `--verification off|ask|auto` to choose how project verifiers are maintained. Explain these choices when changing them: auto routing picks relevant engineering workflows for ordinary prompts; verification `ask` proposes a verifier change before making it, while `auto` maintains affected verifier paths during feature or bug work. Run `doctor --project <project-root>` to check package integrity, owned bindings, and harmless startup probes of the generated commands. This check does not prove that a host loaded or trusted its hooks.
+Setup creates portable public skill entries, project instructions, pinned package files and host configuration. Review and commit `sharing.shared_paths` once for the repository. Teammates receive those files when they clone; they do not repeat repository setup. Review `sharing.ignored_shared_paths` for external ignore rules and mixed host settings for unrelated private content. Claude's owned hooks live in shared `.claude/settings.json`; unrelated `.claude/settings.local.json` content stays private. New projects start with automatic engineering routing on and project verification set to `ask`. Upgrades keep both choices. Use `--auto off` for manual routing or `--verification off|ask|auto` to choose how project verifiers are maintained. Explain these choices when changing them: auto routing picks relevant engineering workflows for ordinary prompts; verification `ask` proposes a verifier change before making it, while `auto` maintains affected verifier paths during feature or bug work. Run `doctor --project <project-root>` to check package integrity, owned bindings, and harmless startup probes of the generated commands. This check does not prove that a host loaded or trusted its hooks.
 
-Generated-path ignore rules are shared repository policy, separate from the stable `.bstack/` ownership block. Setup merges that policy and preserves visibility exceptions; doctor reports needed policy maintenance without writing it. Uninstall keeps the shared policy for the team to revise. Report visible generated paths honestly when an exception or tracked file prevents ignoring them.
+The `.bstack/` ignore policy allows only the package, portable installation record and instructions into Git. Local interpreter choices, model launchers and work records stay ignored. Review `sharing.tracked_private_paths` and remove those files from Git's index while keeping local copies; ignore rules cannot hide files already tracked. Setup removes its known legacy binding exclusions while preserving unrelated rules and explicit visibility exceptions. Doctor reports sharing problems without writing files. Changes to hosts, routing or verification are shared project changes; credentials and host trust remain individual.
 
 If Codex has `[features] hooks = false`, the default auto setup stops with a clear choice: enable hooks or pass `--auto off`. Manual setup can finish with that setting, but its Codex PR creation guard cannot run until hooks are enabled. Do not silently change an explicit host setting.
 
