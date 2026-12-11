@@ -1,0 +1,29 @@
+bstack/github/pr.py
+  s_c3b71504dbe57a::t_0fcff8e60d346c 29,591
+  s_c3b71504dbe57a::t_1e47369a6d161c 462-468,488,496,498-499,513,584-586,588-590,592,594,608,611,614,616,627-632,641-642,649-656,665
+  s_c3b71504dbe57a::t_3c050f5c389b51 913,930,1048,1142
+  s_c3b71504dbe57a::t_c374c5089414e9 875-876,901,953
+bstack/github/tests/test_attachments.py
+  s_c3b71504dbe57a::t_7d91165c5e83b5 1-110,116-117,130-234,252-255
+  s_c3b71504dbe57a::t_0fcff8e60d346c 111-115,118-129
+  s_c3b71504dbe57a::t_c374c5089414e9 235-251
+bstack/github/attachments.py
+  s_c3b71504dbe57a::t_359a14df2b1924 1-86,93-122
+  s_c3b71504dbe57a::t_c374c5089414e9 87-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4b280951dcd3bd139a3de9db3ad14dfec9021cb2",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
