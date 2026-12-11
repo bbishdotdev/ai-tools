@@ -1,0 +1,75 @@
+bstack/release/bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 83,135-138,140,179,187
+bstack/release/bstack/shared/verify-bstack/scripts/fallback.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 12,16
+  s_c3b71504dbe57a::t_a8818b1ce41fc5 17
+bstack/release/bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 84-92
+bstack/engineering/review-pr/SKILL.md
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 26-28
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 1155,1157,1203,1205,1243,1245,1259,1261,1275,1277,1283,1285,1793,1795,2524,2526
+  s_c3b71504dbe57a::t_a66c5f27455717 42,44,1479,1481,1487,1489,1717,1719
+bstack/github/tests/test_reviewer_cli.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 2,37-68
+  s_c3b71504dbe57a::t_a7b36fd9ade982 69
+bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 11,25-26,32,164-197,209-210,212,216,220-233,243-244,265-285,290,300,330,385,417-418,424-425,465-466,532,547
+bstack/CHANGELOG.md
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 7
+bstack/release/bstack/engineering/to-pr/references/visuals.md
+  s_c3b71504dbe57a::t_a66c5f27455717 35
+bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 83,135-138,140,179,187
+bstack/github/tests/test_review.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 34-35,143-146,149-150,182-195,282-286,294-335,350-444,658,713-714,719,721,745,846-847,849,851
+bstack/release/bstack/engineering/review-pr/scripts/preflight.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 2-3,20,45-48,65,104-180,188,207,209,212-231
+bstack/release/bstack/github/pr.py
+  s_c3b71504dbe57a::t_a66c5f27455717 580,586-589,664,668,672,674,887,968,971,975,1021-1024,1035-1036,1050-1053
+bstack/engineering/review-pr/scripts/preflight.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 2-3,20,45-48,65,104-180,188,207,209,212-231
+bstack/release/bstack/engineering/review-pr/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 26-28
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 20-23,28
+bstack/release/bstack/scripts/bstack.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 218-222,228,237,691,716
+bstack/release/bstack/README.md
+  s_c3b71504dbe57a::t_a66c5f27455717 137-139
+bstack/engineering/review-pr/scripts/reviewer_cli.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 1-2,20-27,49-75
+bstack/release/bstack/engineering/review-pr/scripts/reviewer_cli.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 1-2,20-27,49-75
+bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 84-92
+bstack/shared/skills/verify-bstack/scripts/fallback.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 12,16
+  s_c3b71504dbe57a::t_aa6a812bfb14a7 17
+bstack/scripts/test_package.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 7,232-236
+bstack/package/runtime.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 218-222,228,237,691,716
+bstack/release/bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 11,25-26,32,164-197,209-210,212,216,220-233,243-244,265-285,290,300,330,385,417-418,424-425,465-466,532,547
+bstack/release/bstack/engineering/to-pr/references/publishing.md
+  s_c3b71504dbe57a::t_a66c5f27455717 148
+bstack/package/test_runtime.py
+  s_c3b71504dbe57a::t_c40a0cdbe0a8f6 840-859
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "70ae60a653d67090b25369d0066b7a2ec164b6cd",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
