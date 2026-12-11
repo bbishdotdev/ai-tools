@@ -4,7 +4,6 @@ import io
 from contextlib import redirect_stderr, redirect_stdout
 import importlib.util
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -229,11 +228,6 @@ class PackageTests(unittest.TestCase):
                                         text=True, capture_output=True, cwd=root)
                 self.assertEqual(helper.returncode, 0, helper.stdout + helper.stderr)
                 self.assertIn("publish", helper.stdout)
-            helper = subprocess.run([sys.executable, str(installed / "shared/verify-bstack/scripts/fallback.py"), "--help"],
-                                    text=True, capture_output=True, cwd=root,
-                                    env={key: value for key, value in os.environ.items()
-                                         if key not in {"PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"}})
-            self.assertEqual(helper.returncode, 0, helper.stdout + helper.stderr)
             initial = run(installed / "workspace/cli.py", "--project", str(consumer), "init")
             self.assertTrue(initial["ok"])
             current = run(installed / "workspace/cli.py", "--project", str(consumer), "call",

@@ -9,11 +9,8 @@ import os
 from pathlib import Path
 import re
 import shutil
-import sys
 import tempfile
 import uuid
-
-sys.dont_write_bytecode = True
 
 from verify import ROOT, ROUTER, CASES, cli_command, discover, events, extract, process, save
 
