@@ -1,0 +1,195 @@
+bstack/github/tests/test_review_transports.py
+  s_c3b71504dbe57a::t_7789cf63ce36ad 382-387
+  s_c3b71504dbe57a::t_8148890dfced9f 193-229
+bstack/github/forge.py
+  s_c3b71504dbe57a::t_2c35ba67585e28 3,35,37-39,54-55,64-68,73,75,77,87-103,107-108,123-124,126-127,141,292-293,300-324,330-341,356-360
+  s_c3b71504dbe57a::t_4bbdf803d2f484 106,325-329,342-353
+  s_c3b71504dbe57a::t_b26f0066f97f96 354
+bstack/release/bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 24-25,464-467,471,478,494,507,522,544-545,549,563-564,571
+bstack/release/bstack/engineering/to-pr/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_787a1edc3d7e12 51,57
+bstack/shared/github/review_actions.py
+  s_c3b71504dbe57a::t_4bbdf803d2f484 81-88,90-92
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_c3b71504dbe57a::t_676635e44692ab 242
+bstack/github/reviews.py
+  s_c3b71504dbe57a::t_5e7acd4db3ca7e 119-120,470-473
+  s_c3b71504dbe57a::t_d13e735c8ab0b5 116-118,459-460,467,469,474-475,518-524,530
+  s_c3b71504dbe57a::t_7789cf63ce36ad 123
+  s_c3b71504dbe57a::t_271f4c0466faa7 113-114,453,468
+  s_c3b71504dbe57a::t_312f00d6cb2bf0 499
+  s_c3b71504dbe57a::t_793d4b90baf488 508-510,512-513
+  s_c3b71504dbe57a::t_b34b64e950df0e 11-12
+  s_c3b71504dbe57a::t_ac7bd941f4d5ce 44-45
+  s_c3b71504dbe57a::t_5ec2553468d5b3 13,28-29,31-32,37-40,46-47,52,54-55,103-105,112,115,121-122,124-136,172-179,181,189,195-196,198-206,214-215,254-256,261-263,271-273,360-379,386-387,401-403,424-428,432-434,436,439-452,454-456,476-482,505-507,514-515,517,525-529,531-532,548-549
+  s_c3b71504dbe57a::t_57ef33a39361c6 511
+bstack/release/bstack/engineering/to-pr/references/host-bridge.md
+  s_c3b71504dbe57a::t_787a1edc3d7e12 38,50
+bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_23561a46da7992 34,36
+  s_c3b71504dbe57a::t_5af5f5a6025405 10-11
+  s_c3b71504dbe57a::t_0af3402d27d4b5 14
+bstack/INSTALL.md
+  s_c3b71504dbe57a::t_23561a46da7992 204,206,208
+bstack/release-notes/4.0.0.md
+  s_c3b71504dbe57a::t_76fe6cfba5627c 16-18,31
+  s_c3b71504dbe57a::t_676635e44692ab 3,43,45,51,53
+  s_c3b71504dbe57a::t_edf3ad7c8609a5 59,61
+  s_c3b71504dbe57a::t_29ecd34829a815 19
+bstack/release/bstack/engineering/to-pr/references/publishing.md
+  s_c3b71504dbe57a::t_19deaee086af26 70
+  s_c3b71504dbe57a::t_787a1edc3d7e12 3,34,36-38,42,45,64-68,72-78,80-84,87-91,93,168,179,181
+bstack/release/bstack/shared/github/bridge.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 122-131
+bstack/shared/github/pr_guard.py
+  s_c3b71504dbe57a::t_a63bc5c6dc9f04 74-75
+bstack/engineering/review-pr/scripts/models.py
+  s_c3b71504dbe57a::t_4bbdf803d2f484 16,67
+  s_c3b71504dbe57a::t_ac7bd941f4d5ce 15,115
+bstack/docs/PORTABILITY-AUDIT.md
+  s_c3b71504dbe57a::t_5af5f5a6025405 25
+bstack/engineering/to-pr/SKILL.md
+  s_c3b71504dbe57a::t_23561a46da7992 51,57
+bstack/shared/github/routes.py
+  s_c3b71504dbe57a::t_3edd6152192292 1-106,111-121
+  s_c3b71504dbe57a::t_c98fac3bd5230d 107-110
+bstack/package/templates/setup.md
+  s_c3b71504dbe57a::t_23561a46da7992 48,52
+bstack/package/selection.json
+  s_c3b71504dbe57a::t_89ab3f9b4cb7e0 132-133
+bstack/release/bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_19deaee086af26 37-38
+  s_c3b71504dbe57a::t_787a1edc3d7e12 5,11,19-20,26,28-30,33,35,39-41,45,55-61,176
+  s_c3b71504dbe57a::t_8b8e8220a97863 36
+bstack/release/bstack/engineering/review-pr/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_787a1edc3d7e12 26,34,61
+bstack/release/bstack/shared/github/review_actions.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 81-88,90-92
+bstack/release/bstack/shared/bstack-setup/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_787a1edc3d7e12 48,52
+bstack/release/bstack/shared/github/routes.py
+  s_c3b71504dbe57a::t_19deaee086af26 107-110,120
+  s_c3b71504dbe57a::t_787a1edc3d7e12 1-106,111-119,121
+bstack/release/bstack/engineering/review-pr/scripts/models.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 15-16,67,115
+bstack/engineering/review-pr/scripts/publication.py
+  s_c3b71504dbe57a::t_4bbdf803d2f484 375-383,388-391
+  s_c3b71504dbe57a::t_312f00d6cb2bf0 396-399
+bstack/scripts/test_pr_guard.py
+  s_c3b71504dbe57a::t_ac7bd941f4d5ce 117
+  s_c3b71504dbe57a::t_c8438fc310e417 171-190
+bstack/release/bstack/shared/github/pr_guard.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 74-75
+bstack/engineering/to-pr/references/host-bridge.md
+  s_c3b71504dbe57a::t_df1f56f532d716 50
+  s_c3b71504dbe57a::t_23561a46da7992 38
+bstack/shared/skills/verify-bstack/features/pr-guard.md
+  s_c3b71504dbe57a::t_1dc4ff15caf2cc 11
+  s_c3b71504dbe57a::t_5af5f5a6025405 13
+bstack/package/test_runtime.py
+  s_c3b71504dbe57a::t_89ab3f9b4cb7e0 65
+bstack/release/bstack/github/graphql.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 1-493
+bstack/github/tests/test_review_publication.py
+  s_c3b71504dbe57a::t_271f4c0466faa7 19,29-30
+  s_c3b71504dbe57a::t_042964613a95c1 32-34
+  s_c3b71504dbe57a::t_793d4b90baf488 355-358,361-389
+  s_c3b71504dbe57a::t_2e8833876b81cb 317-354
+  s_c3b71504dbe57a::t_7789cf63ce36ad 359-360
+  s_c3b71504dbe57a::t_cd800b1c62f895 31
+bstack/github/tests/test_graphql.py
+  s_c3b71504dbe57a::t_5a965f248fc035 1-235
+bstack/engineering/to-pr/references/publishing.md
+  s_c3b71504dbe57a::t_656e75600712cb 72-77
+  s_c3b71504dbe57a::t_216ec02dbf9554 70
+  s_c3b71504dbe57a::t_e87b74bbfc3aec 3,34,36-38,42,45,64-66,78,80-84,87-91,93,168,179,181
+  s_c3b71504dbe57a::t_7f2ddaee66519f 68
+  s_c3b71504dbe57a::t_dd67337dc5e9c7 67
+bstack/github/tests/test_transports.py
+  s_c3b71504dbe57a::t_29a7ceeadacdbb 650-651,655-719,739,759-777
+  s_c3b71504dbe57a::t_89ab3f9b4cb7e0 217-219,468,598
+  s_c3b71504dbe57a::t_57ef33a39361c6 590,594,720-738
+  s_c3b71504dbe57a::t_4760b2fdd72c74 652-654
+  s_c3b71504dbe57a::t_042964613a95c1 24-25,77-79,124-125,293-294
+  s_c3b71504dbe57a::t_793d4b90baf488 740-747
+  s_c3b71504dbe57a::t_bdef73087a0025 748-758
+bstack/github/tests/test_pr.py
+  s_c3b71504dbe57a::t_312f00d6cb2bf0 87,90-93
+  s_c3b71504dbe57a::t_042964613a95c1 96
+bstack/release/bstack/engineering/to-pr/references/visuals.md
+  s_c3b71504dbe57a::t_787a1edc3d7e12 35
+bstack/release/bstack/github/forge.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 3,35,37-39,54-55,64-68,73,75,77,87-103,106-108,123-124,126-127,141,292-293,300-354,356-360
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_c3b71504dbe57a::t_5af5f5a6025405 32,37,40
+  s_c3b71504dbe57a::t_7f2ddaee66519f 36
+  s_c3b71504dbe57a::t_216ec02dbf9554 38-39
+bstack/release/bstack/github/reviews.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 11-13,28-29,31-32,37-40,44-47,52,54-55,103-105,112-136,172-179,181,189,195-196,198-206,214-215,254-256,261-263,271-273,360-379,386-387,401-403,424-428,432-434,436,439-456,459-460,467-482,499,505-515,517-532,548-549
+bstack/engineering/review-pr/SKILL.md
+  s_c3b71504dbe57a::t_df1f56f532d716 61
+  s_c3b71504dbe57a::t_23561a46da7992 26,34
+bstack/engineering/to-pr/references/visuals.md
+  s_c3b71504dbe57a::t_df1f56f532d716 35
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_19deaee086af26 1204,1206,1480,1482,2235,2237
+  s_c3b71504dbe57a::t_787a1edc3d7e12 1156,1158,1252,1254,1268,1270,1276,1278,1450,1452,1472,1474,1488,1490,1702,1704-1712,1726,1728,1742,1744,1752,2119,2121,2143,2145,2211,2213,2219,2221,2227,2229-2234,2236,2442,2444
+bstack/github/graphql.py
+  s_c3b71504dbe57a::t_b0c1fcf57a9f96 74-75,81,119-120,159,207,211-212,233-234,394-398,405-407,482-485
+  s_c3b71504dbe57a::t_564b4a434a3972 1-73,76-80,82-118,121-158,160-206,208-210,213-232,235-393,408-481,486-493
+  s_c3b71504dbe57a::t_b6651fac9b5055 399-404
+bstack/shared/github/bridge.py
+  s_c3b71504dbe57a::t_7789cf63ce36ad 126
+  s_c3b71504dbe57a::t_b34b64e950df0e 122-125,127-131
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_c3b71504dbe57a::t_787a1edc3d7e12 242
+bstack/release/bstack/engineering/review-pr/scripts/publication.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 375-383,388-391,396-399
+bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_4bbdf803d2f484 25,494,544-545,549,563,571
+  s_c3b71504dbe57a::t_042964613a95c1 478
+  s_c3b71504dbe57a::t_ac7bd941f4d5ce 24,464-467,471,507,522,564
+bstack/release/bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_787a1edc3d7e12 10-11,14,34,36
+bstack/github/pr.py
+  s_c3b71504dbe57a::t_b34b64e950df0e 33,244,1157-1158
+  s_c3b71504dbe57a::t_042964613a95c1 137,154
+  s_c3b71504dbe57a::t_d3f9f1bcb5d1db 671-673,761,767-774,776-779,814-815,892,1035-1043,1056-1062
+  s_c3b71504dbe57a::t_57ef33a39361c6 775,988-995
+  s_c3b71504dbe57a::t_312f00d6cb2bf0 809-812,875,886
+  s_c3b71504dbe57a::t_2c35ba67585e28 32,125,131-136,138-153,155-160,162,165,173-175,177,181-185,187-193,195-199,201,203-207,212-213,216-218,882-885,897,904
+  s_c3b71504dbe57a::t_bdef73087a0025 214-215
+  s_c3b71504dbe57a::t_d13e735c8ab0b5 237
+  s_c3b71504dbe57a::t_a63bc5c6dc9f04 220-236,238-243,245-249,251-258,1245-1250,1261,1264-1268,1270,1272-1276
+  s_c3b71504dbe57a::t_5e7acd4db3ca7e 1007-1008,1026
+  s_c3b71504dbe57a::t_4bbdf803d2f484 194,250
+  s_c3b71504dbe57a::t_49d337d59f29dc 219
+bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_aec54896f93a7e 33
+  s_c3b71504dbe57a::t_656e75600712cb 5,19,26,28-30,36,39-40,45,55
+  s_c3b71504dbe57a::t_29ecd34829a815 176
+  s_c3b71504dbe57a::t_0af3402d27d4b5 11,20,56-61
+  s_c3b71504dbe57a::t_216ec02dbf9554 37-38
+  s_c3b71504dbe57a::t_7f2ddaee66519f 35,41
+bstack/shared/skills/verify-bstack/features/pull-requests.md
+  s_c3b71504dbe57a::t_5af5f5a6025405 7,21,23-25,37-39
+bstack/release/bstack/github/pr.py
+  s_c3b71504dbe57a::t_787a1edc3d7e12 32-33,125,131-160,162,165,173-175,177,181-185,187-199,201,203-207,212-258,671-673,761,767-779,809-812,814-815,875,882-886,892,897,904,988-995,1007-1008,1026,1035-1043,1056-1062,1157-1158,1245-1250,1261,1264-1268,1270,1272-1276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "53c10434e185e6b765e2c26d0b6e43807e73733d",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
