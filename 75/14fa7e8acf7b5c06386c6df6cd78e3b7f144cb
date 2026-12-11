@@ -1,0 +1,184 @@
+bstack/release/skills-sh/install-bstack/SKILL.md
+  s_c3b71504dbe57a::t_c655ff0b4ec700 28
+  s_c3b71504dbe57a::t_3e20b308f73b34 12,34,50
+bstack/package/runtime.py
+  s_c3b71504dbe57a::t_7eca7a70bf9ba2 26,32,37-38,238,245-248,374,376-380,382-386,388-390,393-394,409-410,412-419
+  s_c3b71504dbe57a::t_c09ac37f85c948 181-182
+  s_c3b71504dbe57a::t_988507b35ec4bb 572,578-579,581,585
+  s_c3b71504dbe57a::t_930386028360ce 435
+  s_c3b71504dbe57a::t_ba048d126edb7f 477-478,481,496-504,510-511,513-515,534,540,550-551,553,562,564,571,584,586-587,615,617-621,638,640,649,677,836,911,925-926,958,961-968,976,1123
+  s_c3b71504dbe57a::t_3f1ba27d1d8edc 197,200
+  s_c3b71504dbe57a::t_1f7f718b0aaa07 192-195,198,204-207,212,214-216,225,387,523,528,532,563,567-569,977,1132
+  s_c3b71504dbe57a::t_83f1718e64bb9a 634,636
+  s_c3b71504dbe57a::t_18a8b2eef6fd1c 208-211,213
+  s_c3b71504dbe57a::t_79f8d1b8d56ddd 529-531,630,632
+  s_c3b71504dbe57a::t_3a22b28f997b7f 381
+  s_c3b71504dbe57a::t_dca275553d85a8 196,199,201-203
+  s_c3b71504dbe57a::t_c13dd16dfd2604 230-231,524-527,533,537,556-560,582
+  s_c3b71504dbe57a::t_6b83678c2771a0 536,545-549,583,588-591
+  s_c3b71504dbe57a::t_a5b53da20bebcd 487-491,505-509,512,538,544,554-555
+  s_c3b71504dbe57a::t_110d3acef28ed2 406,411,422,594,603,918,1020,1125,1130
+  s_c3b71504dbe57a::t_fb2ee4589602ba 616,635
+  s_c3b71504dbe57a::t_a087406a7e5f70 592-593
+bstack/CHANGELOG.md
+  s_c3b71504dbe57a::t_689df48eab0e05 7-8
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_c3b71504dbe57a::t_2777f9011e5c1f 296-297,306
+  s_c3b71504dbe57a::t_b141352635cfa8 350
+  s_c3b71504dbe57a::t_01984fc3833853 317,326,407-408
+bstack/scripts/test_package.py
+  s_c3b71504dbe57a::t_483ed20fd1ba52 17,574-575
+  s_c3b71504dbe57a::t_bd64ea33826a6d 63-76
+  s_c3b71504dbe57a::t_c09ac37f85c948 34
+  s_ee42ef8300e395::t_491e2acf75a316 171,319
+bstack/package/templates/folder-install.md
+  s_c3b71504dbe57a::t_54d12358dcad16 34
+  s_c3b71504dbe57a::t_bd64ea33826a6d 6-7
+  s_c3b71504dbe57a::t_0f18cad1ec5625 14-15,24,38
+bstack/release/bstack/SECURITY.md
+  s_c3b71504dbe57a::t_3e20b308f73b34 11-13
+bstack/release/bstack/SKILL.md
+  s_c3b71504dbe57a::t_c655ff0b4ec700 81
+  s_c3b71504dbe57a::t_3e20b308f73b34 6-54,61-62,71,85
+bstack/INSTALL.md
+  s_c3b71504dbe57a::t_59406cdbd67dcc 21-22,54
+  s_c3b71504dbe57a::t_eb8a9387bc7e3c 14,29-31,38,42-46,52-53,115,188,251-252,265,287,308,332-334
+  s_c3b71504dbe57a::t_54d12358dcad16 50
+  s_c3b71504dbe57a::t_f825afa7f4e296 48
+  s_c3b71504dbe57a::t_75118d41ac8295 51
+docs/adr/0004-portable-repository-installation.md
+  s_c3b71504dbe57a::t_689df48eab0e05 1-17
+bstack/release/bstack/index.json
+  s_c3b71504dbe57a::t_3e20b308f73b34 56,104-105
+bstack/SECURITY.md
+  s_c3b71504dbe57a::t_59406cdbd67dcc 11-13
+bstack/release/bstack/runtime/opencode-plugin-v2.js
+  s_c3b71504dbe57a::t_3e20b308f73b34 7-8,10-11,16-20,22-24,26-27,31-32,41,54,56-57,63
+bstack/release/bstack/runtime/opencode-plugin.js
+  s_c3b71504dbe57a::t_3e20b308f73b34 7-8,10-11,16-20,22-24,26-27,31-32,39,54,56-57,63,67
+bstack/release/bstack/shared/bstack-setup/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_c655ff0b4ec700 23
+  s_c3b71504dbe57a::t_3e20b308f73b34 1-22,24-74
+bstack/release/bstack/shared/bstack-setup/agents/openai.yaml
+  s_c3b71504dbe57a::t_3e20b308f73b34 1-2
+bstack/scripts/guide_catalog.py
+  s_c3b71504dbe57a::t_f6af7e0c471c3e 152
+  s_c3b71504dbe57a::t_d1d7f2e0339cf3 45-46,190-191,195,197
+bstack/package/templates/install.md
+  s_c3b71504dbe57a::t_54d12358dcad16 28
+  s_c3b71504dbe57a::t_2562870e374485 12,34,50
+bstack/shared/router/opencode-plugin-v2.js
+  s_c3b71504dbe57a::t_2e38d821668262 56-57
+  s_c3b71504dbe57a::t_75cd77b59bedd1 7-8,10-11,16-20,23-24,26-27,31-32,41,54,63
+  s_c3b71504dbe57a::t_4a9616ead2a966 22
+bstack/release/bstack/README.md
+  s_c3b71504dbe57a::t_3e20b308f73b34 36,43,47,143,163
+  s_c3b71504dbe57a::t_c655ff0b4ec700 45
+bstack/shared/router/amp-plugin.ts
+  s_c3b71504dbe57a::t_2e38d821668262 54-55
+  s_c3b71504dbe57a::t_75cd77b59bedd1 10-11,13-14,19-23,26-27,29-30,35,40,52,61
+  s_c3b71504dbe57a::t_d71aacd0f66993 25
+bstack/scripts/package.py
+  s_c3b71504dbe57a::t_7eca7a70bf9ba2 420
+  s_c3b71504dbe57a::t_c09ac37f85c948 34,411,431-432,438
+  s_c3b71504dbe57a::t_bd64ea33826a6d 451-455
+bstack/release/bstack/runtime/launch.sh
+  s_c3b71504dbe57a::t_3e20b308f73b34 1-36
+bstack/release/bstack/scripts/bstack.py
+  s_c3b71504dbe57a::t_3e20b308f73b34 26,32,37-38,181-182,230-231,238,245-248,374,376-380,382-386,388-390,393-394,406,409-419,422,477-478,481,496-504,510-511,513-515,524-527,533-534,537,540,550-551,553,556-560,562,564,571-572,578-579,581-582,584-587,592-594,603,615-621,634-636,638,640,649,677,836,911,918,925-926,958,961-968,976,1020,1123,1125,1130
+  s_c3b71504dbe57a::t_85de6c1193c873 192-216,225,387,523,528-532,563,567-569,630,632,977,1132
+  s_c3b71504dbe57a::t_c655ff0b4ec700 536,545-549,583,588-591
+  s_c3b71504dbe57a::t_6298e5964b564e 487-491,505-509,512,538,544,554-555
+  s_c3b71504dbe57a::t_4305983231878a 381,435
+bstack/shared/skills/memory-policy/references/installation.md
+  s_c3b71504dbe57a::t_ced8875ac87952 3
+bstack/shared/router/test_install.py
+  s_c3b71504dbe57a::t_9fbaef460c7ea2 26,136
+bstack/shared/skills/bstack-guide/references/routes.md
+  s_c3b71504dbe57a::t_59406cdbd67dcc 18
+bstack/package/templates/setup.md
+  s_c3b71504dbe57a::t_c09ac37f85c948 2-3
+  s_c3b71504dbe57a::t_54d12358dcad16 23
+  s_c3b71504dbe57a::t_de01e8b6f32470 13,21
+bstack/engineering/create-verification-skill/scripts/bind.py
+  s_c3b71504dbe57a::t_9fbaef460c7ea2 26
+bstack/release/bstack/engineering/create-verification-skill/scripts/bind.py
+  s_c3b71504dbe57a::t_c655ff0b4ec700 26
+bstack/release/bstack/shared/memory/references/installation.md
+  s_c3b71504dbe57a::t_c655ff0b4ec700 3
+bstack/package/templates/setup-compat.md
+  s_c3b71504dbe57a::t_c09ac37f85c948 1-11
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_b141352635cfa8 2103,2105
+  s_c3b71504dbe57a::t_6298e5964b564e 1802,1804
+  s_c3b71504dbe57a::t_3e20b308f73b34 14,52,54,64-65,109,162,183,205,227,249,271,292,378,400,422,464,486,547,568,602,1030,1067,1088,1110,1132,1170,1338,1376,1398,1420,1442,1464,1510,1543,1686,1734,1744,1754,1756-1764,1770,1772,1778,1780,1845,1868,1891,1914,1937,1960,1983,2022,2045,2074,2095,2111,2113,2124-2126,2128,2130-2144,2171,2226,2482-2484,2495,2517,2538,2739-2743,2860
+  s_c3b71504dbe57a::t_c655ff0b4ec700 42,44,60,62,348,350,2127,2129,2260,2262
+bstack/release/bstack/runtime/amp-plugin.ts
+  s_c3b71504dbe57a::t_3e20b308f73b34 10-11,13-14,19-23,25-27,29-30,35,40,52,54-55,61
+bstack/shared/router/install.py
+  s_c3b71504dbe57a::t_9fbaef460c7ea2 64
+bstack/package/launch.sh
+  s_c3b71504dbe57a::t_7eca7a70bf9ba2 1-4,19-36
+  s_c3b71504dbe57a::t_83f1718e64bb9a 5-18
+bstack/package/test_runtime.py
+  s_c3b71504dbe57a::t_75cd77b59bedd1 59
+  s_c3b71504dbe57a::t_930386028360ce 151
+  s_c3b71504dbe57a::t_6b83678c2771a0 444-445,451,460-461,463-466,468-470,472
+  s_c3b71504dbe57a::t_12f58c655174a3 33,91,978,1518
+  s_c3b71504dbe57a::t_d345133d3c461e 175-176,183,186,196,238,249-253,440-441,448-450,1024-1025,1032,1034-1041,1043-1047,1052-1059,1061-1062
+  s_c3b71504dbe57a::t_f6af7e0c471c3e 177-179,278,280-282,288,298,302-322,1365-1368,1370,1374
+  s_c3b71504dbe57a::t_18a8b2eef6fd1c 1033,1042,1048-1051,1060
+  s_c3b71504dbe57a::t_d61fa3caf1d227 1072-1080
+  s_c3b71504dbe57a::t_dca275553d85a8 168-169,171,180-182
+  s_c3b71504dbe57a::t_b917252b0f9b62 166-167,170,172-174,184-185,187-195,197-237,239-248,254-271,342
+  s_c3b71504dbe57a::t_483ed20fd1ba52 272-277,279,283-287,289-297,299-301,323-329
+  s_c3b71504dbe57a::t_a5b53da20bebcd 433-436,452-459,462,467,471,473-476,481-482
+  s_c3b71504dbe57a::t_d9a657cad9fb72 341
+  s_c3b71504dbe57a::t_b173a64e759d81 1519-1520
+  s_ee42ef8300e395::t_f0bee1202605bf 8-9,23,333-336,338,346-353,355,357-365,393-394,495,500-502,508,510,524,542-543,561,591,610,752,757,765,775-776,778,974,1168,1404,1424,1438,1505,1658
+bstack/release/bstack/shared/setup-bstack/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_3e20b308f73b34 3,9,11
+bstack/package/templates/README.md
+  s_c3b71504dbe57a::t_54d12358dcad16 45
+  s_c3b71504dbe57a::t_09e52ca55db5a9 36,43,47,143,163
+bstack/shared/memory.md
+  s_c3b71504dbe57a::t_59406cdbd67dcc 3
+bstack/release/bstack/layers.json
+  s_c3b71504dbe57a::t_3e20b308f73b34 24-25
+bstack/shared/router/opencode-plugin.js
+  s_c3b71504dbe57a::t_75cd77b59bedd1 7-8,10-11,16-20,23-24,26-27,31-32,39,54,63,67
+  s_c3b71504dbe57a::t_2e38d821668262 56-57
+  s_c3b71504dbe57a::t_29d1ab148f01fc 22
+bstack/release/bstack/shared/bstack-guide/references/routes.md
+  s_c3b71504dbe57a::t_3e20b308f73b34 18
+bstack/README.md
+  s_c3b71504dbe57a::t_59406cdbd67dcc 27,33
+  s_c3b71504dbe57a::t_56db27056b854a 34
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_c3b71504dbe57a::t_3e20b308f73b34 296-297,306,317,326,407-408
+  s_c3b71504dbe57a::t_b141352635cfa8 350
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7514fa7e8acf7b5c06386c6df6cd78e3b7f144cb",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    },
+    "s_ee42ef8300e395": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2660a-b927-7ee3-abef-90d3c1f8d72e",
+        "model": "unknown"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
