@@ -26,7 +26,7 @@ From a target project, a folder-aware distributor can install that one entry:
 npx skills@1.7.0 add /path/to/bstack --skill bstack --agent codex claude-code
 ```
 
-Then invoke `/bstack setup` or ask `$bstack` to set up the project. That invocation completes installation and the requested setup without a second skill invocation. After installation, use `bstack-setup` to configure or check the project. `setup-bstack` remains a compatibility entry.
+Then invoke `/bstack setup` or ask `$bstack` to set up the project. That invocation completes installation and the requested setup without a second skill invocation. After installation, use `bstack-setup` to configure or check the project.
 
 A distributor must copy the whole folder, including `manifest.json`, `scripts/`, and its other resources. Copying only `SKILL.md` is insufficient. The same setup works directly with a supported interpreter:
 
@@ -249,7 +249,6 @@ your-project/
         router/                  # Internal bstack policy
         unslop/INSTRUCTIONS.md
         bstack-setup/INSTRUCTIONS.md
-        setup-bstack/INSTRUCTIONS.md  # Compatibility redirect
         bstack-auto/INSTRUCTIONS.md
         verify-bstack/INSTRUCTIONS.md
         handoff/INSTRUCTIONS.md

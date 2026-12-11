@@ -42,7 +42,6 @@ SKILL_WHY = {
     "reflect": "Find recurring workflow lessons without turning one mistake into a permanent rule.",
     "resolve-pr": "Judge review feedback before replying or changing code.",
     "review-pr": "Challenge a PR independently and filter out weak findings.",
-    "setup-bstack": "Use the compatibility entry for bstack-setup.",
     "bstack-setup": "Check or adjust the package and host bindings in this project.",
     "show-me-your-work": "Leave a compact decision trail for work someone must audit later.",
     "swarm": "Cover independent work in parallel and return one usable report.",
@@ -149,7 +148,7 @@ def area(path, name):
         return "PR work"
     if path.startswith("sdlc/"):
         return "Planning"
-    if name in ("bstack-auto", "bstack-guide", "bstack-setup", "setup-bstack", "poteto-mode"):
+    if name in ("bstack-auto", "bstack-guide", "bstack-setup", "poteto-mode"):
         return "Setup and routing"
     if name in ("handoff", "unslop", "verify-bstack"):
         return "Continuity"

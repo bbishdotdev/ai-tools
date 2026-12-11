@@ -408,7 +408,6 @@ def assemble(root=ROOT):
     for template, target in (("SKILL.md", ENTRYPOINTS["mode"]), ("folder-install.md", ENTRYPOINTS["installer"]),
                              ("README.md", "README.md"),
                              ("setup.md", ENTRYPOINTS["setup"]),
-                             ("setup-compat.md", "shared/setup-bstack/INSTRUCTIONS.md"),
                              ("auto.md", "shared/bstack-auto/INSTRUCTIONS.md"),
                              ("verify.md", ENTRYPOINTS["verification"])):
         asset = source_asset("bstack/package/templates/" + template, root)
@@ -429,13 +428,12 @@ def assemble(root=ROOT):
     skills.update({name: mapping[source + "/SKILL.md"] for name, source in selection["owned_skills"].items()})
     skills.update({"poteto-mode": ENTRYPOINTS["mode"], "bstack-router": ROUTER, "unslop": UNSLOP,
                    "setup-pstack": ENTRYPOINTS["setup"], "bstack-setup": ENTRYPOINTS["setup"],
-                   "setup-bstack": "shared/setup-bstack/INSTRUCTIONS.md",
                    "setup-matt-pocock-skills": ENTRYPOINTS["setup"],
                    "bstack-auto": "shared/bstack-auto/INSTRUCTIONS.md",
                    "verify-bstack": ENTRYPOINTS["verification"]})
     public = {}
     public_names = [name for name in selection["skills"] if not name.startswith("principle-")]
-    available = public_names + list(selection["owned_skills"]) + ["unslop", "bstack-setup", "setup-bstack", "bstack-auto", "verify-bstack"]
+    available = public_names + list(selection["owned_skills"]) + ["unslop", "bstack-setup", "bstack-auto", "verify-bstack"]
     implicit_skills = selection.get("implicit_skills", [])
     if not isinstance(implicit_skills, list) or len(implicit_skills) != len(set(implicit_skills)) or not set(implicit_skills) <= set(available):
         raise ValueError("implicit_skills must list unique public skill names")

@@ -30,7 +30,7 @@ The [security overview](SECURITY.md) explains package contents, installation eff
 
 Installation includes a concise [seven-rule baseline](shared/references/baseline-agents.md) in your project instructions, even with automatic routing off. Existing guidance is preserved; project-specific initialization is optional. See [project instructions](INSTALL.md#project-instructions).
 
-One maintainer can [commit the portable installation](INSTALL.md#share-an-installation-with-your-team) for the team. Teammates get its skills, package, and project defaults when they clone. Local Python selection, credentials, host trust, and private work remain individual. Use `bstack-setup` to change or check the installed configuration; `setup-bstack` remains a compatibility entry.
+One maintainer can [commit the portable installation](INSTALL.md#share-an-installation-with-your-team) for the team. Teammates get its skills, package, and project defaults when they clone. Local Python selection, credentials, host trust, and private work remain individual. Use `bstack-setup` to change or check the installed configuration.
 
 ### With skills.sh
 

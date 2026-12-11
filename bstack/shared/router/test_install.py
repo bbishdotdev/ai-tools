@@ -23,7 +23,7 @@ class InstallTests(unittest.TestCase):
         selection.write_text(json.dumps(SELECTION))
         paths = list(SELECTION["owned_skills"].values()) + ["shared/skills/" + name for name in ("bstack-router", "unslop", "verify-bstack")]
         paths += ["release/bstack/engineering/" + name for name in SELECTION["skills"] if not name.startswith("principle-")]
-        paths += ["release/bstack/shared/" + name for name in ("bstack-setup", "setup-bstack", "bstack-auto")]
+        paths += ["release/bstack/shared/" + name for name in ("bstack-setup", "bstack-auto")]
         for relative in paths:
             entry = root / "bstack" / relative / ("INSTRUCTIONS.md" if relative.startswith("release/") else "SKILL.md")
             entry.parent.mkdir(parents=True, exist_ok=True)
@@ -100,12 +100,27 @@ class InstallTests(unittest.TestCase):
             previous = root / ".agents/skills/how"
             previous.parent.mkdir(parents=True)
             previous.symlink_to("../../bstack/release/bstack/engineering/how")
+            personal = root / ".bstack/development/skills/setup-bstack/personal.md"
+            personal.parent.mkdir(parents=True)
+            personal.write_text("Keep this note\n")
+            retired = []
+            for host in (".agents", ".claude", ".cursor", ".grok"):
+                path = root / host / "skills/setup-bstack"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.symlink_to("../../bstack/release/bstack/shared/setup-bstack" if host == ".agents"
+                                else "../../.bstack/development/skills/setup-bstack")
+                retired.append(path)
             install.install(True)
+            self.assertTrue(all(not path.is_symlink() for path in retired))
+            self.assertEqual(personal.read_text(), "Keep this note\n")
+            custom_setup = root / ".grok/skills/setup-bstack"
+            custom_setup.symlink_to("../../custom/setup")
             self.assertEqual(previous.readlink(), Path("../../.bstack/development/skills/how"))
             entry = (previous / "SKILL.md").read_text()
             self.assertIn(str(root / "bstack/release/bstack/engineering/how/INSTRUCTIONS.md"), entry)
             self.assertTrue((root / ".claude/skills/how/SKILL.md").is_file())
             self.assertEqual(install.install(), [])
+            self.assertEqual(custom_setup.readlink(), Path("../../custom/setup"))
             previous.unlink()
             previous.symlink_to("../../custom/how")
             before = self.snapshot(root)
@@ -133,8 +148,9 @@ class InstallTests(unittest.TestCase):
             custom.write_text("User skill\n")
             install.install(True)
             for host in (".agents", ".claude", ".cursor", ".grok"):
-                for name in ("wayfinder", "prototype", "research", "handoff", "implement", "how", "bstack-setup", "setup-bstack"):
+                for name in ("wayfinder", "prototype", "research", "handoff", "implement", "how", "bstack-setup"):
                     self.assertTrue((root / host / "skills" / name / "SKILL.md").is_file())
+                self.assertFalse((root / host / "skills/setup-bstack").exists())
             self.assertEqual(custom.read_text(), "User skill\n")
             self.assertEqual(install.install(), [])
 

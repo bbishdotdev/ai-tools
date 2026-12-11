@@ -100,7 +100,6 @@
     "research": "engineering/research/INSTRUCTIONS.md",
     "resolve-pr": "engineering/resolve-pr/INSTRUCTIONS.md",
     "review-pr": "engineering/review-pr/INSTRUCTIONS.md",
-    "setup-bstack": "shared/setup-bstack/INSTRUCTIONS.md",
     "setup-matt-pocock-skills": "shared/bstack-setup/INSTRUCTIONS.md",
     "setup-pstack": "shared/bstack-setup/INSTRUCTIONS.md",
     "show-me-your-work": "engineering/show-me-your-work/INSTRUCTIONS.md",

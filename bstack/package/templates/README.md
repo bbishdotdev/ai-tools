@@ -33,7 +33,7 @@ Setup adds the seven-rule [baseline](shared/references/baseline-agents.md) direc
 
 ### Use this complete folder
 
-This folder is also the `bstack` installer skill. Copy it intact into a skill catalog, install that one entry, then invoke `/bstack setup` or `$bstack setup` in the target project. That one invocation completes the requested setup; afterward `bstack-setup` is the canonical setup entry and `setup-bstack` remains compatible. It needs no ZIP. Bundled workflow bodies use `INSTRUCTIONS.md`, leaving only the root `SKILL.md` visible to recursive discovery. Setup creates the public skill entries after it owns the installed package. Root `metadata.dependencies` declares bundled relative instruction paths for importers supporting that extension. Other importers can ignore it; metadata does not execute setup or grant trust.
+This folder is also the `bstack` installer skill. Copy it intact into a skill catalog, install that one entry, then invoke `/bstack setup` or `$bstack setup` in the target project. That one invocation completes the requested setup; afterward use `bstack-setup`. It needs no ZIP. Bundled workflow bodies use `INSTRUCTIONS.md`, leaving only the root `SKILL.md` visible to recursive discovery. Setup creates the public skill entries after it owns the installed package. Root `metadata.dependencies` declares bundled relative instruction paths for importers supporting that extension. Other importers can ignore it; metadata does not execute setup or grant trust.
 
 ```sh
 python3.12 /path/to/bstack/scripts/bstack.py install --project /path/to/project

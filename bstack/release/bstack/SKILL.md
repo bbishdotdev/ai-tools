@@ -49,7 +49,6 @@ metadata:
     - "./engineering/resolve-pr/INSTRUCTIONS.md"
     - "./shared/unslop/INSTRUCTIONS.md"
     - "./shared/bstack-setup/INSTRUCTIONS.md"
-    - "./shared/setup-bstack/INSTRUCTIONS.md"
     - "./shared/bstack-auto/INSTRUCTIONS.md"
     - "./shared/verify-bstack/INSTRUCTIONS.md"
 ---

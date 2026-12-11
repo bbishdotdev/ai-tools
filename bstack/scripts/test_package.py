@@ -31,10 +31,11 @@ class PackageTests(unittest.TestCase):
                     "create-verification-skill", "deslop", "figure-it-out", "how", "interrogate",
                     "maintain-verification-skill", "no-comments", "poteto-mode", "recall", "reflect", "worktree-cleanup",
                     "show-me-your-work", "swarm", "tdd", "teach", "technical-writing",
-                    "typescript-best-practices", "why", "unslop", "bstack-setup", "setup-bstack", "bstack-auto", "verify-bstack",
+                    "typescript-best-practices", "why", "unslop", "bstack-setup", "bstack-auto", "verify-bstack",
                     "grilling", "grill-me", "grill-with-docs", "domain-modeling", "wayfinder", "to-spec",
                     "to-tickets", "triage", "to-questionnaire", "handoff", "research", "prototype", "implement", "to-pr", "review-pr", "resolve-pr", "bstack-guide", "configure-pr"}
         self.assertEqual(set(manifest["public_skills"]), expected)
+        self.assertFalse(any("/setup-bstack/" in path for path in self.assets))
         public_files = {path for path in self.assets if path.endswith("/SKILL.md")}
         paths = {"bstack/" + record["path"] for record in manifest["public_skills"].values()}
         self.assertEqual(public_files, {"bstack/SKILL.md", "skills-sh/install-bstack/SKILL.md"})

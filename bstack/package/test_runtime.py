@@ -31,7 +31,6 @@ PUBLIC_SKILLS = {
     "bstack-guide": "shared/bstack-guide/SKILL.md",
     "bstack-auto": "shared/bstack-auto/SKILL.md",
     "bstack-setup": "shared/bstack-setup/SKILL.md",
-    "setup-bstack": "shared/setup-bstack/SKILL.md",
     "verify-bstack": "shared/verify-bstack/SKILL.md",
 }
 PUBLIC_SKILLS.update({name: "sdlc/" + name + "/SKILL.md" for name in (
@@ -1356,22 +1355,34 @@ console.log("plugin callbacks passed")
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
         self.assertNotIn("recreated_instruction_files", self.run_cli("install", capsule=updated))
 
-    def test_upgrade_from_package_without_baseline_preserves_owned_project_text(self):
+    def test_upgrade_removes_old_setup_entry_and_preserves_project_content(self):
         self.write("AGENTS.md", "Existing project guidance\n")
         legacy = self.root / "package before baseline"
         self.make_capsule(legacy)
         (legacy / BASELINE_PATH).unlink()
+        old_setup = "shared/setup-bstack/SKILL.md"
+        (legacy / old_setup).parent.mkdir(parents=True)
+        (legacy / PUBLIC_SKILLS["bstack-setup"]).rename(legacy / old_setup)
+        (legacy / old_setup).write_text((legacy / old_setup).read_text().replace("bstack-setup", "setup-bstack"))
         self.refresh_manifest(legacy)
         manifest = json.loads((legacy / "manifest.json").read_text())
-        manifest["public_skills"].pop("bstack-setup")
-        manifest["entrypoints"]["setup"] = PUBLIC_SKILLS["setup-bstack"]
+        setup = manifest["public_skills"].pop("bstack-setup")
+        manifest["public_skills"]["setup-bstack"] = {**setup, "path": old_setup}
+        manifest["entrypoints"]["setup"] = old_setup
         (legacy / "manifest.json").write_text(json.dumps(manifest))
         self.run_cli("install", capsule=legacy)
         self.assertFalse((self.project / ".agents/skills/bstack-setup").exists())
         self.assertNotIn(BASELINE, (self.project / "AGENTS.md").read_text())
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
+        note = self.write(".agents/skills/setup-bstack/personal.md", "Keep this note\n")
         self.run_cli("install")
         self.assertTrue((self.project / ".agents/skills/bstack-setup/SKILL.md").is_file())
+        self.assertFalse((self.project / ".agents/skills/setup-bstack/SKILL.md").exists())
+        self.assertFalse((self.project / ".agents/skills/setup-bstack/agents/openai.yaml").exists())
+        for host in (".claude", ".cursor", ".grok"):
+            self.assertFalse((self.project / host / "skills/setup-bstack").is_symlink())
+            self.assertTrue((self.project / host / "skills/bstack-setup/SKILL.md").is_file())
+        self.assertEqual(note.read_text(), "Keep this note\n")
         self.assertEqual((self.project / "AGENTS.md").read_text().count(BASELINE), 1)
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
         self.run_cli("uninstall")
