@@ -215,12 +215,17 @@ def state_read(project):
     return state
 
 
+def display_path(path):
+    resolved = Path(os.path.realpath(path))
+    return str(path) if path == resolved else f"{path} (resolved to {resolved})"
+
+
 def snapshot(path):
     if path.is_symlink():
         return {"kind": "link", "target": os.readlink(path)}
     if path.exists():
         if not path.is_file():
-            raise Conflict(f"Expected a file, found another object: {path}")
+            raise Conflict(f"Expected a file, found another object: {display_path(path)}")
         return {"kind": "file", "data": path.read_bytes(), "mode": stat.S_IMODE(path.stat().st_mode)}
     return None
 
@@ -229,7 +234,7 @@ def text_snapshot(value, path):
     if value is None:
         return ""
     if value["kind"] != "file":
-        raise Conflict(f"Refusing to replace unmanaged symlink: {path}")
+        raise Conflict(f"Refusing to replace unmanaged symlink: {display_path(path)}")
     try:
         return value["data"].decode()
     except UnicodeDecodeError as error:
@@ -683,7 +688,7 @@ def reconcile(project, previous, desired, restore_missing=(), update_ignore_poli
             if old and before != {"kind": "link", "target": old["target"]}:
                 raise Conflict(f"Managed skill link changed or disappeared: {path}")
             if not old and before is not None:
-                raise Conflict(f"Existing skill entry would be replaced: {path}")
+                raise Conflict(f"Existing skill entry would be replaced: {display_path(path)}")
             after = {"kind": "link", "target": new["target"]} if new else None
         else:
             text = text_snapshot(before, path)
@@ -708,7 +713,7 @@ def reconcile(project, previous, desired, restore_missing=(), update_ignore_poli
                 if old and text != old["text"]:
                     raise Conflict(f"Managed file changed or disappeared: {path}")
                 if not old and before is not None:
-                    raise Conflict(f"Existing file would be replaced: {path}. Restore this project's .bstack/config.json ownership state or explicitly resolve the collision before setup; copied machine-specific bindings are not adopted automatically")
+                    raise Conflict(f"Existing file would be replaced: {display_path(path)}. Restore this project's .bstack/config.json ownership state or explicitly resolve the collision before setup; copied machine-specific bindings are not adopted automatically")
                 output = new["text"] if new else None
             elif kind == "block":
                 previous_block = old["text"] if old and not (before is None and relative in restore_missing) else None
