@@ -80,7 +80,7 @@ def parse_pr(url):
 
 
 def pr_metadata(raw):
-    value = {key: raw.get(key) for key in ("number", "title", "body", "state", "draft", "html_url", "merged", "mergeable", "mergeable_state")}
+    value = {key: raw.get(key) for key in ("number", "title", "body", "state", "draft", "html_url", "merged", "mergeable", "mergeable_state", "changed_files", "additions", "deletions")}
     value["body"] = value["body"] or ""
     value["author"] = raw["user"]["login"]
     for side in ("base", "head"):
@@ -132,9 +132,12 @@ class GitHub:
         except (ValueError, UnicodeError) as error:
             raise ReviewError(f"Invalid text in {path} at the pinned target revision") from error
 
-    def state(self):
+    def metadata(self):
+        return pr_metadata(self.api(f"pulls/{self.target['number']}"))
+
+    def state(self, pr=None):
         number = self.target["number"]
-        pr = pr_metadata(self.api(f"pulls/{number}"))
+        pr = self.metadata() if pr is None else pr
         if pr["state"] != "open" or pr.get("merged") or pr.get("mergeable") is False:
             return {"target": self.target, "pr": pr, "open_prs": [], "discussion": {"comments": [], "reviews": [], "inline": []}}
         pulls = self.api("pulls?state=open&per_page=100", pages=True)

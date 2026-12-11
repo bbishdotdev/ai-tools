@@ -35,7 +35,7 @@ class ReviewerCLI(unittest.TestCase):
         return ["wrapper", cli, *args]
 
     def test_large_context_keeps_all_prior_and_judge_evidence_in_bounded_readable_parts(self):
-        text = "line of evidence 🙂\n" * 100000 + "final evidence"
+        text = "🙂\u2028\u0085\u2029" * 100000 + "\nfinal evidence"
         context = {"diff": text, "own_prior_report": {"evidence": text}, "reviews": [{"report": text}],
                    "snapshot": {"discussion": [{"body": text}]}}
         reviewer_cli.prepare_files(self.work, self.schema, context, {})
@@ -45,6 +45,7 @@ class ReviewerCLI(unittest.TestCase):
         def restore(value):
             if isinstance(value, dict) and set(value) == {"$bstack_context"}:
                 record = value["$bstack_context"]
+                self.assertEqual(record["encoding"], "jsonl")
                 data = b""
                 for name in record["parts"]:
                     path = self.work / name
@@ -53,7 +54,8 @@ class ReviewerCLI(unittest.TestCase):
                     chunk.decode()
                     self.assertLessEqual(len(chunk), 64 * 1024)
                     parts.append(path)
-                    data += chunk
+                    lines = [line[:1024] for line in chunk.splitlines()]
+                    data += "".join(json.loads(line) for line in lines).encode()
                 self.assertEqual(len(data), record["bytes"])
                 self.assertEqual(hashlib.sha256(data).hexdigest(), record["sha256"])
                 return json.loads(data) if record["format"] == "json" else data.decode()
