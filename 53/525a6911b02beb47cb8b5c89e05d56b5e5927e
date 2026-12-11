@@ -1,0 +1,35 @@
+bstack/shared/github/bridge.py
+  s_c3b71504dbe57a::t_6b4dd62fcd7dc1 171
+  s_c3b71504dbe57a::t_5e0ec9a808b707 80-81,87-88
+  s_c3b71504dbe57a::t_7c84f3ee2da08e 133-147,160-161,175,199-200,210-212
+  s_c3b71504dbe57a::t_bba0c6b1c58ac2 190-191,254,260-265,273-274
+bstack/github/pr.py
+  s_c3b71504dbe57a::t_f2b41250dd822e 576-581,640-643,874-883,921-922,945,1052
+  s_c3b71504dbe57a::t_f82e4333c80b9f 173-178
+  s_c3b71504dbe57a::t_96ffeb48ac6a4f 31,595-608,620,626-627,893-898,1010-1013
+  s_c3b71504dbe57a::t_e4408b94bb8bc6 871-873
+  s_c3b71504dbe57a::t_6b4dd62fcd7dc1 760-761
+  s_c3b71504dbe57a::t_f2efd901bd5510 639,644
+bstack/github/forge.py
+  s_c3b71504dbe57a::t_d7cc1229f5ec72 211,220-223,231
+  s_c3b71504dbe57a::t_f82e4333c80b9f 124-129
+  s_c3b71504dbe57a::t_96ffeb48ac6a4f 195-196
+bstack/github/media.py
+  s_c3b71504dbe57a::t_96ffeb48ac6a4f 11-34,45,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "53525a6911b02beb47cb8b5c89e05d56b5e5927e",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
