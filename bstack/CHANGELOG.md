@@ -4,6 +4,8 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
+- Review snapshots read Git objects in bulk, avoiding one Git process per file while preserving pinned source bytes and existing size limits.
+
 - Bundled helper startup preserves package integrity. Setup collision errors include resolved paths and leave existing project files untouched.
 - Model checks validate complete CLI responses before accepting an answer. Review launches preserve user identity and report bounded, redacted failure details.
 - Setup asks you to type the command you use for each model CLI and no longer shows sample commands.
