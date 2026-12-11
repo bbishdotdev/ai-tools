@@ -1,0 +1,25 @@
+bstack/scripts/test_pr_guard.py
+  s_c3b71504dbe57a::t_4bacf3f574762a 4,14-22,24-40,44-75,128,140-200
+  s_c3b71504dbe57a::t_7daade3c386b5b 23,209-210
+  s_c3b71504dbe57a::t_7fcc2ac496cf94 201
+bstack/shared/router/test_install.py
+  s_c3b71504dbe57a::t_4bacf3f574762a 47-49,51
+bstack/package/test_runtime.py
+  s_c3b71504dbe57a::t_4bacf3f574762a 61,522-523
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5616dcb912fdb177863a06c78149d12206cf20d8",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
