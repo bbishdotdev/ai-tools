@@ -20,7 +20,10 @@ from pr_policy import NAME as PROJECT_POLICY_NAME, PolicyError, human_review, pa
 from contracts import JUDGMENT, REVIEW, ReviewError, canonical, consolidate, digest, scrub, unique, validate_review, verdict
 from artifacts import coverage
 from budget import reserve
-from host import GitHub, changed_paths, diff, fetch_snapshot, git, is_ancestor, materialize, parse_pr, read_json, write_json
+from bridge import HostBridge
+from reviews import REVIEW_OPERATIONS, REVIEW_READS, ReviewGitHub, connection_settings
+from routes import Routes, add_arguments, settings_overrides
+from host import changed_paths, diff, fetch_snapshot, git, is_ancestor, materialize, parse_pr, read_json, write_json
 from models import configuration, doctor, invoke, rendered
 from preflight import (MAX_DIFF_BYTES, MAX_INPUT_BYTES, OPAQUE_EXECUTABLE_MODES, OPAQUE_EXECUTABLE_SUFFIXES,
                        assess as assess_safety, plan_preflight, policy_fingerprint as preflight_policy_fingerprint)
@@ -194,7 +197,7 @@ def consent_required(project, pr_url, config, fresh, output, assessment, reason=
 
 
 def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_number=1, chain=(), config_override=None, force=False,
-                allow_large_pr=None, admission=None):
+                allow_large_pr=None, admission=None, bridge=None):
     config = config_override or configuration(project, config_path)
     target = parse_pr(pr_url)
     allowed_target(project, target, config)
@@ -205,7 +208,7 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
         output.mkdir(mode=0o700)
         write_json(output / "run.json", {"run_id": run_id, "started_at": now(), "target": target, "config": config, "fresh": fresh})
         try:
-            github = GitHub(target)
+            github = ReviewGitHub(target, config.get("github"), bridge)
             pr = github.metadata()
             if (pr["base"]["repo"] or "").lower() != target["repo"].lower():
                 raise ReviewError("GitHub returned a PR whose base repository differs from the allowed target")
@@ -213,7 +216,7 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 outcome = {"status": "skipped", "reason": "The pull request is closed or merged"}
                 write_json(output / "preflight.json", outcome)
                 return outcome
-            if pr.get("mergeable") is False:
+            if pr.get("mergeable") is False or pr.get("mergeable_state") == "dirty":
                 outcome = {"status": "deferred", "reason": "Resolve the merge conflicts before reviewing"}
                 write_json(output / "preflight.json", outcome)
                 return outcome
@@ -246,7 +249,7 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 previous = None
             with tempfile.TemporaryDirectory(prefix="bstack-review-snapshot-") as temporary:
                 scratch = Path(temporary)
-                repository, prior_head = fetch_snapshot(scratch, state, previous["snapshot"]["pr"]["head"]["sha"] if previous else None)
+                repository, prior_head = fetch_snapshot(scratch, state, previous["snapshot"]["pr"]["head"]["sha"] if previous else None, config.get("source"))
                 head, base = state["pr"]["head"]["sha"], state["pr"]["base"]["sha"]
                 merge_base = git(repository, "merge-base", base, head).decode().strip()
                 scope = {"mode": "full", "reason": "Fresh independent assessment" if fresh else "First compatible complete review", "from": merge_base, "to": head}
@@ -414,15 +417,15 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
             raise ReviewError(f"{exc} Evidence: {output}")
 
 
-def review_cycle(project, pr_url, config_path=None, fresh=False, initial=None, allow_large_pr=None):
-    outcome = initial or perform_run(project, pr_url, config_path, fresh, allow_large_pr=allow_large_pr)
+def review_cycle(project, pr_url, config_path=None, fresh=False, initial=None, allow_large_pr=None, config_override=None, bridge=None):
+    outcome = initial or perform_run(project, pr_url, config_path, fresh, allow_large_pr=allow_large_pr, config_override=config_override, bridge=bridge)
     while outcome.get("stale"):
         previous = read_json(Path(outcome["run"]) / "result.json")
         if previous["review_passes"] >= MAX_REVIEW_PASSES:
             break
         outcome = perform_run(project, pr_url, config_path, prior_run=previous if previous["coverage"]["complete"] else None,
                               pass_number=previous["review_passes"] + 1, chain=previous["review_chain"], config_override=previous["config"], force=True,
-                              admission=previous.get("large_pr_admission"))
+                              admission=previous.get("large_pr_admission"), bridge=bridge)
     return outcome
 
 
@@ -458,18 +461,21 @@ def publication_started(directory):
     return journal.exists() and any(item["status"] != "pending" for item in read_json(journal).get("actions", []))
 
 
-def refresh_review(project, pr_url, result):
+def refresh_review(project, pr_url, result, bridge=None, connection_override=None):
+    config = {**result["config"], **({"github": connection_override} if connection_override else {})}
+    if connection_override and config.get("source", {}).get("kind") == "cli" and "cli" in connection_override.get("exclude_methods", []):
+        raise ReviewError("The required follow-up review has a saved CLI source; select a permitted source in a new run before publication")
     outcome = review_cycle(project, pr_url, initial=perform_run(
         project, pr_url, None, prior_run=result if result["coverage"]["complete"] else None,
         pass_number=result.get("review_passes", 1) + 1, chain=result.get("review_chain", [result["run_id"]]),
-        config_override=result["config"], force=True, admission=result.get("large_pr_admission")))
+        config_override=config, force=True, admission=result.get("large_pr_admission"), bridge=bridge), bridge=bridge)
     if outcome["status"] in {"skipped", "deferred", "consent_required"}:
         return outcome, None, None
     directory = Path(outcome["run"])
     return outcome, directory, assessed_result(directory)
 
 
-def publish(project, run_path, write):
+def publish(project, run_path, write, bridge=None, connection_override=None):
     from publication import publish_result
     root = private_root(project).resolve()
     directory = Path(run_path).resolve()
@@ -485,7 +491,7 @@ def publish(project, run_path, write):
     allowed_target(project, target, result["config"])
     pr_url = f"https://{target['host']}/{target['repo']}/pull/{target['number']}"
     while True:
-        github = GitHub(target)
+        github = ReviewGitHub(target, connection_override or result["config"].get("github"), bridge)
         state = github.state()
         core_policy, _ = policy()
         accepted_policy, policy_error = project_policy(github, state["pr"]["base"]["sha"])
@@ -498,7 +504,7 @@ def publish(project, run_path, write):
                     raise ReviewError("Security preflight inputs kept changing; rerun after the PR settles")
                 result = mark_exhausted(directory, result)
             else:
-                outcome, directory, result = refresh_review(project, pr_url, result)
+                outcome, directory, result = refresh_review(project, pr_url, result, bridge, connection_override)
                 if directory is None:
                     return outcome
                 continue
@@ -513,7 +519,7 @@ def publish(project, run_path, write):
                     raise ReviewError("Security preflight inputs kept changing; rerun after the PR settles") from exc
                 result = mark_exhausted(directory, result)
             else:
-                outcome, directory, result = refresh_review(project, pr_url, result)
+                outcome, directory, result = refresh_review(project, pr_url, result, bridge, connection_override)
                 if directory is None:
                     return outcome
 
@@ -535,23 +541,49 @@ def main():
     publish_parser.add_argument("--write", action="store_true")
     for command_parser in (doctor_parser, run_parser, publish_parser):
         command_parser.add_argument("--project", type=Path, default=argparse.SUPPRESS)
+    for command_parser in (doctor_parser, run_parser, publish_parser):
+        add_arguments(command_parser)
+        command_parser.add_argument("--mcp-profile", choices=("github", "codex"))
+        command_parser.add_argument("--mcp-server")
+        command_parser.add_argument("--bridge-timeout", type=int)
+    for command_parser in (doctor_parser, run_parser):
+        command_parser.add_argument("--source", choices=("local", "git", "cli"))
+        command_parser.add_argument("--source-repo")
     args = parser.parse_args()
     os.umask(0o077)
     project = args.project.resolve()
+    bridge = None
     try:
         if not project.is_dir():
             raise ReviewError("Project directory does not exist")
-        if args.command == "doctor":
-            result = doctor(configuration(project, args.config), project, args.live)
-        elif args.command == "run":
-            result = review_cycle(project, args.pr, args.config, args.fresh, allow_large_pr=args.allow_large_pr)
+        if args.command == "publish":
+            config = assessed_result(args.run.resolve())["config"]
         else:
-            result = publish(project, args.run, args.write)
-        print(json.dumps(result, indent=2))
+            config = configuration(project, args.config, vars(args))
+        connection = connection_settings(settings_overrides(config.get("github"), vars(args)))
+        if args.command != "doctor" and Routes.from_settings(connection).needs_bridge(REVIEW_OPERATIONS if args.command == "publish" else REVIEW_READS):
+            bridge = HostBridge(project, connection["bridge_timeout"])
+        if args.command == "doctor":
+            result = doctor(config, project, args.live)
+        elif args.command == "run":
+            result = review_cycle(project, args.pr, args.config, args.fresh, allow_large_pr=args.allow_large_pr, config_override=config, bridge=bridge)
+        else:
+            result = publish(project, args.run, args.write, bridge, connection)
+        if bridge:
+            bridge.finish(result)
+        else:
+            print(json.dumps(result, indent=2))
         return 0
-    except ReviewError as exc:
-        print(json.dumps({"status": "incomplete", "error": str(exc)}, indent=2))
+    except (ReviewError, OSError, ValueError) as exc:
+        result = {"status": "incomplete", "error": str(exc)}
+        if bridge:
+            bridge.finish(result)
+        else:
+            print(json.dumps(result, indent=2))
         return 1
+    finally:
+        if bridge:
+            bridge.close()
 
 
 if __name__ == "__main__":

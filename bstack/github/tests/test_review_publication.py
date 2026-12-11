@@ -10,11 +10,13 @@ SCRIPTS = Path(__file__).resolve().parents[2] / "engineering/review-pr/scripts"
 sys.path.insert(0, str(SCRIPTS))
 from contracts import ReviewError, digest
 from publication import publish_result
+from reviews import ReviewGitHub
 from shared import config_digest, context_digest, decoded_receipt, model_state, public_receipt
 
 
-class FakeGitHub:
+class FakeGitHub(ReviewGitHub):
     def __init__(self, state, user="reviewer"):
+        super().__init__(state["target"])
         self.current = copy.deepcopy(state)
         self.target = state["target"]
         self.user = user
@@ -23,6 +25,12 @@ class FakeGitHub:
         self.serial = 100
         self.fail_kind = None
         self.interrupt_kind = None
+
+    def connection_for(self, selected):
+        return self
+
+    def metadata(self):
+        return copy.deepcopy(self.current["pr"])
 
     def state(self):
         return copy.deepcopy(self.current)
@@ -47,7 +55,7 @@ class FakeGitHub:
             raise ReviewError("Connection closed after GitHub accepted the request")
         return {**item, "user": {"login": self.user}}
 
-    def api(self, path, pages=False, data=None, global_path=False):
+    def _api(self, path, pages=False, data=None, global_path=False):
         if path == "user":
             return {"login": self.user}
         if path.startswith("collaborators/"):
@@ -306,3 +314,76 @@ class ReviewPublicationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MixedReactionTests(unittest.TestCase):
+    def test_graphql_reaction_and_reconciliation_use_writer_route_with_mcp_reads(self):
+        from unittest import mock
+        import test_graphql as fixture
+        review = fixture.discussion("reviews")
+        reaction = {"id": "reaction1", "databaseId": 31, "content": "THUMBS_UP", "user": {"login": "reviewer"}}
+        script = fixture.Script(
+            ("viewer", {"viewer": {"login": "reviewer", "url": "https://github.example/reviewer"}}),
+            ("pullRequest(number:", fixture.repository(pullRequest=fixture.PR)),
+            ("pullRequest(number:", fixture.repository(pullRequest=fixture.PR)),
+            ("reviews(", fixture.repository(pullRequest={"number": 1, "url": fixture.PR["url"], "reviews": fixture.connection([review])})),
+            ("addReaction", {"addReaction": {"reaction": reaction}}),
+            ("reviews(", fixture.repository(pullRequest={"number": 1, "url": fixture.PR["url"], "reviews": fixture.connection([review])})),
+            ("reactions(", {"node": {"id": review["id"], "repository": fixture.REPO, "reactions": fixture.connection([reaction])}}),
+        )
+        commands, requests = [], []
+        def cli(args, data=None, env=None):
+            commands.append(args)
+            payload = json.loads(data)
+            return json.dumps(script(payload["query"], payload["variables"], mutation=payload["query"].lstrip().startswith("mutation")))
+        target = {"host": "github.example", "repo": "org/project", "number": 1}
+        client = ReviewGitHub(target, {"transport": "mcp", "routes": {"reaction": "gh-graphql"}}, bridge=mock.Mock())
+        item = {"kind": "reaction", "marker": "stable-marker", "destination": {"kind": "reviews", "id": 21}, "source": {"node_id": review["id"]}}
+        result = {"snapshot": {"pr": {"head": {"sha": fixture.HEAD}}}}
+        with mock.patch("reviews.command", side_effect=cli):
+            item["attempt"] = client.prepare_action(item, result, "reviewer")
+            client.before_write = requests.append
+            response = client.submit_action(item, result, Path("unused"))
+            self.assertEqual(response["id"], 31)
+            self.assertEqual(client.reaction_present(item, "reviewer")["id"], 31)
+        self.assertEqual(item["attempt"]["method"], "gh-graphql")
+        self.assertEqual(len(requests), 1)
+        self.assertTrue(requests[0]["data"]["query"].lstrip().startswith("mutation"))
+        self.assertTrue(all(args[:5] == ["gh", "api", "--hostname", "github.example", "graphql"] for args in commands))
+        client.bridge.exchange.assert_not_called()
+        self.assertFalse(script.steps)
+
+    def test_saved_cli_reaction_is_not_read_through_an_excluded_method(self):
+        from unittest import mock
+        target = {"host": "github.com", "repo": "org/project", "number": 1}
+        client = ReviewGitHub(target, {"transport": "cli", "routes": {"read": "mcp", "reaction": "mcp"},
+                                       "exclude_methods": ["cli", "gh-rest", "gh-graphql"]})
+        item = {"kind": "reaction", "destination": {"kind": "reviews", "id": 21}, "source": {"node_id": "review21"},
+                "attempt": {"method": "cli", "actor": "reviewer", "target": target}}
+        with mock.patch("reviews.command", side_effect=AssertionError("Excluded CLI must not run")), self.assertRaisesRegex(ReviewError, "needs GraphQL"):
+            client.reaction_present(item, "reviewer")
+
+    def test_graphql_reaction_actor_change_after_preflight_is_not_accepted(self):
+        from unittest import mock
+        import test_graphql as fixture
+        review = fixture.discussion("reviews")
+        reaction = {"id": "reaction1", "databaseId": 31, "content": "THUMBS_UP", "user": {"login": "another-account"}}
+        script = fixture.Script(
+            ("viewer", {"viewer": {"login": "reviewer", "url": "https://github.example/reviewer"}}),
+            ("pullRequest(number:", fixture.repository(pullRequest=fixture.PR)),
+            ("pullRequest(number:", fixture.repository(pullRequest=fixture.PR)),
+            ("reviews(", fixture.repository(pullRequest={"number": 1, "url": fixture.PR["url"], "reviews": fixture.connection([review])})),
+            ("addReaction", {"addReaction": {"reaction": reaction}}),
+        )
+        def cli(args, data=None, env=None):
+            payload = json.loads(data)
+            return json.dumps(script(payload["query"], payload["variables"], mutation=payload["query"].lstrip().startswith("mutation")))
+        target = {"host": "github.example", "repo": "org/project", "number": 1}
+        client = ReviewGitHub(target, {"transport": "mcp", "routes": {"reaction": "gh-graphql"}})
+        item = {"kind": "reaction", "marker": "stable-marker", "destination": {"kind": "reviews", "id": 21}, "source": {"node_id": review["id"]}}
+        result = {"snapshot": {"pr": {"head": {"sha": fixture.HEAD}}}}
+        with mock.patch("reviews.command", side_effect=cli):
+            item["attempt"] = client.prepare_action(item, result, "reviewer")
+            with self.assertRaisesRegex(ReviewError, "another actor"):
+                client.submit_action(item, result, Path("unused"))
+        self.assertFalse(script.steps)

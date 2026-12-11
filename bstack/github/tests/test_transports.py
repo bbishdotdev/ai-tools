@@ -21,6 +21,8 @@ class MCPFixture:
         self.calls.append((tool, arguments, context))
         if self.reject and context.get("write"):
             return {"isError": True, "content": [{"type": "text", "text": self.reject}]}
+        if tool.endswith("get_user_login"):
+            return {"structuredContent": {"login": "fixture-writer"}}
         if tool.endswith("github_fetch"):
             path = urlparse(arguments["url"]).path.split("/acme/tool/", 1)[1]
             if path.startswith("git/ref/heads/"):
@@ -72,7 +74,9 @@ class OfficialConnection:
 
     def exchange(self, tool, arguments, **context):
         self.calls.append((tool, arguments, context))
-        if tool.endswith("get_commit"):
+        if tool.endswith("get_me"):
+            value = {"login": "fixture-writer"}
+        elif tool.endswith("get_commit"):
             if self.failure:
                 return {"isError": True, "content": [{"type": "text", "text": self.failure}]}
             value = self.identity
@@ -97,6 +101,67 @@ class OfficialConnection:
 
 
 class TransportTests(unittest.TestCase):
+    def required_image(self, size=0):
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake = FakeGitHub()
+        connection = MCPFixture(fake)
+        forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=connection)
+        fixture.prepare(gh=forge, draft=True)
+        source = fixture.root / "screen shot.svg"
+        source.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>' + " " * size)
+        media = fixture.root / "required-media.json"
+        pr.write_json(media, [{"id": "screen", "file": str(source), "alt": "A saved screen"}])
+        fixture.body_path.write_text("A visible behavior change.\n\n<!-- bstack-visual:screen -->\n")
+        fixture.bundle = fixture.root / ".bstack" / "required-image"
+        pr.prepare_bundle(fixture.scan_path, fixture.review_path, "Visible behavior", fixture.body_path,
+                          fixture.bundle, media, draft=True)
+        return fixture, fake, connection, forge
+
+    def test_required_image_stops_before_publication_without_an_uploader(self):
+        fixture, fake, connection, forge = self.required_image()
+        forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=connection, exclude_methods=["cli", "gh-rest", "gh-graphql"])
+        fake.supports_attach = False
+        with mock.patch("subprocess.run", side_effect=AssertionError("MCP must not run gh")):
+            for method in ("auto", "fallback", "cli"):
+                with self.subTest(method=method), self.assertRaises(pr.Error) as error:
+                    pr.publish_bundle(fixture.bundle, True, forge, media_method=method)
+                self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+        for method in ("auto", "cli"):
+            with self.subTest(route="cli", method=method), self.assertRaises(pr.Error) as error:
+                pr.publish_bundle(fixture.bundle, True, fake, media_method=method)
+            self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+            self.assertEqual(fake.calls, [])
+        self.assertFalse(any(context.get("write") for _, _, context in connection.calls))
+        self.assertNotIn("mermaid", (fixture.bundle / "body.media.md").read_text())
+
+    def test_required_image_delivery_accepts_verified_large_host_assets(self):
+        for method in ("host", "existing"):
+            with self.subTest(method=method):
+                fixture, fake, _, forge = self.required_image(10 * 1024 * 1024)
+                bundle, _, _ = pr.load_bundle(fixture.bundle)
+                record = {"id": "screen", "sha256": bundle["files"]["assets/screen.svg"],
+                          "url": "https://github.com/user-attachments/assets/verified",
+                          "verification": "readback", "readback_file": str(fixture.root / "screen shot.svg")}
+                bindings = fixture.root / "bindings.json"
+                pr.write_json(bindings, [record])
+                calls = []
+                class Host:
+                    def exchange(self, tool, arguments, **context):
+                        if fake.raw:
+                            raise AssertionError("No PR write before required image upload")
+                        calls.append((tool, arguments))
+                        return record
+                with mock.patch("subprocess.run", side_effect=AssertionError("Host and MCP must not run gh")):
+                    result = pr.publish_bundle(fixture.bundle, True, forge, media_method=method,
+                                               bridge=Host(), media_bindings=bindings if method == "existing" else None)
+                    self.assertEqual(result["status"], "draft")
+                    self.assertTrue(pr.publish_bundle(fixture.bundle, True, forge, media_method=method)["reused"])
+                self.assertEqual(len(calls), 1 if method == "host" else 0)
+                self.assertIn("![A saved screen](https://github.com/user-attachments/assets/verified)", fake.raw[99]["body"])
+                self.assertNotIn("pending", fake.raw[99]["body"])
+
     def test_mcp_only_scan_publish_and_refresh_without_gh(self):
         fixture = fixtures.PRTests()
         fixture.setUp()
@@ -149,7 +214,9 @@ class TransportTests(unittest.TestCase):
         class Official:
             def exchange(self, tool, arguments, **context):
                 calls.append((tool, arguments))
-                if tool.endswith("get_commit"):
+                if tool.endswith("get_me"):
+                    value = {"login": "fixture-writer"}
+                elif tool.endswith("get_commit"):
                     value = {"sha": arguments["sha"], "html_url": "https://forge.example/acme/tool/commit/" + arguments["sha"]}
                 elif tool.endswith("list_branches"):
                     value = [{"name": "main", "sha": "base-sha", "protected": True},
@@ -223,6 +290,8 @@ class TransportTests(unittest.TestCase):
         class HTTP:
             def open(self, request, timeout):
                 calls.append(request)
+                if request.full_url == "https://api.github.com/user":
+                    return Response({"login": "fixture-writer"})
                 suffix = urlparse(request.full_url).path.split("/acme/tool/", 1)[1]
                 if request.method == "GET":
                     envelope = MCPFixture(fake).exchange("github_fetch", {"url": request.full_url})
@@ -396,7 +465,7 @@ class TransportTests(unittest.TestCase):
         fixture.reject_next(fake, "edit")
         with self.assertRaises(pr.Error) as caught:
             pr.publish_bundle(fixture.bundle, True, fake)
-        self.assertEqual(caught.exception.code, "mutation_rejected")
+        self.assertEqual(caught.exception.code, "upload_uncertain")
         bundle, _, _ = pr.load_bundle(fixture.bundle)
         bindings = fixture.root / "resolved-existing.json"
         pr.write_json(bindings, [{"id": "flow", "sha256": bundle["files"]["assets/flow.svg"],
@@ -518,15 +587,15 @@ class TransportTests(unittest.TestCase):
         fixture.prepare(gh=fake, media=True, draft=True)
         original = fake.execute
         uploads = []
-        def rejected_upload(operation, fields, directory):
+        def rejected_upload(operation, fields, directory, before_write=None):
             if fields.get("attachments"):
                 uploads.append(fields)
                 return pr.WriteResult(False, detail="HTTP 403: attachment rejected", exit_code=1, status_code=403)
-            return original(operation, fields, directory)
+            return original(operation, fields, directory, before_write)
         fake.execute = rejected_upload
         with self.assertRaises(pr.Error) as caught:
             pr.refresh_bundle(fixture.bundle, previous, True, fake)
-        self.assertEqual(caught.exception.code, "mutation_rejected")
+        self.assertEqual(caught.exception.code, "upload_uncertain")
         self.assertEqual(fake.raw[99]["body"], (fixture.bundle / "body.fallback.md").read_text())
         bundle, _, _ = pr.load_bundle(fixture.bundle)
         bindings = fixture.root / "refresh-bindings.json"
@@ -578,3 +647,131 @@ class TransportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OperationRouteTests(unittest.TestCase):
+    required_image = TransportTests.required_image
+
+    def cli(self, forge, fake, attach_create=True, partial=False):
+        from types import SimpleNamespace
+        calls = []
+        def run(args, cwd=None, data=None):
+            calls.append((list(args), data))
+            if args[-1] == "--help":
+                return SimpleNamespace(returncode=0, stdout="--attach" if attach_create or args[1] == "edit" else "", stderr="")
+            if args[0] == "api":
+                endpoint = args[3]
+                value = {"login": "attachment-writer"} if endpoint == "user" else {"sha": "head-sha", "html_url": "https://github.com/acme/tool/commit/head-sha"}
+                return SimpleNamespace(returncode=0, stdout=json.dumps(value), stderr="")
+            result = fake.run(args, cwd)
+            if args[1] == "create" and "--attach" in args:
+                if not partial:
+                    for index, value in enumerate(args):
+                        if value == "--attach":
+                            fake.raw[99]["body"] = fake.raw[99]["body"].replace("](" + args[index + 1] + ")", "](https://github.com/user-attachments/assets/native)")
+                else:
+                    result.returncode, result.stderr = 1, "HTTP 403: attachment unavailable"
+            return result
+        forge.run = run
+        return calls
+
+    def test_mixed_mcp_create_and_cli_attachment_keep_independent_writer_identity(self):
+        fixture, fake, bridge, _ = self.required_image()
+        forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge)
+        calls = self.cli(forge, fake)
+        result = pr.publish_bundle(fixture.bundle, True, forge)
+        self.assertEqual(result["status"], "draft")
+        create = next(arguments for tool, arguments, context in bridge.calls if context.get("write") and tool.endswith("create_pull_request"))
+        self.assertIn("Required image attachment pending", create["body"])
+        self.assertIn("user-attachments/assets/fixture", fake.raw[99]["body"])
+        state = pr.read_json(fixture.bundle / "publication.json")
+        attempts = [event["mutation"] for event in state["events"] if "mutation" in event]
+        self.assertEqual([(item["method"], item["actor"]) for item in attempts], [("mcp", "fixture-writer"), ("cli", "attachment-writer")])
+        self.assertTrue(all(len(item["requestDigest"]) == 64 for item in attempts))
+        self.assertTrue(pr.publish_bundle(fixture.bundle, True, forge)["reused"])
+        self.assertEqual(sum(args[:2] == ["pr", "edit"] and "--attach" in args for args, _ in calls), 1)
+
+    def test_native_create_attachment_partial_effect_is_reconciled_without_duplicate_create(self):
+        for partial in (False, True):
+            with self.subTest(partial=partial):
+                fixture, fake, bridge, _ = self.required_image()
+                forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge, routes={"create": "cli"})
+                calls = self.cli(forge, fake, partial=partial)
+                if not partial:
+                    self.assertEqual(pr.publish_bundle(fixture.bundle, True, forge)["media"], "attached")
+                else:
+                    with self.assertRaises(pr.Error) as failure:
+                        pr.publish_bundle(fixture.bundle, True, forge)
+                    self.assertEqual(failure.exception.code, "upload_incomplete")
+                    state = pr.read_json(fixture.bundle / "publication.json")
+                    self.assertEqual(state["pr"]["number"], 99)
+                    self.assertEqual(state["lastMutation"]["disposition"], "unknown")
+                    with self.assertRaises(pr.Error) as retry:
+                        pr.publish_bundle(fixture.bundle, True, forge)
+                    self.assertEqual(retry.exception.code, "upload_uncertain")
+                    bundle, _, _ = pr.load_bundle(fixture.bundle)
+                    binding = fixture.root / "asset.json"
+                    pr.write_json(binding, [{"id": "screen", "sha256": bundle["files"]["assets/screen.svg"],
+                                            "url": "https://github.com/user-attachments/assets/reconciled",
+                                            "verification": "host-receipt", "receipt": "Previously uploaded image"}])
+                    self.assertEqual(pr.publish_bundle(fixture.bundle, True, forge, media_method="existing", media_bindings=binding)["status"], "draft")
+                self.assertEqual(sum(args[:2] == ["pr", "create"] and "--attach" in args for args, _ in calls), 1)
+                self.assertFalse(any(args[:2] == ["pr", "edit"] and "--attach" in args for args, _ in calls))
+
+    def test_native_attachment_create_recovers_interruption_before_created_record(self):
+        fixture, fake, bridge, _ = self.required_image()
+        forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge, routes={"create": "cli"})
+        calls = self.cli(forge, fake)
+        original = pr.mutation
+        def interrupt(*args, **kwargs):
+            result = original(*args, **kwargs)
+            if args[1] == "create":
+                raise KeyboardInterrupt()
+            return result
+        with mock.patch.object(pr, "mutation", side_effect=interrupt), self.assertRaises(KeyboardInterrupt):
+            pr.publish_bundle(fixture.bundle, True, forge)
+        state = pr.read_json(fixture.bundle / "publication.json")
+        self.assertNotIn("lastBodyHash", state)
+        result = pr.publish_bundle(fixture.bundle, True, forge)
+        self.assertEqual(result["status"], "draft")
+        self.assertEqual(result["media"], "attached_recovered")
+        self.assertEqual(sum(args[:2] == ["pr", "create"] and "--attach" in args for args, _ in calls), 1)
+
+    def test_completed_publication_does_not_probe_unused_body_writer(self):
+        fixture, fake, bridge, forge = self.required_image()
+        calls = self.cli(forge, fake)
+        self.assertEqual(pr.publish_bundle(fixture.bundle, True, forge)["status"], "draft")
+        resumed = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge, routes={"body": "rest"})
+        with mock.patch("forge.RESTTransport.request", side_effect=AssertionError("Completed publication needs no body writer")):
+            self.assertTrue(pr.publish_bundle(fixture.bundle, True, resumed)["reused"])
+
+    def test_explicit_attachment_route_is_not_overridden_by_native_create(self):
+        fixture, fake, bridge, _ = self.required_image()
+        forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge,
+                          routes={"create": "cli", "attach": "rest"})
+        calls = self.cli(forge, fake)
+        with self.assertRaises(pr.Error) as failure:
+            pr.publish_bundle(fixture.bundle, True, forge)
+        self.assertEqual(failure.exception.code, "attachment_capability_unavailable")
+        self.assertFalse(any(args[:2] == ["pr", "create"] for args, _ in calls))
+        self.assertFalse(fake.raw)
+
+    def test_routes_and_capabilities_honor_explicit_exclusion_without_gh_probe(self):
+        from routes import Routes, settings_overrides
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            settings_overrides({}, {"route": ["read=rest"], "read_transport": "mcp"})
+        config = settings_overrides({"transport": "mcp", "mcp_profile": "codex"}, {"no_gh": True, "route": ["body=rest"]})
+        reopened = settings_overrides(config, {"allow_method": ["gh-rest"], "route": ["body=gh-rest"]})
+        self.assertEqual(Routes.from_settings(reopened).for_operation("body").name, "gh-rest")
+        with self.assertRaisesRegex(ValueError, "excluded"):
+            Routes.from_settings(settings_overrides(reopened, {"allow_method": ["gh-rest"], "no_gh": True})).for_operation("body")
+        routes = Routes.from_settings(config)
+        self.assertEqual(routes.for_operation("metadata").name, "mcp")
+        self.assertEqual(routes.for_operation("body").name, "rest")
+        self.assertEqual(routes.for_operation("attach").name, "mcp")
+        forge = pr.GitHub("acme/tool", transport="mcp", profile="codex", exclude_methods=config["exclude_methods"])
+        with mock.patch("subprocess.run", side_effect=AssertionError("Excluded CLI must not run")):
+            report = forge.capabilities()
+        compare = next(item for item in report["operations"] if item["operation"] == "compare")
+        self.assertEqual(next(item for item in compare["methods"] if item["method"] == "mcp")["status"], "unverified")
+        self.assertEqual(next(item for item in compare["methods"] if item["method"] == "gh-graphql")["status"], "unavailable")
