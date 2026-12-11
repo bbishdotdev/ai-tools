@@ -9,7 +9,7 @@ import tempfile
 
 from contracts import ReviewError, canonical
 from artifacts import validate_zip_trees
-from host import command, read_json, write_json
+from host import CommandFailure, command, read_json, write_json
 from reviewer_cli import READ_ONLY_PROMPT, build_command, prepare_files
 from runtime_verification import probe_runtime_worker, validate_runtime_config
 from security import trusted_executable, verify_worker, worker_argv, worker_environment
@@ -178,7 +178,7 @@ def trusted_policy():
     return {path.relative_to(package).as_posix(): body for path, body in files.items()}
 
 
-def run_model(role, schema, work, project, config, data, timeout, capture=None):
+def run_model(role, schema, work, project, config, data, timeout):
     args = build_command(role, schema, work, project, launcher_argv)
     trusted_executable(args[0], project)
     if config.get("worker"):
@@ -188,6 +188,9 @@ def run_model(role, schema, work, project, config, data, timeout, capture=None):
     try:
         return command(args, cwd=work, data=data, timeout=timeout,
                        env=worker_environment(role["cli"]), inherit_env=False)
+    except CommandFailure as error:
+        reason = model_cli.failure_hint(role["cli"], "", error.detail, error.exit_code)
+        raise ReviewError(f"{role['cli'].capitalize()} review command failed: {reason}") from error
     except ReviewError as error:
         reason = model_cli.failure_hint(role["cli"], "", str(error))
         raise ReviewError(f"{role['cli'].capitalize()} review command failed: {reason}") from error
@@ -196,12 +199,11 @@ def run_model(role, schema, work, project, config, data, timeout, capture=None):
 def model_report(role, raw, work):
     if role["cli"] == "codex":
         return read_json(work / "answer.json"), []
-    envelope = json.loads(raw)
-    if not isinstance(envelope, dict):
-        raise ReviewError("Claude returned an unexpected reply. Confirm the saved headless command returns JSON.")
-    if envelope.get("is_error"):
-        raise ReviewError(model_cli.failure_hint("claude", raw.decode(), "", 0))
-    return envelope.get("structured_output"), list(envelope.get("modelUsage", {}))
+    try:
+        reply = model_cli.claude_reply(raw, structured=True)
+    except model_cli.CLIOutputError as error:
+        raise ReviewError(str(error)) from error
+    return reply.value, reply.models
 
 
 def probe_review_role(role, project, config=None):
@@ -235,12 +237,10 @@ def invoke(role, schema, prompt, context, snapshots, config, output, project):
         prepare_files(work, schema, context, trusted_policy())
         write_json(output.with_suffix(".request.json"), {"role": role, "context": context})
         try:
-            raw = run_model(role, schema, work, project, config, prompt + "\n\n" + READ_ONLY_PROMPT, config["timeout_seconds"], capture=output)
+            raw = run_model(role, schema, work, project, config, prompt + "\n\n" + READ_ONLY_PROMPT, config["timeout_seconds"])
             report, observed = model_report(role, raw, work)
             if observed and role["model"] not in observed:
                 raise ReviewError(f"Claude reported different models: {observed}; requested {role['model']}")
-            if report is None:
-                raise ReviewError("Claude did not return structured_output")
             return report
         except (ValueError, OSError) as exc:
             raise ReviewError(f"Invalid {role['cli']} result: {exc}") from exc

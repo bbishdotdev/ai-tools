@@ -5,47 +5,22 @@ from pathlib import Path, PurePosixPath
 import re
 import signal
 import subprocess
+import sys
 from urllib.parse import urlparse
 
 from contracts import ReviewError, canonical, digest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
+from cli_output import command_failure, diagnostic_text
+
 MAX_BYTES = 50 * 1024 * 1024
 
 
-def diagnostic_text(data):
-    text = data.decode(errors="replace")
-    for key, value in os.environ.items():
-        if len(value) >= 8 and re.search(r"(?:TOKEN|SECRET|PASSWORD|API_KEY|ACCESS_KEY|CREDENTIAL)", key, re.IGNORECASE):
-            text = text.replace(value, "[redacted]")
-    return re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*", r"\1[redacted]", text)
-
-
-def command_failure(output, error):
-    output_text = diagnostic_text(output).strip()
-    error_text = diagnostic_text(error).strip()
-    try:
-        envelope = json.loads(output_text)
-        if isinstance(envelope, dict) and (envelope.get("is_error") is True or not error_text):
-            value = envelope.get("error") or envelope.get("errors") or envelope.get("message")
-            if envelope.get("is_error"):
-                value = value or envelope.get("result")
-            if isinstance(value, dict):
-                known_codes = {"rate_limit_error", "overloaded_error", "api_error", "insufficient_quota",
-                               "authentication_error", "permission_error", "invalid_request_error", "not_found_error",
-                               "connection_error", "timeout_error", "econnrefused", "econnreset", "enotfound", "eai_again"}
-                parts = [value["message"]] if isinstance(value.get("message"), str) else []
-                for key in ("type", "code", "status", "status_code"):
-                    item = value.get(key)
-                    if ((key in {"type", "code"} and isinstance(item, str) and item.casefold() in known_codes)
-                            or (key in {"status", "status_code"} and str(item).isdigit() and 100 <= int(item) < 600)):
-                        parts.append(f"{key}: {item}")
-                value = "\n".join(parts) or "The command reported an error without details"
-            if value:
-                return (value if isinstance(value, str) else json.dumps(value))[-2000:]
-    except ValueError:
-        pass
-    detail = error_text or output_text
-    return detail[-2000:] or "No error text was returned"
+class CommandFailure(ReviewError):
+    def __init__(self, executable, exit_code, detail):
+        self.exit_code = exit_code
+        self.detail = detail
+        super().__init__(f"Command failed ({executable}, exit {exit_code}): {detail}")
 
 
 def command(args, cwd=None, data=None, timeout=120, env=None, capture=None, inherit_env=True):
@@ -73,7 +48,7 @@ def command(args, cwd=None, data=None, timeout=120, env=None, capture=None, inhe
     if oversized:
         raise ReviewError(f"Command output exceeds {MAX_BYTES} bytes: {args[0]}")
     if process.returncode:
-        raise ReviewError(f"Command failed ({args[0]}, exit {process.returncode}): {command_failure(output, error)}")
+        raise CommandFailure(args[0], process.returncode, command_failure(output, error))
     return output
 
 
@@ -105,7 +80,7 @@ def parse_pr(url):
 
 
 def pr_metadata(raw):
-    value = {key: raw.get(key) for key in ("number", "title", "body", "state", "draft", "html_url", "merged", "mergeable", "mergeable_state")}
+    value = {key: raw.get(key) for key in ("number", "title", "body", "state", "draft", "html_url", "merged", "mergeable", "mergeable_state", "changed_files", "additions", "deletions")}
     value["body"] = value["body"] or ""
     value["author"] = raw["user"]["login"]
     for side in ("base", "head"):
@@ -157,9 +132,12 @@ class GitHub:
         except (ValueError, UnicodeError) as error:
             raise ReviewError(f"Invalid text in {path} at the pinned target revision") from error
 
-    def state(self):
+    def metadata(self):
+        return pr_metadata(self.api(f"pulls/{self.target['number']}"))
+
+    def state(self, pr=None):
         number = self.target["number"]
-        pr = pr_metadata(self.api(f"pulls/{number}"))
+        pr = self.metadata() if pr is None else pr
         if pr["state"] != "open" or pr.get("merged") or pr.get("mergeable") is False:
             return {"target": self.target, "pr": pr, "open_prs": [], "discussion": {"comments": [], "reviews": [], "inline": []}}
         pulls = self.api("pulls?state=open&per_page=100", pages=True)
@@ -198,7 +176,7 @@ def fetch_snapshot(directory, state, prior_head=None):
     target, pr = state["target"], state["pr"]
     remote = f"https://{target['host']}/{target['repo']}.git"
     for ref in (pr["base"]["sha"], f"refs/pull/{target['number']}/head"):
-        git(repository, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags", remote, ref)
+        git(repository, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags", "--no-auto-maintenance", remote, ref)
     git(repository, "cat-file", "-e", pr["head"]["sha"] + "^{commit}")
     git(repository, "cat-file", "-e", pr["base"]["sha"] + "^{commit}")
     if prior_head:
@@ -206,7 +184,7 @@ def fetch_snapshot(directory, state, prior_head=None):
             git(repository, "cat-file", "-e", prior_head + "^{commit}")
         except ReviewError:
             try:
-                git(repository, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags", remote, prior_head)
+                git(repository, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags", "--no-auto-maintenance", remote, prior_head)
             except ReviewError:
                 prior_head = None
     return repository, prior_head

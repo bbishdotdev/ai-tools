@@ -408,7 +408,8 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual(self.files(), before)
 
     def test_doctor_with_model_helper_can_run_twice_without_mutating_installed_package(self):
-        shutil.copyfile(BSTACK / "shared/model_cli.py", self.capsule / "shared/model_cli.py")
+        for name in ("model_cli.py", "cli_output.py"):
+            shutil.copyfile(BSTACK / "shared" / name, self.capsule / "shared" / name)
         wayfinder = self.capsule / "workspace/wayfinder"
         wayfinder.mkdir(parents=True)
         shutil.copyfile(BSTACK / "workspace/wayfinder/__init__.py", wayfinder / "__init__.py")

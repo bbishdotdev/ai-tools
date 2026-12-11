@@ -116,6 +116,7 @@
     "shared/references/work-adapters.md",
     "shared/workflow.py",
     "shared/model_cli.py",
+    "shared/cli_output.py",
     "shared/session_history.py",
     "shared/adr.py",
     "shared/pr_policy.py",

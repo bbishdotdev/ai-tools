@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import random
 import re
+import shlex
 import sys
 import tempfile
 import uuid
@@ -21,14 +22,14 @@ from artifacts import coverage
 from budget import reserve
 from host import GitHub, changed_paths, diff, fetch_snapshot, git, is_ancestor, materialize, parse_pr, read_json, write_json
 from models import configuration, doctor, invoke, rendered
-from preflight import (MAX_DIFF_BYTES, OPAQUE_EXECUTABLE_MODES, OPAQUE_EXECUTABLE_SUFFIXES,
-                       assess as assess_safety, policy_fingerprint as preflight_policy_fingerprint)
+from preflight import (MAX_DIFF_BYTES, MAX_INPUT_BYTES, OPAQUE_EXECUTABLE_MODES, OPAQUE_EXECUTABLE_SUFFIXES,
+                       assess as assess_safety, plan_preflight, policy_fingerprint as preflight_policy_fingerprint)
 from runtime_verification import run_runtime_verification
 from security import allowed_target, validate_public_report
 from shared import config_digest, context_digest, matching_context, model_state
 
 ROOT = Path(__file__).resolve().parent.parent
-ANALYSIS_VERSION = 5
+ANALYSIS_VERSION = 6
 MAX_REVIEW_PASSES = 3
 
 
@@ -160,7 +161,40 @@ def anonymous_reports(reports, previous, config):
     return anonymous, scrub(candidates, models), aliases
 
 
-def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_number=1, chain=(), config_override=None, force=False):
+def workload(pr, config, changes=None, patch=None, context=None):
+    value = {"head": pr["head"]["sha"], "base": pr["base"]["sha"], "changed_files": pr.get("changed_files"),
+             "additions": pr.get("additions"), "deletions": pr.get("deletions"),
+             "model_call_limit_24h": config["max_model_calls_24h"]}
+    if changes is not None:
+        value["changed_files"] = len(changes)
+    if patch is not None:
+        value["diff_bytes"] = len(patch.encode())
+    if context is not None:
+        value["context_bytes"] = len(canonical(context).encode())
+    lines = sum(pr.get(key) or 0 for key in ("additions", "deletions"))
+    value["large"] = ((value["changed_files"] or 0) > 1000 or lines * 2 > MAX_DIFF_BYTES or
+                      value.get("diff_bytes", 0) > MAX_DIFF_BYTES or value.get("context_bytes", 0) > MAX_INPUT_BYTES)
+    return value
+
+
+def consent_required(project, pr_url, config, fresh, output, assessment, reason=None):
+    config_path = output / "review-config.json"
+    write_json(config_path, config)
+    args = [sys.executable, "-B", str(Path(__file__).resolve()), "run", "--project", str(project), "--pr", pr_url,
+            "--allow-large-pr", assessment["head"], "--config", str(config_path)]
+    if fresh:
+        args.append("--fresh")
+    reason = reason or "This review is large and may take more time and model usage. Review the file, line and byte counts before continuing."
+    reason += " The safety check reads large PRs in separate batches and may miss malicious instructions split between them."
+    outcome = {"status": "consent_required", "run": str(output), "workload": assessment,
+               "reason": reason,
+               "next_step": "Ask the requester whether to proceed, then run: " + shlex.join(args)}
+    write_json(output / "workload.json", outcome)
+    return outcome
+
+
+def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_number=1, chain=(), config_override=None, force=False,
+                allow_large_pr=None, admission=None):
     config = config_override or configuration(project, config_path)
     target = parse_pr(pr_url)
     allowed_target(project, target, config)
@@ -172,28 +206,42 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
         write_json(output / "run.json", {"run_id": run_id, "started_at": now(), "target": target, "config": config, "fresh": fresh})
         try:
             github = GitHub(target)
-            state = github.state()
-            if (state["pr"]["base"]["repo"] or "").lower() != target["repo"].lower():
+            pr = github.metadata()
+            if (pr["base"]["repo"] or "").lower() != target["repo"].lower():
                 raise ReviewError("GitHub returned a PR whose base repository differs from the allowed target")
-            if state["pr"]["state"] != "open" or state["pr"].get("merged"):
+            if pr["state"] != "open" or pr.get("merged"):
                 outcome = {"status": "skipped", "reason": "The pull request is closed or merged"}
                 write_json(output / "preflight.json", outcome)
                 return outcome
-            if state["pr"].get("mergeable") is False:
+            if pr.get("mergeable") is False:
                 outcome = {"status": "deferred", "reason": "Resolve the merge conflicts before reviewing"}
                 write_json(output / "preflight.json", outcome)
                 return outcome
+            assessment = workload(pr, config)
+            revisions = {side: pr[side]["sha"] for side in ("base", "head")}
+            if (allow_large_pr is not None and allow_large_pr != revisions["head"]) or (admission is not None and admission != revisions):
+                return consent_required(project, pr_url, config, fresh, output, assessment,
+                                        "The PR revision changed. Approval for the earlier base/head pair does not apply.")
+            if allow_large_pr is not None:
+                admission = revisions
+            previous = prior_run if force else last_assessment(directory)
+            recent = None if force else last_assessment(directory, "last-assessment.json") or previous
+            reuse_candidate = (not fresh and recent and not recent.get("stale") and recent.get("config_digest") == config_digest(config)
+                               and all(recent["snapshot"]["pr"][side]["sha"] == revisions[side] for side in revisions))
+            if assessment["large"] and admission is None and not reuse_candidate:
+                return consent_required(project, pr_url, config, fresh, output, assessment)
+            state = github.state(pr)
             checks = github.checks(state["pr"]["head"]["sha"])
             core_policy_id, prompts = policy()
             accepted_policy, policy_error = project_policy(github, state["pr"]["base"]["sha"])
             policy_id = digest({"core": core_policy_id, "project": accepted_policy, "project_error": policy_error})
             config_id, context_id = config_digest(config), context_digest(state, checks)
             fingerprint = digest({"context": context_id, "config": config_id, "policy": policy_id})
-            previous = prior_run if force else last_assessment(directory)
-            recent = None if force else last_assessment(directory, "last-assessment.json") or previous
             if not fresh and recent and not recent.get("stale") and recent.get("config_digest") == config_id and recent["policy_digest"] == policy_id and matching_context(recent, state, checks, publication_echoes(directory, recent, state)):
                 write_json(output / "reuse.json", {"run_id": run_id, "reused_run": recent["run_id"], "reason": "Review inputs are unchanged"})
                 return {"status": "reused", "run": str(directory / recent["run_id"]), "verdict": recent["verdict"], "assessment_status": recent["status"]}
+            if assessment["large"] and admission is None:
+                return consent_required(project, pr_url, config, fresh, output, assessment)
             if fresh or (previous and (previous.get("config_digest") != config_id or previous["policy_digest"] != policy_id)):
                 previous = None
             with tempfile.TemporaryDirectory(prefix="bstack-review-snapshot-") as temporary:
@@ -210,22 +258,36 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                     else:
                         scope = {"mode": "delta" if prior_head != head else "context", "reason": "Changed code and affected callers only; assess new context and rebuttals against the evidence", "from": prior_head, "to": head}
                 commits = {"base": scope["from"], "head": head, "target": base}
-                trees, snapshots = {}, {}
-                for side, commit in commits.items():
-                    snapshots[side] = scratch / side
-                    trees[side], _ = materialize(repository, commit, snapshots[side])
                 full_changes = changed_paths(repository, merge_base, head)
                 changes = changed_paths(repository, scope["from"], head)
                 patch = diff(repository, scope["from"], head)
-                if len(changes) > 1000 or len(patch.encode()) > MAX_DIFF_BYTES:
-                    raise ReviewError("PR diff exceeds the review limit of 1000 paths or 640 KiB; split or narrow it before running models")
                 safety_patch = patch if scope["from"] == merge_base else diff(repository, merge_base, head)
-                write_json(output / "budget.json", reserve(root, target, config.get("max_model_calls_24h", 60), calls=1))
+                context = context_for(state, checks, scope, {}, changes, patch, previous)
+                previous_dir = directory / previous["run_id"] if previous and not previous.get("shared_source") else None
+                prior_reports = {role: read_json(previous_dir / (role + ".json")) if previous_dir else None
+                                 for role in ("reviewer_a", "reviewer_b")}
+                assessment = workload(pr, config, full_changes, safety_patch,
+                                      {**context, "project_pr_policy": accepted_policy, "prior_reports": prior_reports})
+                safety_plan = plan_preflight(state, safety_patch, full_changes)
+                assessment["preflight_batches"] = len(safety_plan["batches"])
+                assessment["planned_model_calls"] = len(safety_plan["batches"]) + len(config["roles"]) + 3
+                assessment["large"] = assessment["large"] or len(safety_plan["batches"]) > 1
+                if assessment["large"] and admission is None:
+                    return consent_required(project, pr_url, config, fresh, output, assessment)
+                write_json(output / "workload.json", {"status": "admitted", "workload": assessment, "approval": admission})
+                trees, snapshots, extracted = {}, {}, {}
+                for side, commit in commits.items():
+                    if commit not in extracted:
+                        destination = scratch / side
+                        tree, _ = materialize(repository, commit, destination)
+                        extracted[commit] = tree, destination
+                    trees[side], snapshots[side] = extracted[commit]
+                write_json(output / "budget.json", reserve(root, target, config["max_model_calls_24h"], calls=assessment["planned_model_calls"]))
                 opaque_paths = [path for path in full_changes if path in trees["head"] and
                                 trees["head"][path]["lines"] is None and
                                 (trees["head"][path]["mode"] in OPAQUE_EXECUTABLE_MODES or
                                  Path(path).suffix.lower() in OPAQUE_EXECUTABLE_SUFFIXES)]
-                safety = assess_safety(config, project, state, safety_patch, full_changes, opaque_paths)
+                safety = assess_safety(config, project, state, safety_patch, full_changes, opaque_paths, plan=safety_plan)
                 write_json(output / "preflight.json", safety)
                 if context_digest(github.state(), github.checks(head)) != context_id:
                     raise ReviewError("PR code or discussion changed during security preflight; rerun before reviewing")
@@ -235,7 +297,7 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                               "completed_at": now(), "snapshot": state, "checks": checks,
                               "input_digest": fingerprint, "context_digest": context_id,
                               "config_digest": config_id, "policy_digest": policy_id, "config": config,
-                              "scope": scope, "findings": [], "decisions": [], "verdict": "COMMENT",
+                              "scope": scope, "findings": [], "decisions": [], "verdict": "COMMENT", "large_pr_admission": admission,
                               "evidence_commits": commits, "coverage": {"complete": False, "limits": ["A human needs to inspect the security preflight concerns before automated review"]},
                               "human_review_required": [], "feedback": [], "new_findings": [], "resolved_findings": []}
                     result["digest"] = digest(result)
@@ -244,7 +306,6 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                     return {"status": "partial", "run": str(output), "verdict": "COMMENT", "safety_hold": True,
                             "concerns": len(safety["concerns"]),
                             "next_step": "Automated review stopped. Preview and publish the safety comment if authorized, then tell the requester what needs human inspection."}
-                write_json(output / "reviewer-budget.json", reserve(root, target, config.get("max_model_calls_24h", 60), calls=6))
                 write_json(output / "doctor.json", doctor(config, project, live=True))
                 runtime_result = run_runtime_verification(config.get("runtime_verification"), project, snapshots["head"], trees["head"])
                 write_json(output / "runtime-verification.json", runtime_result)
@@ -261,15 +322,12 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                                 "verified_archives": verified_archives, "project_pr_policy": accepted_policy,
                                 "human_review_required": human_required, "missing_project_standards": missing_standards,
                                 "project_pr_policy_error": policy_error, "runtime_verification": runtime_result})
-                if len(canonical({key: value for key, value in context.items() if key != "tree_index"}).encode()) > 768 * 1024:
-                    raise ReviewError("Review prompt context exceeds 768 KiB; narrow the PR before running models")
                 write_json(output / "snapshot.json", context)
                 context = {key: value for key, value in context.items() if key != "tree_index"}
-                previous_dir = directory / previous["run_id"] if previous and not previous.get("shared_source") else None
                 reports = {}
                 def review_role(role):
                     own = dict(context)
-                    own["own_prior_report"] = read_json(previous_dir / (role + ".json")) if previous_dir else None
+                    own["own_prior_report"] = prior_reports[role]
                     report = invoke(config["roles"][role], REVIEW, prompts["rubric"] + "\n\n" + prompts["reviewer"], own, snapshots, config, output / (role + ".json"), project)
                     validate_review(report, [item["id"] for item in context["prior_findings"]], trees,
                                     [item["id"] for item in context["prior_decisions"]])
@@ -324,7 +382,7 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 previous_complete = read_json(complete_pointer)["run_id"] if complete_pointer.exists() else None
                 result = {"status": "complete" if complete and not stale else "partial", "stale": stale, "stale_exhausted": stale and pass_number == MAX_REVIEW_PASSES,
                           "review_passes": pass_number, "review_chain": [*chain, run_id], "run_id": run_id, "completed_at": now(), "snapshot": state, "checks": checks,
-                          "previous_complete_run_id": previous_complete,
+                          "previous_complete_run_id": previous_complete, "large_pr_admission": admission,
                           "input_digest": fingerprint, "context_digest": context_id, "config_digest": config_id, "policy_digest": policy_id, "config": config, "scope": scope,
                           "findings": findings, "decisions": decisions, "verdict": result_verdict, "evidence_commits": commits, "coverage": coverage_result,
                           "human_review_required": human_required, "runtime_verification": runtime_result,
@@ -356,14 +414,15 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
             raise ReviewError(f"{exc} Evidence: {output}")
 
 
-def review_cycle(project, pr_url, config_path=None, fresh=False, initial=None):
-    outcome = initial or perform_run(project, pr_url, config_path, fresh)
+def review_cycle(project, pr_url, config_path=None, fresh=False, initial=None, allow_large_pr=None):
+    outcome = initial or perform_run(project, pr_url, config_path, fresh, allow_large_pr=allow_large_pr)
     while outcome.get("stale"):
         previous = read_json(Path(outcome["run"]) / "result.json")
         if previous["review_passes"] >= MAX_REVIEW_PASSES:
             break
         outcome = perform_run(project, pr_url, config_path, prior_run=previous if previous["coverage"]["complete"] else None,
-                              pass_number=previous["review_passes"] + 1, chain=previous["review_chain"], config_override=previous["config"], force=True)
+                              pass_number=previous["review_passes"] + 1, chain=previous["review_chain"], config_override=previous["config"], force=True,
+                              admission=previous.get("large_pr_admission"))
     return outcome
 
 
@@ -403,8 +462,8 @@ def refresh_review(project, pr_url, result):
     outcome = review_cycle(project, pr_url, initial=perform_run(
         project, pr_url, None, prior_run=result if result["coverage"]["complete"] else None,
         pass_number=result.get("review_passes", 1) + 1, chain=result.get("review_chain", [result["run_id"]]),
-        config_override=result["config"], force=True))
-    if outcome["status"] in {"skipped", "deferred"}:
+        config_override=result["config"], force=True, admission=result.get("large_pr_admission")))
+    if outcome["status"] in {"skipped", "deferred", "consent_required"}:
         return outcome, None, None
     directory = Path(outcome["run"])
     return outcome, directory, assessed_result(directory)
@@ -470,6 +529,7 @@ def main():
     run_parser.add_argument("--pr", required=True)
     run_parser.add_argument("--config", type=Path)
     run_parser.add_argument("--fresh", action="store_true")
+    run_parser.add_argument("--allow-large-pr", metavar="HEAD", help="Allow the reported workload for this exact PR head; keep the current base pinned during this invocation")
     publish_parser = sub.add_parser("publish")
     publish_parser.add_argument("--run", type=Path, required=True)
     publish_parser.add_argument("--write", action="store_true")
@@ -484,7 +544,7 @@ def main():
         if args.command == "doctor":
             result = doctor(configuration(project, args.config), project, args.live)
         elif args.command == "run":
-            result = review_cycle(project, args.pr, args.config, args.fresh)
+            result = review_cycle(project, args.pr, args.config, args.fresh, allow_large_pr=args.allow_large_pr)
         else:
             result = publish(project, args.run, args.write)
         print(json.dumps(result, indent=2))

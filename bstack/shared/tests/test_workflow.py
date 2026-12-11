@@ -256,6 +256,7 @@ class WorkflowTests(unittest.TestCase):
         (bundle / "shared").mkdir(parents=True)
         shutil.copyfile(HELPER, bundle / "shared/workflow.py")
         shutil.copyfile(BSTACK / "shared/model_cli.py", bundle / "shared/model_cli.py")
+        shutil.copyfile(BSTACK / "shared/cli_output.py", bundle / "shared/cli_output.py")
         shutil.copytree(BSTACK / "workspace/wayfinder", bundle / "workspace/wayfinder", ignore=shutil.ignore_patterns("__pycache__"))
         before = self.snapshot(self.base)
         result = self.run_check(helper=bundle / "shared/workflow.py")
