@@ -44,12 +44,12 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             request = json.loads(path.read_text())
             response = {"id": request["id"], "tool": request["tool"], "arguments": request["arguments"],
-                        "call_id": "host-observed-1", "result": {"body": "z" * 400000}}
+                        "call_id": None, "result": {"body": "z" * 400000}}
             Path(frame["response_file"]).write_text(json.dumps(response))
             signal = {"kind": "response", "id": request["id"], "file": frame["response_file"]}
             os.write(master, (json.dumps(signal) + "\n").encode())
             result = self.line(master)
-            self.assertEqual(json.loads(Path(result["file"]).read_text()), {"length": 400000})
+            self.assertEqual(json.loads(Path(result["file"]).read_text()), {"length": 400000, "hostBridge": {"nativeVerifiedWrites": 0, "workflowVerifiedWrites": 0}})
             self.assertEqual(child.wait(timeout=5), 0)
             self.assertEqual(termios.tcgetattr(slave), before)
             self.assertFalse(path.exists())
