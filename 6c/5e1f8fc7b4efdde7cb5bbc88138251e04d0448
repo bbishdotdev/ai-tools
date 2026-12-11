@@ -1,0 +1,19 @@
+bstack/github/tests/test_pr.py
+  s_c3b71504dbe57a::t_708048f49be03e 4,171-183,287-293,296-369,561-625,635-647
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6c5e1f8fc7b4efdde7cb5bbc88138251e04d0448",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
