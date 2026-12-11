@@ -199,6 +199,16 @@ class PullRequestGuardTests(unittest.TestCase):
                 result = self.run_mcp("codex", fixture.root, request["tool"], request["arguments"])
                 self.assertEqual(result.returncode, 2)
 
+    def test_live_helper_reservation_does_not_depend_on_its_reported_pid(self):
+        fixture, _, frame, request = self.pending_bridge(server="team-github")
+        pending = Path(frame["file"]).with_name("pending.json")
+        value = json.loads(pending.read_text())
+        value["pid"] = 2 ** 30
+        pending.write_text(json.dumps(value))
+        result = self.run_mcp("codex", fixture.root, request["tool"], request["arguments"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(pending.read_text())["reserved"], {"call_id": "native-call", "host": "codex"})
+
     def test_github_mcp_preserves_other_operations(self):
         cases = (
             ("mcp__github__update_pull_request", {"title": "Updated title", "state": "closed"}),
