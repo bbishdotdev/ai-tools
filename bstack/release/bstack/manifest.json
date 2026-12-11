@@ -1152,9 +1152,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/INSTRUCTIONS.md",
-      "sha256": "61154a0d0f5a369c2ffac0cca239bb8467d1a71c59afb4a20978e629a0c2163c",
+      "sha256": "1aa2c1f3088f77cd0722b964d68522c37410e540b25f435edd9751a9d5929111",
       "source": "bstack/engineering/review-pr/SKILL.md",
-      "source_sha256": "a1b3a64fb1d116dafab4b7ffeeb1bb82e75f7ee3c0705e46915ee04465f52a06",
+      "source_sha256": "7e83f8f949758124fe25edaf845c024c1b69b9d28ce0062126efaa3cb7bd291a",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1272,9 +1272,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/review.py",
-      "sha256": "6e9e3e8ae63c7e6e36fc69be15bcfa31060749887a12c34b51d470e2f85ecc27",
+      "sha256": "cbe51f1ae82161bd0626448087001ad0f05512d7f1c3c7dc0025b85d95ff0ec3",
       "source": "bstack/engineering/review-pr/scripts/review.py",
-      "source_sha256": "6e9e3e8ae63c7e6e36fc69be15bcfa31060749887a12c34b51d470e2f85ecc27",
+      "source_sha256": "cbe51f1ae82161bd0626448087001ad0f05512d7f1c3c7dc0025b85d95ff0ec3",
       "transforms": []
     },
     {
