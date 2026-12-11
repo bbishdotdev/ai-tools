@@ -39,20 +39,22 @@ def command_failure(output, error):
             value = envelope.get("error") or envelope.get("errors") or envelope.get("message")
             if envelope.get("is_error") is True:
                 value = value or envelope.get("result")
-            if isinstance(value, dict):
-                known_codes = {"rate_limit_error", "overloaded_error", "api_error", "insufficient_quota",
-                               "authentication_error", "permission_error", "invalid_request_error", "not_found_error",
-                               "connection_error", "timeout_error", "econnrefused", "econnreset", "enotfound", "eai_again"}
-                parts = []
-                for key in ("type", "code", "status", "status_code"):
-                    item = value.get(key)
-                    if ((key in {"type", "code"} and isinstance(item, str) and item.casefold() in known_codes)
-                            or (key in {"status", "status_code"} and str(item).isdigit() and 100 <= int(item) < 600)):
-                        parts.append(f"{key}: {item}")
-                if isinstance(value.get("message"), str):
-                    parts.append(value["message"])
-                value = "\n".join(parts)
-            detail = value if isinstance(value, str) and value.strip() else error_text
+            known_codes = {"rate_limit_error", "overloaded_error", "api_error", "insufficient_quota",
+                           "authentication_error", "permission_error", "invalid_request_error", "not_found_error",
+                           "connection_error", "timeout_error", "econnrefused", "econnreset", "enotfound", "eai_again"}
+            parts, messages = [], []
+            for item in value if isinstance(value, list) else [value]:
+                if isinstance(item, str):
+                    messages.append(item)
+                elif isinstance(item, dict):
+                    for key in ("type", "code", "status", "status_code"):
+                        field = item.get(key)
+                        if ((key in {"type", "code"} and isinstance(field, str) and field.casefold() in known_codes)
+                                or (key in {"status", "status_code"} and re.fullmatch(r"[1-5][0-9]{2}", str(field)))):
+                            parts.append(f"{key}: {field}")
+                    if isinstance(item.get("message"), str):
+                        messages.append(item["message"])
+            detail = "\n".join([*parts, *messages]).strip() or error_text
         elif not error_text.strip():
             detail = ""
     except ValueError:

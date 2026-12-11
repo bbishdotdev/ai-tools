@@ -1766,9 +1766,9 @@
     {
       "mode": 420,
       "path": "scripts/bstack.py",
-      "sha256": "be25e2c5afd0dbd7a8f50fc36ee01f7ad29956eb2bc58a87e7506b9d29fd6efc",
+      "sha256": "3ebc01ef33cd0be111454f2b04a7787dbc0ebfc84163db4849e136c8f19ef4a5",
       "source": "bstack/package/runtime.py",
-      "source_sha256": "be25e2c5afd0dbd7a8f50fc36ee01f7ad29956eb2bc58a87e7506b9d29fd6efc",
+      "source_sha256": "3ebc01ef33cd0be111454f2b04a7787dbc0ebfc84163db4849e136c8f19ef4a5",
       "transforms": []
     },
     {
@@ -2091,9 +2091,9 @@
     {
       "mode": 420,
       "path": "shared/cli_output.py",
-      "sha256": "0c4de8cb04322b3d64071b969aab6a3e18c213096595ae9b5838bdffd323320b",
+      "sha256": "6c30366e148a8e56dc4283402f81d078014ae2b0f05d018c1e9b0f5e0ddac8d3",
       "source": "bstack/shared/cli_output.py",
-      "source_sha256": "0c4de8cb04322b3d64071b969aab6a3e18c213096595ae9b5838bdffd323320b",
+      "source_sha256": "6c30366e148a8e56dc4283402f81d078014ae2b0f05d018c1e9b0f5e0ddac8d3",
       "transforms": []
     },
     {
@@ -2489,9 +2489,9 @@
     {
       "mode": 420,
       "path": "shared/verify-bstack/scripts/fallback.py",
-      "sha256": "9f22779c53fe717d4fd3d3731aa520be836ae67085f3b74b55d5d400cd8175a3",
+      "sha256": "c2d5a6926470908f5dfb6f4aa89eac88ebe8f08678667d736846472a5736e9d3",
       "source": "bstack/shared/skills/verify-bstack/scripts/fallback.py",
-      "source_sha256": "9f22779c53fe717d4fd3d3731aa520be836ae67085f3b74b55d5d400cd8175a3",
+      "source_sha256": "c2d5a6926470908f5dfb6f4aa89eac88ebe8f08678667d736846472a5736e9d3",
       "transforms": []
     },
     {
