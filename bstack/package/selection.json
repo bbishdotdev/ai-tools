@@ -121,12 +121,15 @@
     "shared/adr.py",
     "shared/pr_policy.py",
     "shared/github/pr_guard.py",
+    "shared/github/bridge.py",
     "shared/github/attribution.py",
     "shared/github/attribution_hosts.py",
     "workspace/cli.py",
     "workspace/README.md",
     "workspace/OPERATIONS.md",
     "github/pr.py",
+    "github/forge.py",
+    "github/media.py",
     "github/pull_request_template.md"
   ],
   "implicit_skills": [
