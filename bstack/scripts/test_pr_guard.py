@@ -59,6 +59,41 @@ class PullRequestGuardTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             self.assertEqual(json.loads(result.stdout), {"permission": "allow"})
 
+    def test_github_mcp_publication_is_redirected(self):
+        cases = (
+            ("create_pull_request", {"title": "Update behavior", "head": "feature", "base": "main"}),
+            ("create_pull_request", {"draft": True, "body": "Prepared with fixture-model"}),
+            ("update_pull_request", {"pullNumber": 42, "body": "Updated description"}),
+            ("update_pull_request", {"pullNumber": 42, "body": ""}),
+        )
+        for host in ("codex", "claude"):
+            for tool, arguments in cases:
+                with self.subTest(host=host, tool=tool, arguments=arguments):
+                    payload = {"hook_event_name": "PreToolUse", "tool_name": "mcp__github__" + tool,
+                               "tool_input": {"owner": "owner", "repo": "repo", **arguments}}
+                    result = subprocess.run([sys.executable, "-B", str(GUARD), "--host", host],
+                                            input=json.dumps(payload), text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn("to-pr", result.stderr)
+
+    def test_github_mcp_preserves_other_operations(self):
+        cases = (
+            ("mcp__github__update_pull_request", {"title": "Updated title", "state": "closed"}),
+            ("mcp__github__pull_request_read", {"method": "get"}),
+            ("mcp__github__add_issue_comment", {"body": "Comment"}),
+            ("mcp__github__pull_request_review_write", {"method": "create", "body": "Review"}),
+            ("mcp__github__update_pull_request_branch", {}),
+            ("mcp__other__create_pull_request", {"body": "Other service"}),
+            ("mcp__github__create_pull_request_extra", {"body": "Other tool"}),
+        )
+        for host in ("codex", "claude"):
+            for tool, arguments in cases:
+                with self.subTest(host=host, tool=tool):
+                    payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": arguments}
+                    result = subprocess.run([sys.executable, "-B", str(GUARD), "--host", host],
+                                            input=json.dumps(payload), text=True, capture_output=True)
+                    self.assertEqual((result.returncode, json.loads(result.stdout)), (0, {}))
+
     def test_copilot_json_arguments_are_denied_and_recorded_without_command_text(self):
         with tempfile.TemporaryDirectory() as directory:
             payload = {"toolName": "bash", "toolArgs": json.dumps({"command": "gh pr create --title private-title"})}
