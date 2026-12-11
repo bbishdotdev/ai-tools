@@ -6,6 +6,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 from urllib.parse import urlparse
 
 from contracts import ReviewError, canonical, digest
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
 from cli_output import command_failure, diagnostic_text
 
 MAX_BYTES = 50 * 1024 * 1024
+GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 
 
 class CommandFailure(ReviewError):
@@ -164,9 +166,12 @@ class GitHub:
                 "statuses": [{key: item.get(key) for key in ("context", "state", "description", "target_url")} for item in status.get("statuses", [])]}
 
 
+def git_command(repo, *args):
+    return ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.attributesFile=/dev/null", "-C", str(repo), *args]
+
+
 def git(repo, *args):
-    return command(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.attributesFile=/dev/null", "-C", str(repo), *args],
-                   env={"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
+    return command(git_command(repo, *args), env=GIT_ENV)
 
 
 def fetch_snapshot(directory, state, prior_head=None):
@@ -190,15 +195,54 @@ def fetch_snapshot(directory, state, prior_head=None):
     return repository, prior_head
 
 
+def snapshot_blobs(repository, blobs):
+    if not blobs:
+        return
+    expected = sum(len(f"{sha} blob {size}\n".encode()) + size + 1 for _, _, sha, size in blobs)
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
+        try:
+            process = subprocess.Popen(git_command(repository, "cat-file", "--batch"), stdin=subprocess.PIPE,
+                                       stdout=output, stderr=errors, start_new_session=True, env={**os.environ, **GIT_ENV})
+        except FileNotFoundError:
+            raise ReviewError("Required executable not found: git")
+        try:
+            process.communicate("".join(sha + "\n" for _, _, sha, _ in blobs).encode(), timeout=120)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            raise ReviewError("Command timed out after 120s: git")
+        except BaseException:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+            raise
+        if errors.tell() > MAX_BYTES:
+            raise ReviewError(f"Command output exceeds {MAX_BYTES} bytes: git")
+        errors.seek(0)
+        if process.returncode:
+            raise CommandFailure("git", process.returncode, command_failure(b"", errors.read(MAX_BYTES)))
+        if output.tell() != expected:
+            raise ReviewError("Git returned an incomplete or oversized snapshot batch")
+        output.seek(0)
+        for name, mode, sha, size in blobs:
+            header = f"{sha} blob {size}\n".encode()
+            if output.read(len(header)) != header:
+                raise ReviewError("Git returned an unexpected snapshot object")
+            data = output.read(size)
+            if len(data) != size or output.read(1) != b"\n":
+                raise ReviewError("Git returned an incomplete snapshot object")
+            yield name, mode, sha, data
+
+
 def materialize(repository, commit, destination):
     destination.mkdir(parents=True)
-    entries = git(repository, "ls-tree", "-rz", "--full-tree", commit).split(b"\0")
-    index, limits, total = {}, [], 0
+    entries = git(repository, "ls-tree", "-rlz", "--full-tree", commit).split(b"\0")
+    index, limits, blobs, total = {}, [], [], 0
     for entry in entries:
         if not entry:
             continue
         header, raw_path = entry.split(b"\t", 1)
-        mode, kind, sha = header.decode().split()
+        mode, kind, sha, size = header.decode().split()
         try:
             name = raw_path.decode("utf-8")
         except UnicodeError:
@@ -209,10 +253,16 @@ def materialize(repository, commit, destination):
         if kind != "blob" or mode == "120000":
             index[name] = {"mode": mode, "sha": sha, "lines": None}
             continue
-        data = git(repository, "cat-file", "blob", sha)
-        total += len(data)
+        if not size.isdecimal():
+            raise ReviewError("Cannot read snapshot blob size")
+        size = int(size)
+        if size > MAX_BYTES:
+            raise ReviewError(f"Command output exceeds {MAX_BYTES} bytes: git")
+        total += size
         if total > 250 * 1024 * 1024:
             raise ReviewError("Snapshot exceeds 250 MiB; narrow the review before running")
+        blobs.append((name, mode, sha, size))
+    for name, mode, sha, data in snapshot_blobs(repository, blobs):
         target = destination / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)

@@ -70,6 +70,13 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewError, "Snapshot exceeds 250 MiB"):
             host.materialize(self.repository, oversized, self.root / "oversized")
 
+    def test_missing_blob_reports_a_snapshot_failure(self):
+        tree = self.tree([("missing", "100644", b"missing content\n")])
+        sha = self.git("rev-parse", tree + ":missing").decode().strip()
+        (self.repository / "objects" / sha[:2] / sha[2:]).unlink()
+        with self.assertRaisesRegex(ReviewError, "snapshot blob size"):
+            host.materialize(self.repository, tree, self.root / "snapshot")
+
 
 if __name__ == "__main__":
     unittest.main()
