@@ -347,6 +347,29 @@ class ReviewContractTests(unittest.TestCase):
 
 
 class ReviewLifecycleTests(unittest.TestCase):
+    def test_snapshot_fetches_finish_without_automatic_maintenance(self):
+        from host import fetch_snapshot, git
+        prior_head = self.git("commit-tree", self.base + "^{tree}", "-m", "previous head").strip()
+        trace = self.home / "git-trace.jsonl"
+        settings = {"fetch.unpackLimit": "1", "maintenance.autoDetach": "true", "maintenance.gc.enabled": "false",
+                    "maintenance.incremental-repack.enabled": "true", "maintenance.incremental-repack.auto": "-1"}
+        env = {**self.env, "GIT_TRACE2_EVENT": str(trace), "GIT_CONFIG_COUNT": str(len(settings))}
+        for index, (key, value) in enumerate(settings.items()):
+            env[f"GIT_CONFIG_KEY_{index}"] = key
+            env[f"GIT_CONFIG_VALUE_{index}"] = value
+        state = {**self.state, "target": {"host": "github.com", "repo": "example/project", "number": 1}}
+        with patch.dict(os.environ, env), tempfile.TemporaryDirectory(dir=self.home) as temporary:
+            repository, previous = fetch_snapshot(Path(temporary), state, prior_head)
+            self.assertEqual(previous, prior_head)
+            self.assertEqual(git(repository, "show", self.head + ":service.py").decode(), "def read_record(user):\n    return record\n")
+            for commit in (self.base, prior_head):
+                self.assertEqual(git(repository, "show", commit + ":service.py").decode(), "def read_record(user):\n    return None\n")
+            events = [json.loads(line) for line in trace.read_text().splitlines()]
+            maintenance = [event["argv"] for event in events if event["event"] == "child_start"
+                           and any(arg in {"maintenance", "gc"} for arg in event["argv"])]
+            self.assertEqual(maintenance, [])
+        self.assertFalse(Path(temporary).exists())
+
     def test_large_review_warns_before_expensive_work_and_requires_current_head_permission(self):
         (self.repo / "service.py").write_text("x\n" * 10000)
         self.git("commit", "-qam", "many short lines")
