@@ -1,0 +1,32 @@
+bstack/release/bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_3818a4127d76a1 9,18,169-172,174,198-236,239-240,245,256-261,264-265
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_3818a4127d76a1 1203,1205,1243,1245
+bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_221f352ccb4c3b 256-257
+  s_c3b71504dbe57a::t_f4e5c612aad86c 9,18,169-172,174,198-236,239-240,245,258-261,264-265
+bstack/github/tests/test_snapshots.py
+  s_c3b71504dbe57a::t_221f352ccb4c3b 73-79
+bstack/CHANGELOG.md
+  s_c3b71504dbe57a::t_3243e595fe04a7 7-8
+bstack/release/bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_3818a4127d76a1 5
+bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_3243e595fe04a7 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "57e59e62c3813ee59b6fc81ea81c1286ae61bbf5",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
