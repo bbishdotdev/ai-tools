@@ -414,7 +414,7 @@ class ReviewGitHub:
             self._mcp(tool[len(prefix):], args, operation="review_action", write=True,
                               review={"directory": directory, "action_id": item["id"]})
             if item["kind"] == "reaction":
-                receipt = self.reaction_present(item, self.actor())
+                receipt = self.reaction_present(item, journal["actor"])
                 if receipt is None:
                     raise ReviewError("GitHub did not return the written reaction")
                 return receipt

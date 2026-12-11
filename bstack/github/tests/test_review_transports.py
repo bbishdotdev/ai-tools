@@ -39,6 +39,8 @@ class MCPReviewTests(unittest.TestCase):
         self.predispatch = None
         self.bad_receipt = None
         self.reactions = {}
+        self.account = "reviewer"
+        self.reaction_account = None
 
     def response(self, request):
         tool, args = request["tool"], request["arguments"]
@@ -60,7 +62,9 @@ class MCPReviewTests(unittest.TestCase):
             if self.reject:
                 return {"isError": True, "content": [{"type": "text", "text": self.reject}]}
             if "add_reaction" in tool:
-                item = {"id": 1, "content": "+1", "user": {"login": "reviewer"}}
+                if self.reaction_account:
+                    self.account = self.reaction_account
+                item = {"id": 1, "content": "+1", "user": {"login": self.account}}
                 self.reactions.setdefault(args["comment_id"], []).append(item)
                 return {"structuredContent": item}
             if "add_review_to_pr" in tool or "pull_request_review_write" in tool:
@@ -86,7 +90,7 @@ class MCPReviewTests(unittest.TestCase):
                 return {"isError": True, "content": [{"type": "text", "text": "Connection closed after response"}]}
             return {"structuredContent": value}
         if tool.endswith("get_user_login") or tool.endswith("get_me"):
-            value = {"login": "reviewer", "id": 42}
+            value = {"login": self.account, "id": 42}
         elif tool.endswith("fetch_file"):
             content = subprocess.run([self.real_git, "-C", str(self.repo), "show", args["ref"] + ":" + args["path"]], capture_output=True)
             if content.returncode:
@@ -266,8 +270,20 @@ class MCPReviewTests(unittest.TestCase):
                 outcome = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", "--fresh")
                 preview = self.bridge_cli("publish", "--run", outcome["run"])
                 self.assertEqual([action["kind"] for action in preview["actions"]], ["reaction" if profile == "codex" else "comment"])
+                if profile == "codex":
+                    self.reaction_account = "another-account"
+                    failed = self.bridge_cli("publish", "--run", outcome["run"], "--write", success=False)
+                    self.assertIn("uncertain", failed["error"])
+                    journal = json.loads((Path(outcome["run"]) / "publication.json").read_text())
+                    self.assertEqual(journal["actor"], "reviewer")
+                    self.assertEqual(journal["actions"][0]["status"], "uncertain")
+                    self.account = "reviewer"
+                    self.bridge_cli("publish", "--run", outcome["run"], "--write", success=False)
+                    self.assertEqual(len(self.reactions[10]), 1)
+                    self.reactions[10].append({"id": 2, "content": "+1", "user": {"login": "reviewer"}})
                 posted = self.bridge_cli("publish", "--run", outcome["run"], "--write")
-                self.assertEqual(posted["status"], "published")
+                self.assertEqual(posted["status"], "already_published" if profile == "codex" else "published")
+                self.assertEqual(self.native_reservations, 1)
                 self.assertEqual(self.bridge_cli("publish", "--run", outcome["run"], "--write")["status"], "already_published")
                 if profile == "github":
                     self.assertIn("#issuecomment-10", json.loads((self.home / "state.json").read_text())["comments"][-1]["body"])
