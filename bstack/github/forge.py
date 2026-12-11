@@ -121,7 +121,12 @@ class RESTTransport:
         status, raw = self.request(method, suffix, data)
         if status >= 300:
             return WriteResult(False, detail=f"HTTP {status}: {command_failure(raw, '')}", status_code=status)
-        value = json.loads(raw)
+        try:
+            value = json.loads(raw)
+            if not isinstance(value, dict):
+                raise ValueError("Expected an object")
+        except ValueError as error:
+            raise TransportError("transport_uncertain", "REST write returned no valid JSON receipt; reconcile its effect before retrying") from error
         return WriteResult(True, output=value.get("html_url", ""), status_code=status)
 
     def supports(self, operation):
@@ -187,6 +192,8 @@ class MCPTransport:
             return paginated(lambda path: self.read(path), suffix)
         context = {"operation": "read", "write": False}
         if self.profile == "codex":
+            if suffix.startswith("git/ref/heads/"):
+                suffix = suffix.replace("%2F", "/")
             return self.call("fetch", {"url": f"https://api.github.com/repos/{self.repo}/{suffix}"}, **context)
         parts = urlparse(suffix)
         query = parse_qs(parts.query)
@@ -201,7 +208,7 @@ class MCPTransport:
                     raise TransportError("github_read_failed", "Expected complete branch metadata from MCP")
                 branch = next((item for item in branches if item.get("name") == ref), None)
                 if branch:
-                    return {"ref": "refs/heads/" + ref, "object": {"sha": branch["commit"]["sha"]}}
+                    return {"ref": "refs/heads/" + ref, "object": {"sha": branch["sha"]}}
                 if len(branches) < 100:
                     break
             raise TransportError("unsupported_target", "The configured MCP connection did not return this pushed branch")
@@ -210,7 +217,10 @@ class MCPTransport:
         arguments.update(page=int(query.get("page", [1])[0]), perPage=int(query.get("per_page", [100])[0]))
         if parts.path == "pulls":
             value = self.call("list_pull_requests", {**arguments, "state": "open"}, **context)
-            return value.get("pull_requests") if isinstance(value, dict) else value
+            values = value.get("pull_requests") if isinstance(value, dict) else value
+            if not isinstance(values, list):
+                raise TransportError("github_read_failed", "Expected the official MCP pull request list")
+            return [{"body": "", **item} for item in values]
         match = re.fullmatch(r"pulls/(\d+)(/files)?", parts.path)
         if not match:
             raise TransportError("unsupported_capability", "MCP binding does not support this read operation")
@@ -218,7 +228,7 @@ class MCPTransport:
         value = self.call("pull_request_read", arguments, **context)
         if match[2]:
             return value.get("files") if isinstance(value, dict) else value
-        return value
+        return {"body": "", **value}
 
     def write(self, operation, fields, directory):
         if fields.get("attachments"):

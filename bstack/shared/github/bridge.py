@@ -77,12 +77,15 @@ def valid_publication(request):
     bundle = read_payload(directory / "bundle.json")
     state = read_payload(directory / "publication.json")
     binding = request["binding"]
-    if binding["repo"] != bundle["repo"] or binding["host"] != bundle["host"]:
+    if (binding["repo"] != bundle["repo"] or binding["host"] != bundle["host"]
+            or binding["profile"] not in {"github", "codex"}):
         return False
     codex = binding["profile"] == "codex"
     owner, repo = bundle["repo"].split("/")
     expected = {"repository_full_name": bundle["repo"]} if codex else {"owner": owner, "repo": repo}
     operation = request["operation"]
+    if operation == "ready" and bundle["retainDraft"]:
+        return False
     if operation in {"create", "body"}:
         body_file = directory / request["body_file"]
         if str(body_file.relative_to(directory)) not in request["bundle"]["files"]:
@@ -127,6 +130,21 @@ def pending_tool(project, tool):
     return False
 
 
+
+def active_bridge(directory):
+    path = directory / ".alive.lock"
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        with path.open("r") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            return False
+    except OSError:
+        return False
+
 def authorize_pending(project, tool, arguments, call_id, host):
     if not isinstance(call_id, str) or not call_id or not isinstance(arguments, dict):
         return False
@@ -139,8 +157,8 @@ def authorize_pending(project, tool, arguments, call_id, host):
             request = read_payload(pending)
             if (request.get("write") and request.get("tool") == tool and request.get("arguments") == arguments
                     and request.get("expires", 0) > time.time() and pending.parent.resolve().is_relative_to(root)):
-                os.kill(request["pid"], 0)
-                matches.append(pending)
+                if active_bridge(pending.parent):
+                    matches.append(pending)
         except (OSError, ValueError, KeyError, TypeError):
             continue
     if len(matches) != 1:
@@ -150,11 +168,11 @@ def authorize_pending(project, tool, arguments, call_id, host):
         if pending.parent.is_symlink() or (pending.parent / ".dispatch.lock").is_symlink():
             return False
         with (pending.parent / ".dispatch.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             request = read_payload(pending)
             if (request.get("reserved") or request.get("expires", 0) <= time.time()
                     or request["tool"] != tool or request["arguments"] != arguments
-                    or not valid_publication(request)):
+                    or not active_bridge(pending.parent) or not valid_publication(request)):
                 return False
             request["reserved"] = {"call_id": call_id, "host": host}
             atomic_json(pending, request)
@@ -169,6 +187,8 @@ class HostBridge:
         self.timeout = timeout
         self.sequence = 0
         self.total_bytes = 0
+        self.native_writes = 0
+        self.workflow_writes = 0
         self.run_id = uuid.uuid4().hex
         root = Path(project).resolve() / ".bstack/publication/bridges"
         if any(path.is_symlink() for path in (root, root.parent, root.parent.parent)):
@@ -176,6 +196,8 @@ class HostBridge:
         self.directory = root / self.run_id
         self.directory.mkdir(parents=True, mode=0o700)
         root.chmod(0o700)
+        self.lifetime = os.open(self.directory / ".alive.lock", os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+        fcntl.flock(self.lifetime, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.terminal = None
         if self.stdin.isatty():
             self.terminal = termios.tcgetattr(self.stdin.fileno())
@@ -185,6 +207,9 @@ class HostBridge:
 
     def close(self):
         (self.directory / "pending.json").unlink(missing_ok=True)
+        if self.lifetime is not None:
+            os.close(self.lifetime)
+            self.lifetime = None
         if self.terminal is not None:
             termios.tcsetattr(self.stdin.fileno(), termios.TCSANOW, self.terminal)
             self.terminal = None
@@ -226,14 +251,18 @@ class HostBridge:
             response = read_payload(response_file)
             if (set(response) != {"id", "tool", "arguments", "call_id", "result"} or response["id"] != identity
                     or response["tool"] != tool or response["arguments"] != arguments
-                    or not isinstance(response["call_id"], str) or not response["call_id"]):
+                    or response["call_id"] is not None and (not isinstance(response["call_id"], str) or not response["call_id"])):
                 raise BridgeError("Host receipt does not match the dispatched tool and arguments")
             if write:
                 pending = read_payload(self.directory / "pending.json")
                 if not intact_identity(pending["bundle"]):
                     raise BridgeError("Prepared publication changed while the host call was pending")
-                if pending.get("reserved") and pending["reserved"]["call_id"] != response["call_id"]:
-                    raise BridgeError("Host receipt does not match the reserved native call")
+                if pending.get("reserved"):
+                    if pending["reserved"]["call_id"] != response["call_id"]:
+                        raise BridgeError("Host receipt does not match the reserved native call")
+                    self.native_writes += 1
+                else:
+                    self.workflow_writes += 1
             return response["result"]
         finally:
             (self.directory / "pending.json").unlink(missing_ok=True)
@@ -241,6 +270,8 @@ class HostBridge:
             response_file.unlink(missing_ok=True)
 
     def finish(self, result):
+        result = {**result, "hostBridge": {"nativeVerifiedWrites": self.native_writes,
+                                            "workflowVerifiedWrites": self.workflow_writes}}
         path = self.directory / "result.json"
         atomic_json(path, result)
         self.frame({"kind": "result", "file": str(path)})

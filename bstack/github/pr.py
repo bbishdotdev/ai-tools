@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/github"))
 from attribution import resolve as resolve_attribution
 from cli_output import command_failure
 from bridge import BridgeError, HostBridge
-from media import MediaError, resolve as resolve_media
+from media import MediaError, resolve as resolve_media, validate_binding
 from forge import CLITransport, MCPTransport, RESTTransport, TransportError, WriteResult
 
 VERSION = 1
@@ -170,7 +170,12 @@ class GitHub:
 
     def checked_metadata(self, value):
         if (not isinstance(value, dict) or not {"body", "draft", "head", "base", "updated_at"}.issubset(value)
-                or type(value["draft"]) is not bool or not isinstance(value["body"], (str, type(None)))):
+                or type(value["draft"]) is not bool or not isinstance(value["body"], (str, type(None)))
+                or type(value.get("number")) is not int or value["number"] < 1
+                or not isinstance(value.get("title"), str) or value.get("state") not in {"open", "closed"}
+                or not isinstance(value["updated_at"], str) or not value["updated_at"]
+                or any(not isinstance(value[role], dict) or any(not isinstance(value[role].get(key), str)
+                       or not value[role][key] for key in ("ref", "sha")) for role in ("head", "base"))):
             fail("github_read_failed", "Publication requires complete PR body, revision, draft and timestamp metadata")
         from urllib.parse import urlparse
         if urlparse(value.get("html_url", "")).hostname != self.host:
@@ -568,7 +573,12 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
     if not read_json(directory / "media.json"):
         return
     if state.get("mediaMethod") and state["mediaMethod"] != method:
-        fail("media_method_changed", "This bundle already selected a media method; reconcile it before changing methods")
+        rejected = state.get("lastMutation", {}).get("disposition") == "rejected"
+        resolving = method == "existing" and bindings_path is not None
+        if (state.get("assetPending") or state.get("mediaAttempted") and not state.get("mediaDone")) and not (rejected or resolving):
+            fail("media_method_changed", "Reconcile the outstanding upload with verified URL bindings before selecting another method")
+        for key in ("resolvedBodyHash", "mediaBindings", "mediaDone", "mediaResult", "mediaAttempted"):
+            state.pop(key, None)
     state["mediaMethod"] = method
     save_state(directory, state)
     if state.get("resolvedBodyHash"):
@@ -582,7 +592,20 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
             fail("upload_uncertain", "A previous upload may have succeeded; supply its verified URL bindings before continuing")
         if bridge is None:
             fail("missing_bridge", "Host uploads need an active host bridge")
-        for asset in read_json(directory / "media.json"):
+        assets = {asset["id"]: asset for asset in read_json(directory / "media.json")}
+        records = state.get("assetReceipts", [])
+        completed = set()
+        try:
+            for record in records:
+                if record["id"] in completed:
+                    raise MediaError("Saved asset receipts contain a duplicate ID")
+                validate_binding(assets[record["id"]], bundle, record, hosts)
+                completed.add(record["id"])
+        except (MediaError, OSError, ValueError, TypeError, KeyError) as exc:
+            fail("invalid_media", "Saved upload receipts need reconciliation", detail=str(exc))
+        for asset in assets.values():
+            if asset["id"] in completed:
+                continue
             event(directory, state, "uploading_asset", assetPending=asset["id"])
             arguments = {"id": asset["id"], "file": str(directory / asset["file"]),
                          "sha256": bundle["files"][asset["file"]], "repo": bundle["repo"],
@@ -594,13 +617,14 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
                     state["assetError"] = {"diagnostic": detail, "disposition": "unknown"}
                     save_state(directory, state)
                     fail("upload_failed", "The selected upload failed; no alternate upload or PR write was attempted", detail=detail)
-                records.append(result)
+                validate_binding(asset, bundle, result, hosts)
             except (BridgeError, OSError, ValueError) as exc:
                 detail = github_diagnostic("", str(exc))
                 state["assetError"] = {"diagnostic": detail, "disposition": "unknown"}
                 save_state(directory, state)
                 fail("upload_uncertain", "Upload outcome could not be verified; no alternate route was attempted", detail=detail)
-            state.setdefault("assetReceipts", []).append(result)
+            records.append(result)
+            state["assetReceipts"] = records
             state["assetPending"] = None
             save_state(directory, state)
     try:
@@ -611,6 +635,12 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
     state.update(mediaBindings=bindings, resolvedBodyHash=digest(body), mediaDone=True, mediaResult="resolved", assetPending=None)
     save_state(directory, state)
 
+
+
+def media_limits(state):
+    if any(item.get("verification") == "host-receipt" for item in state.get("mediaBindings", [])):
+        return ["Asset URLs were verified by uploader receipt and body placement; remote bytes were not independently read back"]
+    return []
 
 def generated_media_body(body, directory, state=None):
     bundle, _, saved = load_bundle(directory)
@@ -727,6 +757,8 @@ def mutation(gh, operation, fields, directory, state, stage):
     try:
         result = gh.execute(operation, fields, directory)
         outcome["exitCode"] = result.exit_code
+        if result.status_code is not None:
+            outcome["httpStatus"] = result.status_code
         if not result.ok:
             outcome["diagnostic"] = github_diagnostic("", result.detail)
             outcome["disposition"] = "rejected" if result.status_code in {401, 403, 422} or rejected_response(outcome["diagnostic"]) else "unknown"
@@ -836,6 +868,19 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
         if not fresh:
             return {"status": "review_stale", "pr": pr["url"] if pr else None,
                     "message": "Target SHAs or open PR metadata changed; rescan and review before publication"}
+        if pr:
+            prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge)
+            body_path = publication_body(directory, state)
+            fresh, pr = publication_freshness(gh, scan, bundle, state, pr["number"])
+            if not fresh:
+                return {"status": "review_stale", "pr": pr["url"],
+                        "message": "Review evidence changed while resolving media; rescan before publication"}
+            if state.get("resolvedBodyHash") and pr["body"] != body_path.read_text():
+                if not pr["draft"]:
+                    fail("readiness_changed", "Resolve media changes through an authorized refresh of this ready PR")
+                _, pr = edit_body(gh, directory, bundle, state, pr, body_path)
+                if pr["body"] != body_path.read_text():
+                    fail("media_update_failed", "The resolved asset body could not be verified; no further writes made")
         if not pr:
             existing = [item for item in current["openPrs"] if same_head(item, scan)]
             if existing:
@@ -845,6 +890,12 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
             if media_method == "cli" and not gh.attachments_supported():
                 fail("unsupported_capability", "The selected publication route has no CLI attachment capability")
             body_path = publication_body(directory, state)
+            fresh, current = freshness(gh, scan)
+            if not fresh:
+                return {"status": "review_stale", "pr": None,
+                        "message": "Review evidence changed while resolving media; rescan before publication"}
+            if any(same_head(item, scan) for item in current["openPrs"]):
+                fail("existing_pr", "A same-head PR appeared while resolving media; no creation authorized")
             event(directory, state, "creating", attempted=True)
             result = mutation(gh, "create", {"base": bundle["base"], "head": bundle["head"], "title": bundle["title"],
                                               "body_file": body_path}, directory, state, "creating")
@@ -867,7 +918,8 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
             state["lastBodyHash"] = digest(pr["body"])
             save_state(directory, state)
         if state.get("status") in {"ready", "draft"}:
-            return {"status": state["status"], "pr": pr["url"], "draft": pr["draft"], "reused": True}
+            return {"status": state["status"], "pr": pr["url"], "draft": pr["draft"], "reused": True,
+                    "media": state.get("mediaResult", "none"), "limitations": media_limits(state)}
         if not pr["draft"]:
             # An interrupted ready operation is safe to reconcile, but do not modify an externally readied PR.
             if state.get("stage") == "marking_ready" and not bundle["retainDraft"]:
@@ -890,7 +942,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
         event(directory, state, "complete", status="draft" if pr["draft"] else "ready", lastBodyHash=digest(pr["body"]))
         return {"status": state["status"], "pr": pr["url"], "draft": pr["draft"],
                 "media": state.get("mediaResult", "none"),
-                "limitations": [] if gh.supports("ready") else ["Selected route cannot change readiness; PR remains draft"]}
+                "limitations": media_limits(state) + ([] if gh.supports("ready") else ["Selected route cannot change readiness; PR remains draft"])}
 
 
 def observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number):
@@ -955,6 +1007,10 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
         if media_method == "cli" and not gh.attachments_supported():
             fail("unsupported_capability", "The selected publication route has no CLI attachment capability")
         body_path = publication_body(directory, state)
+        fresh, actual, observed = observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number)
+        if not fresh:
+            return {"status": "review_stale", "pr": actual["url"],
+                    "message": "Review evidence changed while resolving media; rescan before refreshing"}
         if bundle["retainDraft"] and not actual["draft"]:
             mutation(gh, "draft", {"number": number}, directory, state, "returning_to_draft")
             actual = gh.pr(number)
@@ -993,7 +1049,7 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
         status = "draft" if actual["draft"] else "ready"
         event(directory, state, "complete", status=status)
         return {"status": status, "pr": actual["url"], "draft": actual["draft"],
-                "media": state.get("mediaResult", "none"), "reused": reused}
+                "media": state.get("mediaResult", "none"), "reused": reused, "limitations": media_limits(state)}
 
 
 class Parser(argparse.ArgumentParser):
