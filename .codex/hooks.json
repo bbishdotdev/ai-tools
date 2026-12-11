@@ -35,7 +35,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "^(Bash|mcp__github__(create|update)_pull_request)$",
         "hooks": [
           {
             "type": "command",

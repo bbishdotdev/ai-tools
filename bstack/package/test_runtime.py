@@ -519,7 +519,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(installed["auto"])
         hooks = json.loads((self.project / ".codex/hooks.json").read_text())["hooks"]
         self.assertEqual(set(hooks), {"PreToolUse"})
-        self.assertEqual(hooks["PreToolUse"][0]["matcher"], "Bash")
+        for tool in ("Bash", "mcp__github__create_pull_request", "mcp__github__update_pull_request"):
+            self.assertRegex(tool, hooks["PreToolUse"][0]["matcher"])
         self.assertIn("pr_guard.py", hooks["PreToolUse"][0]["hooks"][0]["command"])
         self.assertIn("Engineering routing is manual", (self.project / ".bstack/instructions.md").read_text())
         self.assertFalse(self.run_cli("install")["auto"])

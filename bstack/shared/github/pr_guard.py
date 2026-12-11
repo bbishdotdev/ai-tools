@@ -91,6 +91,14 @@ def shell_command(host, payload):
     return detail.get("command") if isinstance(detail, dict) else None
 
 
+def mcp_publication(payload):
+    tool = payload.get("tool_name", payload.get("toolName"))
+    if tool == "mcp__github__create_pull_request":
+        return True
+    detail = arguments(payload.get("tool_input", payload.get("toolInput", payload.get("toolArgs"))))
+    return tool == "mcp__github__update_pull_request" and "body" in detail
+
+
 def attributed_input(host, payload, command):
     if not isinstance(command, str) or host == "cursor" and payload.get("hook_event_name") != "preToolUse":
         return None
@@ -140,7 +148,8 @@ def main():
     except (ValueError, OSError):
         payload = {}
     command = shell_command(args.host, payload) if isinstance(payload, dict) else None
-    denied = isinstance(command, str) and bypasses_to_pr(command)
+    denied = (isinstance(command, str) and bypasses_to_pr(command) or
+              isinstance(payload, dict) and mcp_publication(payload))
     message, rewritten = MESSAGE, None
     if not denied and isinstance(payload, dict):
         try:
