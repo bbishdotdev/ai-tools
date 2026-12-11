@@ -1,6 +1,6 @@
 def configuration(host, reminder, guard, auto, events=None):
     if host in ("codex", "claude", "grok"):
-        matcher = r"^(Bash|mcp__github__(create|update)_pull_request)$" if host in ("codex", "claude") else "Bash"
+        matcher = r"^(Bash|mcp__.+)$" if host in ("codex", "claude") else "Bash"
         hooks = {"PreToolUse": [{"matcher": matcher, "hooks": [
             {"type": "command", "command": guard, "timeout": 5}]}]}
         if auto:
