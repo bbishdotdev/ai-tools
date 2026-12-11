@@ -1,0 +1,23 @@
+bstack/github/tests/test_transports.py
+  s_c3b71504dbe57a::t_14950dca8ab2d5 510-544
+  s_c3b71504dbe57a::t_d836e6e4333f3b 545-577
+bstack/github/tests/test_pr.py
+  s_c3b71504dbe57a::t_2308a5995b4e4f 638-641
+  s_c3b71504dbe57a::t_14950dca8ab2d5 537-542,575-578,849,856-859,863-865
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "34078828078da055f115275fda6ee523333423fe",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
