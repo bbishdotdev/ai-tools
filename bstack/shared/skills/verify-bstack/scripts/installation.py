@@ -14,6 +14,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote
 import uuid
 
 sys.dont_write_bytecode = True
@@ -79,12 +80,17 @@ def inspect_bindings(project, bundle, hosts):
         policy = wrapper.parent / "agents/openai.yaml"
         text = wrapper.read_text() if wrapper.is_file() else ""
         implicit = entry["implicit"]
-        valid = (f"name: {name}\n" in text and str(bundle / entry["path"]) in text
+        references = [Path(unquote(value)) for value in re.findall(r"\]\(([^)]+)\)", text)]
+        targets = [(wrapper.resolve().parent / value).resolve() for value in references]
+        valid = (f"name: {name}\n" in text and (bundle / entry["path"]).resolve() in targets
+                 and manifest_router(bundle).resolve() in targets
+                 and all(not value.is_absolute() for value in references)
+                 and all(value.is_file() and value.is_relative_to(bundle.resolve()) for value in targets)
                  and f"disable-model-invocation: {str(not implicit).lower()}" in text
                  and policy.is_file()
                  and f"allow_implicit_invocation: {str(implicit).lower()}" in policy.read_text())
         entries[name] = {"path": str(wrapper), "target": str(bundle / entry["path"]), "valid": valid,
-                         "implicit": implicit}
+                         "implicit": implicit, "resolved_references": list(map(str, targets))}
         if not valid:
             failures.append(f"invalid public binding: {name}")
         for host in hosts:
@@ -105,6 +111,64 @@ def inspect_bindings(project, bundle, hosts):
         failures.append("installed public skill names differ from manifest")
     return {"scope": "filesystem bindings, not native CLI registration", "public_entries": entries,
             "filesystem_skill_names": discovered, "host_links": links, "failures": failures}
+
+
+def shared_clone(project, sharing, hosts, source_manifest, evidence, env):
+    def execute(label, command, cwd=project, environment=env):
+        code, raw = run_command(command, cwd, evidence / label, environment)
+        if code:
+            raise RuntimeError(f"Shared clone {label} failed; see saved stdout/stderr")
+        return raw
+
+    private_value = uuid.uuid4().hex
+    (project / ".bstack/model-clis.json").write_text(json.dumps({"private_fixture": private_value}))
+    (project / ".bstack/work").mkdir(exist_ok=True)
+    (project / ".bstack/work/private.txt").write_text(private_value)
+    execute("stage", ["git", "add", "--", *sharing["shared_paths"]])
+    execute("commit", ["git", "-c", "user.name=BStack verification", "-c", "user.email=verification@example.invalid",
+                       "-c", "core.hooksPath=/dev/null", "commit", "--quiet", "-m", "Share BStack installation"])
+    clone = project.with_name(project.name + " clone")
+    execute("clone", ["git", "clone", "--quiet", str(project), str(clone)])
+    shutil.rmtree(project)
+    bundle = clone / ".bstack/package"
+    integrity = inspect_bundle(bundle)
+    bindings = inspect_bindings(clone, bundle, hosts)
+    tracked = execute("tracked", ["git", "ls-files", "-z"], clone).split("\0")
+    portable = all(str(project).encode() not in (clone / name).read_bytes()
+                   and private_value.encode() not in (clone / name).read_bytes()
+                   for name in tracked if name and not (clone / name).is_symlink())
+    private_paths = (".bstack/python.path", ".bstack/model-clis.json", ".bstack/work/private.txt")
+    checks = {"original_checkout_removed": not project.exists(), "portable_tracked_content": portable,
+              "private_files_absent": all(not (clone / path).exists() for path in private_paths),
+              "manifest_matches": integrity["manifest_sha256"] == source_manifest,
+              "package_integrity": not integrity["hash_failures"], "bindings_valid": not bindings["failures"],
+              "setup_entry": "bstack-setup" in bindings["filesystem_skill_names"]
+                             and "setup-bstack" not in bindings["filesystem_skill_names"]}
+    verify.save(evidence / "bindings.json", bindings)
+    verify.save(evidence / "checks.json", checks)
+    if not all(checks.values()):
+        raise RuntimeError("Shared clone checks failed: " + ", ".join(key for key, value in checks.items() if not value))
+    nested = clone / "src/nested"
+    nested.mkdir(parents=True)
+    environment = {key: value for key, value in env.items() if key not in ("CLAUDE_PROJECT_DIR", "BSTACK_PROJECT_DIR")}
+    doctor = json.loads(execute("doctor", [sys.executable, "-B", str(bundle / "scripts/bstack.py"),
+                                          "doctor", "--project", str(clone)], nested, environment))
+    command_checks = []
+    for check in doctor["hook_commands"]["checks"]:
+        observed = json.loads(execute(check["host"] + "-" + check["purpose"],
+                                     ["sh", "-c", check["command"] + " --probe"], nested, environment))
+        command_checks.append({"host": check["host"], "purpose": check["purpose"],
+                               "passed": observed.get("host") == check["host"]})
+    checks.update(hook_startup=doctor["hook_commands"]["status"] == "passed"
+                  and bool(command_checks) and all(check["passed"] for check in command_checks),
+                  no_local_setup_write=not (clone / ".bstack/python.path").exists(),
+                  clean_checkout=not execute("status", ["git", "status", "--porcelain"], clone).strip())
+    verify.save(evidence / "checks.json", checks)
+    if not all(checks.values()):
+        raise RuntimeError("Shared clone runtime checks failed")
+    return clone, bundle, {"project": str(clone), "committed_paths": sharing["shared_paths"],
+                           "checks": checks, "bindings": bindings,
+                           "doctor": doctor, "nested_command_probes": command_checks, "passed": True}
 
 
 def command_reads_target(command, target, project):
@@ -397,7 +461,8 @@ def probe(host, binary, project, bundle, folder, phase, session=None, timeout=18
         state = json.loads((project / ".bstack/config.json").read_text())
         instructions = (project / ".bstack/instructions.md").read_text()
         checks.update(no_router_read=not router_attempted, no_hook_receipts=not any(r.get("receipt") for r in records),
-                      persisted_auto_off=state["auto"] is False, no_router_binding=str(router) not in instructions,
+                      persisted_auto_off=state["auto"] is False,
+                      no_router_binding=all(path not in instructions for path in (str(router), str(router.relative_to(project)))),
                       no_reported_receipt=response.get("receipt", "missing") is None)
     delivery = None
     hook_limit = None
@@ -504,7 +569,16 @@ def main():
                     'def form_payload(display_name):\n    return {"display_name": display_name}\n\n'
                     'def save_profile(database, user_id, payload):\n    database[user_id] = dict(payload)\n\n'
                     'def load_profile(database, user_id):\n    return database[user_id]\n')
+                subprocess.run(["git", "-C", str(project), "add", "README.md", "src/profile.py"], check=True)
+                subprocess.run(["git", "-C", str(project), "-c", "user.name=BStack verification", "-c",
+                                "user.email=verification@example.invalid", "-c", "core.hooksPath=/dev/null",
+                                "commit", "--quiet", "-m", "Fixture application"], check=True)
                 if method == "offline":
+                    (project / ".agents").mkdir()
+                    (project / "team skills").mkdir()
+                    (project / ".agents/skills").symlink_to("../team skills", target_is_directory=True)
+                    (project / "AGENTS.md").write_text("# Project guidance\n\nPreserve existing guidance.\n")
+                    (project / "CLAUDE.md").symlink_to("AGENTS.md")
                     command = [sys.executable, str(source_bundle / "scripts/bstack.py"), "install",
                                "--project", str(project), "--hosts", *selected]
                 else:
@@ -551,6 +625,7 @@ def main():
                                         target, output / method / "setup", env)
                 if code:
                     raise RuntimeError(f"{method} setup failed: {raw}")
+                setup = json.loads(raw)
                 bindings = inspect_bindings(target, installed, selected)
                 if bindings["failures"]:
                     raise RuntimeError(f"{method} public binding failure: {bindings['failures']}")
@@ -559,6 +634,9 @@ def main():
                 if code:
                     raise RuntimeError(f"{method} installed doctor failed: {raw}")
                 row.update(integrity=integrity, bindings=bindings, doctor=json.loads(raw))
+                target, installed, row["shared_clone"] = shared_clone(
+                    target, setup["sharing"], selected, source_manifest, output / method / "shared-clone", env)
+                projects[method] = (target, installed)
             report["canonical_bundles_identical"] = len({item["integrity"]["manifest_sha256"] for item in report["installs"]}) == 1
             project, bundle = projects[live_method]
             verify.ROOT = project
