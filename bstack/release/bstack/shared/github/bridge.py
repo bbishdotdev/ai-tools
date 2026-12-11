@@ -10,6 +10,8 @@ import termios
 import time
 import uuid
 
+import review_actions
+
 
 MAX_BYTES = 50 * 1024 * 1024
 
@@ -58,6 +60,8 @@ def bundle_identity(directory, body_file=None):
 
 
 def intact_identity(identity):
+    if isinstance(identity, dict) and identity.get("kind") == "review_action":
+        return review_actions.intact(identity)
     if not isinstance(identity, dict):
         return False
     directory = Path(identity["directory"])
@@ -71,6 +75,8 @@ def intact_identity(identity):
 
 
 def valid_publication(request):
+    if isinstance(request.get("bundle"), dict) and request["bundle"].get("kind") == "review_action":
+        return review_actions.valid(request)
     if not intact_identity(request.get("bundle")):
         return False
     directory = Path(request["bundle"]["directory"])
@@ -184,6 +190,7 @@ def authorize_pending(project, tool, arguments, call_id, host):
 class HostBridge:
     def __init__(self, project, timeout=180, stdin=None, stdout=None):
         self.stdin, self.stdout = stdin or sys.stdin, stdout or sys.stdout
+        self.project = Path(project).resolve()
         self.timeout = timeout
         self.sequence = 0
         self.total_bytes = 0
@@ -218,15 +225,17 @@ class HostBridge:
         self.stdout.write(json.dumps(value) + "\n")
         self.stdout.flush()
 
-    def exchange(self, tool, arguments, *, operation, write=False, bundle=None, body_file=None, binding=None):
+    def exchange(self, tool, arguments, *, operation, write=False, bundle=None, body_file=None, binding=None, review=None):
         self.sequence += 1
         identity = f"{self.run_id}-{self.sequence}"
         request_file = self.directory / f"request-{self.sequence}.json"
         response_file = self.directory / f"response-{self.sequence}.json"
         request = {"version": 1, "id": identity, "pid": os.getpid(), "expires": time.time() + self.timeout,
                    "operation": operation, "tool": tool, "arguments": arguments, "write": write,
-                   "bundle": bundle_identity(bundle, body_file), "reserved": None, "binding": binding,
+                   "bundle": review_actions.identity(review["directory"], review["action_id"], self.project) if review else bundle_identity(bundle, body_file), "reserved": None, "binding": binding,
                    "body_file": str(Path(body_file).resolve().relative_to(Path(bundle).resolve())) if body_file else None}
+        if review and not valid_publication(request):
+            raise BridgeError("Review action does not match the intact assessment and sending journal")
         atomic_json(request_file, request)
         if write:
             atomic_json(self.directory / "pending.json", request)

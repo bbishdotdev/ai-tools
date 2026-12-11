@@ -1153,9 +1153,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/INSTRUCTIONS.md",
-      "sha256": "1aa2c1f3088f77cd0722b964d68522c37410e540b25f435edd9751a9d5929111",
+      "sha256": "752149f8a3dc1828c226873a12c4734c77d14030826565a84f2a000438c22de3",
       "source": "bstack/engineering/review-pr/SKILL.md",
-      "source_sha256": "7e83f8f949758124fe25edaf845c024c1b69b9d28ce0062126efaa3cb7bd291a",
+      "source_sha256": "2875f12a020f133ef4d3e420f43722771a47a88fa6fc841e5d918d3f61a17530",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1201,9 +1201,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/references/running.md",
-      "sha256": "62589d2cf673c5b3d983e563cdd2e30263c5654cdc4bbf038c6d19dacda57ba8",
+      "sha256": "61806f77fada1273827cc0f94d46fa1bdea8957fa8148dac3f8d23f96c3929e7",
       "source": "bstack/engineering/review-pr/references/running.md",
-      "source_sha256": "62589d2cf673c5b3d983e563cdd2e30263c5654cdc4bbf038c6d19dacda57ba8",
+      "source_sha256": "61806f77fada1273827cc0f94d46fa1bdea8957fa8148dac3f8d23f96c3929e7",
       "transforms": []
     },
     {
@@ -1241,17 +1241,17 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/host.py",
-      "sha256": "03dc0e09631d8f3d2fb66bdcdf262b7a9abbe58e44b886d41dafceb91c72b63b",
+      "sha256": "a8f76fdd3fbb1620de0e824bfffb4f3de792e6ab7e6ba9699ba536a27b0ca166",
       "source": "bstack/engineering/review-pr/scripts/host.py",
-      "source_sha256": "03dc0e09631d8f3d2fb66bdcdf262b7a9abbe58e44b886d41dafceb91c72b63b",
+      "source_sha256": "a8f76fdd3fbb1620de0e824bfffb4f3de792e6ab7e6ba9699ba536a27b0ca166",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/models.py",
-      "sha256": "798d2b79a14362a6143351449012c9537358c641a354ff91a9b93e6497b5effc",
+      "sha256": "4bd27bbb7c25d248c184211c189efc17e620d53778115399bec8d8754e70dbfb",
       "source": "bstack/engineering/review-pr/scripts/models.py",
-      "source_sha256": "798d2b79a14362a6143351449012c9537358c641a354ff91a9b93e6497b5effc",
+      "source_sha256": "4bd27bbb7c25d248c184211c189efc17e620d53778115399bec8d8754e70dbfb",
       "transforms": []
     },
     {
@@ -1265,17 +1265,17 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/publication.py",
-      "sha256": "71c847623b8a31e1a4c58e7311a860b68deb238f766f5ec6621d625b319a1afa",
+      "sha256": "e2ec33937e851fea7265d2c4a3a474f30e147cba4772e948b3e785c5eb588d97",
       "source": "bstack/engineering/review-pr/scripts/publication.py",
-      "source_sha256": "71c847623b8a31e1a4c58e7311a860b68deb238f766f5ec6621d625b319a1afa",
+      "source_sha256": "e2ec33937e851fea7265d2c4a3a474f30e147cba4772e948b3e785c5eb588d97",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/review.py",
-      "sha256": "cbe51f1ae82161bd0626448087001ad0f05512d7f1c3c7dc0025b85d95ff0ec3",
+      "sha256": "10546f7e8598c36e166b6ca283f2455d6710f31523b599a6173712175798075a",
       "source": "bstack/engineering/review-pr/scripts/review.py",
-      "source_sha256": "cbe51f1ae82161bd0626448087001ad0f05512d7f1c3c7dc0025b85d95ff0ec3",
+      "source_sha256": "10546f7e8598c36e166b6ca283f2455d6710f31523b599a6173712175798075a",
       "transforms": []
     },
     {
@@ -1305,9 +1305,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/shared.py",
-      "sha256": "397d702e9b29044c615a0ce339e206449665ebf3c88e9f741ff9c10b1c81ee26",
+      "sha256": "a2260db5b1004eaad040b705d6d072b2ccf1debcd2ea1c267bba0126766bde8e",
       "source": "bstack/engineering/review-pr/scripts/shared.py",
-      "source_sha256": "397d702e9b29044c615a0ce339e206449665ebf3c88e9f741ff9c10b1c81ee26",
+      "source_sha256": "a2260db5b1004eaad040b705d6d072b2ccf1debcd2ea1c267bba0126766bde8e",
       "transforms": []
     },
     {
@@ -1447,9 +1447,9 @@
     {
       "mode": 420,
       "path": "engineering/to-pr/INSTRUCTIONS.md",
-      "sha256": "cd415a904f1107ec82fcb64bbb3b3956cee514ad3bf8b1d11efebe2e6ed94f64",
+      "sha256": "0bd42bb1f30d2c09dca1f688da113da7d83aa40215181776d74e0242860ac747",
       "source": "bstack/engineering/to-pr/SKILL.md",
-      "source_sha256": "797ae673c97e48174fa3be90ea1500b1593e43c3b60b4ce5c89cb1339dcd31e5",
+      "source_sha256": "ffffdd37f188023101fa9c967e9c284c0f3745ef3ce20a22866fb7f6f6805c0f",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1469,25 +1469,25 @@
     {
       "mode": 420,
       "path": "engineering/to-pr/references/host-bridge.md",
-      "sha256": "839cdd51d3a235d91ba174707ab8b07259ec57301422fb8d05ab85a9f47efc4b",
+      "sha256": "54ba979ea275e3eb1f01129da821185255d90e0d900d02ab654b8d6b95efab0c",
       "source": "bstack/engineering/to-pr/references/host-bridge.md",
-      "source_sha256": "839cdd51d3a235d91ba174707ab8b07259ec57301422fb8d05ab85a9f47efc4b",
+      "source_sha256": "54ba979ea275e3eb1f01129da821185255d90e0d900d02ab654b8d6b95efab0c",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/to-pr/references/publishing.md",
-      "sha256": "35e2cb614c70df37f73f111908fb33cf2f583d99df4f2ed216a1fd704cdabeee",
+      "sha256": "a9efe61a55656418d005499c1b6139960e4fbaffe3a66a4b8b6ce168c9ed97d5",
       "source": "bstack/engineering/to-pr/references/publishing.md",
-      "source_sha256": "35e2cb614c70df37f73f111908fb33cf2f583d99df4f2ed216a1fd704cdabeee",
+      "source_sha256": "a9efe61a55656418d005499c1b6139960e4fbaffe3a66a4b8b6ce168c9ed97d5",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/to-pr/references/visuals.md",
-      "sha256": "15a3d8591be76029af79e1cf64e6507dcf9daf065ca156296517d2d8adbcbf4f",
+      "sha256": "86619a132708fa580e3891f54553f46bbe36056b55572a7cb88cc109b46e1728",
       "source": "bstack/engineering/to-pr/references/visuals.md",
-      "source_sha256": "15a3d8591be76029af79e1cf64e6507dcf9daf065ca156296517d2d8adbcbf4f",
+      "source_sha256": "86619a132708fa580e3891f54553f46bbe36056b55572a7cb88cc109b46e1728",
       "transforms": []
     },
     {
@@ -1698,6 +1698,14 @@
     },
     {
       "mode": 420,
+      "path": "github/attachments.py",
+      "sha256": "e859f715402b568f9298495a90ae1893f57046c715bf3a179e5d2754783049bd",
+      "source": "bstack/github/attachments.py",
+      "source_sha256": "e859f715402b568f9298495a90ae1893f57046c715bf3a179e5d2754783049bd",
+      "transforms": []
+    },
+    {
+      "mode": 420,
       "path": "github/forge.py",
       "sha256": "39bcd2e789a9d9950ec8b4ea24c1ce9f452f81aee78385ab719322612296d6dc",
       "source": "bstack/github/forge.py",
@@ -1715,9 +1723,9 @@
     {
       "mode": 493,
       "path": "github/pr.py",
-      "sha256": "2ff2cefe9b2505a502499bf55b1d142170c6f98251a10be492f90cf8341abdd2",
+      "sha256": "cc307da138bc591f9ae347b4c98846fa415c5da8cd024c6780a446a20bed5577",
       "source": "bstack/github/pr.py",
-      "source_sha256": "2ff2cefe9b2505a502499bf55b1d142170c6f98251a10be492f90cf8341abdd2",
+      "source_sha256": "cc307da138bc591f9ae347b4c98846fa415c5da8cd024c6780a446a20bed5577",
       "transforms": []
     },
     {
@@ -1730,10 +1738,18 @@
     },
     {
       "mode": 420,
+      "path": "github/reviews.py",
+      "sha256": "b91c122ef61ed1709fc8f000de20d7edf7c17efc18c1403a7f4846578bdc3d15",
+      "source": "bstack/github/reviews.py",
+      "source_sha256": "b91c122ef61ed1709fc8f000de20d7edf7c17efc18c1403a7f4846578bdc3d15",
+      "transforms": []
+    },
+    {
+      "mode": 420,
       "path": "index.json",
       "sha256": "5f49f6723008e9832a637a79f8b8d270ceabdd1ff86c068612d35c19c279bf1b",
       "source": "bstack/package/selection.json",
-      "source_sha256": "2d1958ff65e678f86fcb315f1b89e3422ee39949de85c7435192063f9d835e0b",
+      "source_sha256": "b24ad9b3b50b422a11a43755abcf4715e695a3be2093ba879f9b5e52b3b58918",
       "transforms": [
         "resolve-selected-workflows-and-overrides"
       ]
@@ -2124,9 +2140,9 @@
     {
       "mode": 420,
       "path": "shared/bstack-setup/INSTRUCTIONS.md",
-      "sha256": "3bda2fa883d7e7fa9789f44a0c6e8a1986c0febea4a9cd8b37058b13f6c732ea",
+      "sha256": "2fd3c0fca0081b442bb85e4045ae3d0efcd9dd3c92ea8180a1ff02a812f5356c",
       "source": "bstack/package/templates/setup.md",
-      "source_sha256": "3bda2fa883d7e7fa9789f44a0c6e8a1986c0febea4a9cd8b37058b13f6c732ea",
+      "source_sha256": "2fd3c0fca0081b442bb85e4045ae3d0efcd9dd3c92ea8180a1ff02a812f5356c",
       "transforms": [
         "render-release-template",
         "public-skill-invocation-policy"
@@ -2192,9 +2208,9 @@
     {
       "mode": 420,
       "path": "shared/github/bridge.py",
-      "sha256": "0250e4caca2c5016541242dd3f902837b19247e8a09415f0d47cede091289834",
+      "sha256": "a070e3230d114ded3da07341466780f4def63a3c11fbc8402de422037bc340d2",
       "source": "bstack/shared/github/bridge.py",
-      "source_sha256": "0250e4caca2c5016541242dd3f902837b19247e8a09415f0d47cede091289834",
+      "source_sha256": "a070e3230d114ded3da07341466780f4def63a3c11fbc8402de422037bc340d2",
       "transforms": []
     },
     {
@@ -2203,6 +2219,14 @@
       "sha256": "de321d1564229139367d881e4225731949f220a92c90d4ceedf701822e79a065",
       "source": "bstack/shared/github/pr_guard.py",
       "source_sha256": "de321d1564229139367d881e4225731949f220a92c90d4ceedf701822e79a065",
+      "transforms": []
+    },
+    {
+      "mode": 420,
+      "path": "shared/github/review_actions.py",
+      "sha256": "69b21f78643a97340cf470cab45aafc402f9fba93d3f0c8f61033e9ddf62ea28",
+      "source": "bstack/shared/github/review_actions.py",
+      "source_sha256": "69b21f78643a97340cf470cab45aafc402f9fba93d3f0c8f61033e9ddf62ea28",
       "transforms": []
     },
     {
@@ -2407,9 +2431,9 @@
     {
       "mode": 420,
       "path": "shared/references/setup-requirements.md",
-      "sha256": "e7597c8b9bdd49f2876c2bd69b5c191b84e3c5f5ff13cd156c252be820e21a55",
+      "sha256": "0624db9ade7c855322a552ecc7cc6d3edd5637fa77c261bbae29dede4f21c36d",
       "source": "bstack/shared/references/setup-requirements.md",
-      "source_sha256": "e7597c8b9bdd49f2876c2bd69b5c191b84e3c5f5ff13cd156c252be820e21a55",
+      "source_sha256": "0624db9ade7c855322a552ecc7cc6d3edd5637fa77c261bbae29dede4f21c36d",
       "transforms": []
     },
     {

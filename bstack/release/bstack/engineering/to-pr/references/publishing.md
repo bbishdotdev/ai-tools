@@ -23,9 +23,25 @@ Create `body.md` using the [template](../../../github/pull_request_template.md).
 ]
 ```
 
-Media paths resolve relative to the media manifest. Use a different ID and marker for each image. Follow [the visual procedure](visuals.md) for generated explanations. Keep each Mermaid fallback useful by itself. Inspect rendered images and verify screenshot provenance before publication.
+Media paths resolve relative to the media manifest. Use a different ID and marker for each image. Follow [the visual procedure](visuals.md) for generated explanations. Include a Mermaid fallback only when it can satisfy the intended visual. Omit `fallback` for a required screenshot:
 
-Choose media delivery before writes. `--media-method auto` uses the selected route's attachment capability when available, otherwise the prepared diagram. It never switches transports. `cli` explicitly requires CLI attachment support. `fallback` chooses the diagram without uploading. `existing` binds approved image URLs to the prepared files. `host` asks the current host to upload each prepared file using an available, permitted native GitHub upload or a discovered MCP upload tool. Neither bundled MCP profile currently has an upload tool; do not invent one. If no suitable uploader is available, choose `fallback` before starting. Do not add an external image service or commit PR-only files to obtain URLs without authorization.
+```json
+[
+  {"id": "screen", "file": "screen.png", "alt": "The completed settings form"}
+]
+```
+
+Put `<!-- bstack-visual:screen -->` in the body for this example. Required media must have a successful upload or a verified existing URL before PR writes. Keep screenshots and prepared assets in ignored local work storage; uploading an attachment does not commit those files to the repository. Inspect rendered images and verify screenshot provenance before publication.
+
+Choose media delivery before writes. Required screenshots need `native`, `host` or `existing`; `auto` and `cli` reject assets without a fallback before PR writes. For assets with a fallback, `--media-method auto` uses the selected route's attachment capability when available, otherwise the supplied diagram. It never switches transports. `cli` explicitly requires CLI attachment support. `fallback` is available only when every asset has a fallback. `existing` binds approved image URLs to the prepared files. `native` uploads attachments directly to GitHub.com, independently of the PR connection. `host` asks the current host to use an available, permitted browser upload, native upload or discovered MCP upload tool. Neither bundled MCP profile currently has an upload tool; do not invent one. Do not add an external image service or commit PR-only files to obtain URLs without authorization.
+
+`native` needs an existing `GH_TOKEN` or `GITHUB_TOKEN` with attachment access to the selected repository. It does not read gh's credential store or call `gh pr edit`. It validates the repository using that token before uploading the prepared bytes. The uploader supports nonempty PNG, JPEG, GIF, WebP and SVG images up to 10 MiB on github.com. Other hosts, unsupported files and redirects are rejected before credentials can be sent to another destination. This method uses the [upload protocol implemented by the official GitHub CLI](https://github.com/cli/cli/blob/trunk/internal/attachments/client.go), rather than a general documented REST attachment API. Token and server support still need a real upload check.
+
+For an MCP PR writer with native attachment upload, select both explicitly:
+
+```sh
+python3 "$PR_HELPER" publish --bundle .bstack/pr/bundle --write --transport mcp --mcp-profile codex --project "$PWD" --media-method native
+```
 
 For `existing`, pass `--media-bindings .bstack/pr/asset-bindings.json`. The array must cover every prepared asset exactly once:
 
@@ -55,7 +71,7 @@ Use the same selection on `scan`, `publish`, and `refresh`. Reads use the select
 
 The official MCP profile has no complete compare operation. It records incomplete comparison coverage and keeps the PR draft. An explicitly selected capable read route can supply that comparison. Required branch and PR metadata must still be available; missing initial identity or inventory blocks publication. Returned PR URLs must match the selected host. Before uploads and again immediately before each PR mutation, the selected MCP writer reads the pinned head commit through its own connection and verifies its SHA and HTTPS host/repository URL. The official profile requires `get_commit` with `detail: "none"`; the Codex profile uses its API fetch operation. A separate reader cannot establish the writer's destination. If that identity read is unavailable or mismatched, publication stops before dispatch and does not record an uncertain create attempt. Other tools, profiles, or enterprise connection configurations need an explicit supported binding; a similarly named tool is not proof of compatibility.
 
-MCP and host uploads use the [host bridge procedure](host-bridge.md). Start the helper as a live process with stdin open and pass `--project /absolute/consumer/project` so its pending action lives in the project whose native hooks will receive the call. No gh binary or credentials are needed for an MCP-only run. Do not restart the helper between requests.
+MCP operations and host uploads use the [host bridge procedure](host-bridge.md). Start the helper as a live process with stdin open and pass `--project /absolute/consumer/project` so its pending action lives in the project whose native hooks will receive the call. MCP PR operations need no gh binary or gh credentials. A separately selected native uploader uses its own environment token. Do not restart the helper between requests.
 
 ```bash
 python3 "$PR_HELPER" scan --repo owner/repo --host github.com --base main --head codex/change --out .bstack/pr/scan.json --transport mcp --mcp-profile github --project "$PWD"
@@ -130,7 +146,7 @@ The helper must complete its final freshness check immediately before creation. 
 python3 "$PR_HELPER" publish --bundle .bstack/pr/bundle --write
 ```
 
-Publication creates a draft first, using either the exact resolved image body or the complete diagram fallback. Only a complete, clear, fresh review and applicable ready-publication scope permit a ready PR. A flagged PR still gets created as a draft when publication is authorized. The helper inserts a linked warning above the briefing and specific actions below it. Preserve those warnings during edits until a fresh substantive review resolves them. Do not promote a prior draft merely because another PR closed or the current scan no longer flags it.
+Publication creates a draft first, using either the exact resolved image body or an explicitly supplied complete diagram fallback. Required screenshots cannot be replaced with diagrams. Only a complete, clear, fresh review and applicable ready-publication scope permit a ready PR. A flagged PR still gets created as a draft when publication is authorized. The helper inserts a linked warning above the briefing and specific actions below it. Preserve those warnings during edits until a fresh substantive review resolves them. Do not promote a prior draft merely because another PR closed or the current scan no longer flags it.
 
 If a PR already exists and its review becomes stale, leave it draft for an explicit reviewed follow-up. A new bundle cannot publish over that PR. When the user authorizes an updated description, scan the current branch, review all other open PRs, prepare a new bundle, and refresh the existing PR from the bundle that published it:
 
@@ -145,6 +161,6 @@ A rejected write stops all remaining writes in that invocation. The saved mutati
 
 An unknown create remains unknown across route changes. Rerun the same bundle to search for its exact marker and target; the helper will not create another PR blindly. A definite rejection may reuse the prepared bundle after the restriction is resolved. Refresh can reconcile an already applied exact body without repeating the update. Human edits, changed targets, ambiguous markers and stale review evidence stop further writes.
 
-An uncertain or partial upload stops without an alternate upload or fallback edit. An exact complete body observed on a later read can be recovered without uploading again. Otherwise inspect the saved PR and asset receipts. For host uploads, supply the confirmed bindings with the same `--media-method host --media-bindings FILE`; if the outcome cannot be established, keep the PR draft and report the unresolved asset. Do not delete saved state or blindly repeat the upload. If a fresh ownership and target check finds the exact complete prepared fallback already on the PR, an explicit `--media-method fallback` retry can finish without another upload or body rewrite. A partial body does not qualify. Explicit `--media-method existing --media-bindings FILE` can reconcile confirmed URLs into an owned draft after fresh target and body checks; it performs no upload. A fresh, explicitly reviewed refresh can replace an inspected partial body when its recorded ownership still matches. A ready PR needs an authorized refresh for media changes.
+An uncertain or partial upload stops without an alternate upload or fallback edit. An exact complete body observed on a later read can be recovered without uploading again. Otherwise inspect the saved PR and asset receipts. For native or host uploads, keep the same `--media-method` and supply confirmed `--media-bindings FILE`; if the outcome cannot be established, keep the PR draft and report the unresolved asset. Do not delete saved state or blindly repeat the upload. If a fresh ownership and target check finds the exact complete prepared fallback already on the PR, an explicit `--media-method fallback` retry can finish without another upload or body rewrite. A partial body does not qualify. Explicit `--media-method existing --media-bindings FILE` can reconcile confirmed URLs into an owned draft after fresh target and body checks; it performs no upload. A fresh, explicitly reviewed refresh can replace an inspected partial body when its recorded ownership still matches. A ready PR needs an authorized refresh for media changes.
 
 Verify the final PR's content, visuals or fallbacks, base, head, and status through the selected read route. Report the URL and any limits, including receipt-only asset verification and workflow-only host enforcement. Use the host's PR attachment capability when available. Opening a PR does not authorize comments on other PRs, review requests, a merge, or ongoing monitoring.

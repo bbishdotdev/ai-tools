@@ -130,7 +130,10 @@
     "github/pr.py",
     "github/forge.py",
     "github/media.py",
-    "github/pull_request_template.md"
+    "github/pull_request_template.md",
+    "github/reviews.py",
+    "shared/github/review_actions.py",
+    "github/attachments.py"
   ],
   "implicit_skills": [
     "unslop",

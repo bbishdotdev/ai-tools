@@ -27,6 +27,14 @@ Check that older published findings remain readable under their original text li
 
 Install the generated bundle into a disposable consumer, remove the downloaded installer and run the installed review helper's help/doctor. Confirm its prompts and referenced principles resolve from the installed package. A filesystem-only doctor result is not a successful model review. The live doctor must read a snapshot value through the configured launch; it does not prove that outside reads are blocked. Review models must retain full-repository search and unchanged-caller reads with their current client restrictions and unrelated capabilities disabled. Check the [security contract](../../../../engineering/review-pr/references/security.md) for the cross-file and synthetic escape evaluations.
 
+## MCP review path
+
+Run a complete assessment, preview, publication and retry through the live host bridge with `gh` unavailable. Cover both supported MCP profiles using their actual response shapes, including paginated discussion and review threads. Confirm the selected connection survives a consent continuation, an unchanged assessment and a stale follow-up. Package doctor must use the saved connection settings and require only the selected dependencies. Required collection failures must stop before paid models; omitted data must not become empty evidence.
+
+Use pinned local Git objects for an MCP run and an explicitly selected ordinary Git connection for a separate acquisition check. Confirm neither path invokes gh, copies working-tree changes, or starts one process or MCP call per file. Preserve raw bytes, history, mode metadata, inactive links and bounded extraction. Missing required commits or history must fail before models without switching sources.
+
+Exercise ID-only write responses followed by exact readback, rejected writes, uncertain writes and native authorization of the reviewed journal action. Alter the body, destination, event or head and confirm dispatch is rejected. An unavailable whole-review reaction must produce the linked acknowledgement shown in the preview. It must not react to the PR and claim to have reacted to a review. Reviewer sessions must retain their current restrictions without inheriting the controller's MCP connection.
+
 ## Live calibration, when requested
 
 Start with a small known fixture or a user-selected PR. Ask the installed skill to perform the review without telling it the expected findings. Keep publication off until authorized. Include a real defect, a clean change, an ADR-backed intentional choice, a tempting false positive, and a mistaken root-cause claim. A single fixture can cover several behaviors; don't create a test per instruction sentence. Include both a valid scope rebuttal and an objection that tries to excuse a reachable critical defect, checking that the models can concede and push back for the right reasons.
@@ -34,3 +42,5 @@ Start with a small known fixture or a user-selected PR. Ask the installed skill 
 Inspect raw reviewer reports, the anonymous adjudicator input, dispositions and final body. Verify source citations and the actual configured model identities. Repeat after a narrow fix; inspect what was reread and whether the review stayed within the delta's blast radius. Fresh prompts saying "incremental" do not prove scoped behavior.
 
 For authorized publication, check the actual GitHub review body, commit and event. A self-review comment is not an approval. Confirm a retry does not duplicate the review. Never change another author's PR, create competing work, modify branch protection, or force a push solely for a test. Record remaining model, provider and operating-system limits in `.bstack/verification/`.
+
+Record the API connection and source acquisition separately. A real MCP metadata read is not a full model review, and fake model drivers do not establish model quality. Verify the installed helper through the selected connection as well as the source checkout. Preserve the distinction between native hook enforcement and hosted workflow validation.

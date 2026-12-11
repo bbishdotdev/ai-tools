@@ -1,10 +1,50 @@
 # Run a review
 
-Requires Python 3.11+, Git, authenticated `gh` for the PR's host, and the selected model CLIs on macOS or Linux. The first draft implements Claude Code and Codex runners; its process and file locking require a POSIX host. It can be invoked from another agent host, but Cursor and Grok are not yet review execution adapters. No Wayfinder workspace, tracker, or skills.sh connection is required.
+Requires Python 3.11+, Git, an authenticated GitHub connection for the PR's host, and the selected model CLIs on macOS or Linux. The model runners support Claude Code and Codex; process and file locking require a POSIX host. The calling agent can use another host, but Cursor and Grok are not review execution adapters. No Wayfinder workspace, tracker, or skills.sh connection is required.
 
-Static review needs no MCP server, OS worker, or extra system packages. BStack copies the pinned base, head, and target trees into a private temporary directory with the PR context and its review policy, then starts each reviewer CLI there. Reviewers search and read the full repository, including unchanged callers, with their own read-only tools. Snapshot extraction reads raw Git objects in a batch per distinct commit. It preserves committed bytes without checkout or archive transformations and leaves symlinks inactive.
+Reviewer sessions have no MCP connection and need no OS worker or extra system packages for static review. The controller uses the selected CLI, REST or MCP connection for GitHub API operations. BStack copies the pinned base, head, and target trees into a private temporary directory with the PR context and its review policy, then starts each reviewer CLI there. Reviewers search and read the full repository, including unchanged callers, with their own read-only tools. Snapshot extraction reads raw Git objects in a batch per distinct commit. It preserves committed bytes without checkout or archive transformations and leaves symlinks inactive.
 
 Claude roles get `Read`, `Grep`, and `Glob` in `dontAsk` mode, where Claude Code denies reads outside the working directory. Codex roles run with `--sandbox read-only`, which blocks writes and network access but lets Codex run read-only commands and read files your user can read. BStack adds no sandbox of its own. It checks that the PR belongs to the project's repository; whether a given PR is safe to review on this machine is your call. Run `doctor --live` to check the launches and actual model logins. Custom launchers use the shared configuration below.
+
+## GitHub connection and source
+
+Save connection and source preferences in the project's private `.bstack/review.json`. This example selects the Codex GitHub connector and existing local Git objects:
+
+```json
+{
+  "github": {
+    "transport": "mcp",
+    "mcp_profile": "codex",
+    "mcp_server": "github",
+    "bridge_timeout": 180
+  },
+  "source": {"kind": "local"}
+}
+```
+
+| Connection | Requirements |
+| --- | --- |
+| `cli` | Authenticated `gh` for the selected host. This remains the default. |
+| `rest` | An existing `GH_TOKEN` or `GITHUB_TOKEN`. Enterprise hosts can use `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN`. The client does not read gh's credential store. |
+| `mcp` | A live host bridge and an authenticated supported connection. Profile `github` uses the official GitHub MCP tools and the configured `mcp_server` name. Profile `codex` uses the Codex GitHub connector on github.com. |
+
+`doctor` and `run` accept `--transport`, `--mcp-profile`, `--mcp-server`, and `--bridge-timeout` overrides. Inspect the connected tools before dispatching their exact requests through the [host bridge](../../to-pr/references/host-bridge.md). Required metadata, discussion, checks, policy reads and publication operations must be available. Incomplete pagination or an unsupported operation stops the affected step; the runner does not substitute empty evidence or switch connections after a denial.
+
+Git source acquisition is separate from the API connection:
+
+| Source | Behavior |
+| --- | --- |
+| `local` | Uses the project's existing Git objects, or the local path in `source.repository`. This is the default for MCP and REST. Missing required commits or history stop the run without a network fetch. |
+| `git` | Fetches objects in bulk using ordinary Git credentials. It does not insert a gh credential helper. |
+| `cli` | Fetches objects using `gh auth git-credential`. This preserves the default source behavior for the CLI connection. |
+
+Use `--source` and `--source-repo` to override source settings for a run. For `git` and `cli`, an omitted repository uses the target's `https://HOST/OWNER/REPO.git` URL. Local acquisition uses committed objects, so uncommitted files and the checked-out branch do not change the review. Both current commits and their merge base must be available before models start. Missing optional prior history produces a full review instead of a delta. The runner never downloads the repository one file at a time through MCP.
+
+```sh
+python3 /absolute/skill-directory/scripts/review.py run --project /path/to/project --pr https://github.com/owner/repo/pull/123 --transport mcp --mcp-profile codex --source local
+```
+
+Keep this process alive while dispatching bridge requests. The run records its resolved connection and source settings. Consent continuations, automatic follow-ups and `publish --run ...` retain those settings; publication does not revert to the CLI default. Changing either setting requires a new assessment. Package doctor reads the saved settings and does not require gh for an MCP connection with local source. A passing model doctor does not certify GitHub permissions or a complete MCP workflow.
 
 ## Roles
 
@@ -23,7 +63,7 @@ Defaults are Opus 5.5 at medium effort, Codex Astra at medium effort, and a fres
 }
 ```
 
-`targets` is optional for a GitHub.com PR in the selected project's `origin` repository. Set it explicitly for another approved repository or GitHub host. The runner rejects other URLs before asking `gh` to contact them. This boundary follows `--project`, not the location of the BStack package, so a shared package can serve multiple projects without granting each review access to the others.
+`targets` is optional for a GitHub.com PR in the selected project's `origin` repository. Set it explicitly for another approved repository or GitHub host. The runner rejects other URLs before contacting GitHub. This boundary follows `--project`, not the location of the BStack package, so a shared package can serve multiple projects without granting each review access to the others.
 
 An optional `worker` argv wrapper can add OS isolation around the model CLIs. Static review does not require or automatically select one. A wrapper must preserve the review work directory and absolute output paths. A script that merely forwards arguments is not isolation.
 
@@ -111,10 +151,12 @@ Unknown formats and non-text changes are assessed for material relevance. A chan
 
 ## Publication
 
-`run` collects evidence and invokes models without posting. `publish --run ...` previews the actions; `--write` performs them within the user's authorization. If the PR moved, publication repeats preflight and the review on the changed delta within the three-pass limit and returns the new run path. Use the returned path for `--write`; the old path also resolves to its latest local follow-up when available. Agreement adds a thumbs-up, useful additions and disagreements reply in an existing inline thread, and responses to overall reviews use a short linked timeline comment. Resolved feedback links the earlier discussion and reviewed commit without repeating its evidence list. New findings are grouped by the action needed, with a short explanation, a separate next step, and named code links. Extra references are collapsed. A small signature names the models; it stays separate from the feedback.
+`run` collects evidence and invokes models without posting. `publish --run ...` previews the actions; `--write` performs them within the user's authorization. If the PR moved, publication repeats preflight and the review on the changed delta within the three-pass limit and returns the new run path. Use the returned path for `--write`; the old path also resolves to its latest local follow-up when available. Agreement adds a thumbs-up where the selected connection supports it. The MCP profiles use a linked acknowledgement for agreement with an overall review because they have no reaction operation for that destination. The preview shows the actual action before writes.
+
+Useful additions and disagreements reply in an existing inline thread, and responses to overall reviews use a short linked timeline comment. Resolved feedback links the earlier discussion and reviewed commit without repeating its evidence list. New findings are grouped by the action needed, with a short explanation, a separate next step, and named code links. Extra references are collapsed. A small signature names the models; it stays separate from the feedback.
 
 Only unique new blockers cause a new request-changes event. Agreement with an existing blocker does not mean approval; it leaves the formal state alone. Complete assessments without blockers or unresolved human decisions may approve. Partial assessments can publish supported blockers or a comment explaining their limits. The runner never dismisses someone else's review or resolves their thread automatically.
 
 When GitHub disallows a review event for the acting account, report the supported comment and intended verdict separately. An incomplete result cannot approve. If the PR moves again after three passes, the runner posts one comment-only review with the consolidated findings, the reviewed commit, and a clear warning that the latest changes were not checked. It does not approve, request changes, or issue reactions and thread replies from that stale snapshot. Required CI and repository merge policy remain separate from the model's judgment. The runner never merges a PR or changes branch protection.
 
-Writes are recorded action by action. After an uncertain response, retry the same run so the runner can reconcile already-posted reactions, replies and reviews. Don't manually post the body again. If a PR changes after an action was sent, publication stops rather than starting a new review in the middle of that batch. A final freshness check reduces concurrent duplicates, but there is no cross-machine lock or guarantee of exactly-once model execution or publication.
+Writes are recorded action by action against the reviewed result and selected connection. A rejected write stops the sequence with its diagnostic. Resolve the restriction before retrying; no alternate connection is selected automatically. After an uncertain response, retry the same run so the runner can reconcile already-posted reactions, replies and reviews. An MCP tool's success or returned ID alone does not complete an action; the runner reads back its author, exact body and destination, plus review event and commit where applicable. Don't manually post the body again. If a PR changes after an action was sent, publication stops rather than starting a new review in the middle of that batch. A final freshness check reduces concurrent duplicates, but there is no cross-machine lock or guarantee of exactly-once model execution or publication.

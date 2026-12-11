@@ -4,7 +4,7 @@
 
 The owned `to-pr` entry replaces Opening a PR in the generated package. It produces a short visual explanation from the actual diff and accepted decisions, preserves consumer template requirements, and checks open work immediately before publishing. Duplicate intent, contradictory contracts and demonstrated hard conflicts keep an authorized PR in draft with linked warnings. Shared files alone are not a conflict. Incomplete evidence stays explicit and draft.
 
-The agent owns semantic review. The Python helper owns collection, coverage checks, immutable prepared files, freshness, publication state and media fallback. It uses an explicit CLI, direct REST, or supported MCP route for pushed same-repository branches. Reads follow that route unless a separate route was selected explicitly. Host uploads and approved existing URLs do not require CLI attachments. Other forges and fork publishing require separate supported tools. This is independent of planning and ticket provider selection.
+The agent owns semantic review. The Python helper owns collection, coverage checks, immutable prepared files, freshness, publication state and media delivery. It uses an explicit CLI, direct REST, or supported MCP route for pushed same-repository branches. Reads follow that route unless a separate route was selected explicitly. Native attachment upload, host upload and approved existing URLs are independent of CLI attachments. Media without a declared fallback requires successful upload or a verified existing URL before PR writes. Other forges and fork publishing require separate supported tools. This is independent of planning and ticket provider selection.
 
 ## Local checks
 
@@ -30,12 +30,16 @@ For live checks, install into a disposable project and ask each signed-in host t
 
 Package checks must resolve public `to-pr` and internal `opening-a-pr` to the same owned entry, include its template and helper, preserve explicit invocation, and run the helper after removing the installer source. Keep upstream snapshots unchanged.
 
+## Required image upload path
+
+Prepare a screenshot without a diagram fallback. Drive native attachment upload and MCP body publication with gh unavailable. Verify the transmitted bytes, returned attachment URL, final body and unchanged tracked-file inventory. Check every prepared file before the first upload. Reject unsupported hosts, invalid destinations, redirects and identity mismatches without forwarding credentials. A denied upload must stop without another route or PR write. An uncertain upload must preserve pending state and completed receipts for reconciliation. Selecting `auto` or `fallback` without a capable uploader must not silently replace a required screenshot with a diagram.
+
 ## Agent review
 
 Give a fresh agent the installed skill and a bounded fixture with open PR bodies/diffs: compatible shared paths, duplicate intent across different files, opposite contract changes, an actual integration conflict, and an unrelated PR. Ask for the review record and prepared briefing without giving expected labels. Inspect supporting evidence and the resulting draft/ready plan separately. A filled JSON record is not proof of a sound review.
 
 ## Authorized live publication
 
-Only use an already authorized repository and branch. Scan the final pushed revision, inspect all open work, prepare the body and media with a useful fallback, and inspect the read-only plan. Publish with `--write`. Read the resulting PR through GitHub and verify its base, head, status, notices, body and visual URLs. Retry the same bundle to check it resolves the same PR without duplicates. Attach the PR to the current task.
+Only use an already authorized repository and branch. Scan the final pushed revision, inspect all open work, prepare the body and media, and inspect the read-only plan. Supply a diagram fallback only when it can satisfy the intended visual. Publish with `--write`. Read the resulting PR through GitHub and verify its base, head, status, notices, body and visual URLs. Retry the same bundle to check it resolves the same PR without duplicates. Attach the PR to the current task.
 
 Record the selected read/write routes, MCP profile and actual tool schemas. Distinguish fixture coverage, live connection reads, native hook delivery and an actual authorized write. When the host exposes native call IDs, verify exact prepared arguments reserve one pending call and reject replay; hosted validation must report its narrower workflow-only scope. For images, record the actual upload method and whether bytes were read back from the published URL. Record actual upload support and failures. Do not call an illustration a screenshot or a passed test. Do not create a competing PR, request reviewers, comment on another author's work, or merge just to test overlap. Use local fixtures for unsafe or disruptive cases. Keep evidence under gitignored `.bstack/verification/`; report unexercised providers, versions and failure paths.

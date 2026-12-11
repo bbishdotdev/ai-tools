@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/github"))
 from attribution import resolve as resolve_attribution
+from attachments import AttachmentError, NativeUploader
 from cli_output import command_failure
 from bridge import BridgeError, HostBridge
 from media import MediaError, resolve as resolve_media, validate_binding
@@ -458,11 +459,13 @@ def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=Non
         if media_id in entries:
             fail("invalid_media", "Media IDs must be unique")
         text_value(item.get("alt"), "Media alt text")
-        fallback = text_value(item.get("fallback"), "Media fallback Markdown")
-        if re.search(r"!\[|<img\b|bstack-visual:", fallback, re.I):
-            fail("invalid_media", "The visual fallback must render without an image upload")
-        if not MERMAID.search(fallback):
-            fail("invalid_media", "An attached visual needs a Mermaid diagram if upload fails")
+        fallback = item.get("fallback")
+        if fallback is not None:
+            fallback = text_value(fallback, "Media fallback Markdown")
+            if re.search(r"!\[|<img\b|bstack-visual:", fallback, re.I):
+                fail("invalid_media", "The visual fallback must render without an image upload")
+            if not MERMAID.search(fallback):
+                fail("invalid_media", "An optional visual fallback must contain a Mermaid diagram")
         file = Path(text_value(item.get("file"), "Media file"))
         if not file.is_absolute():
             file = Path(media_path).resolve().parent / file
@@ -482,7 +485,7 @@ def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=Non
         if not re.fullmatch(r"\.[a-z0-9]{1,10}", extension):
             extension = ".bin"
         relative = f"assets/{media_id}{extension}"
-        media_records.append({"id": media_id, "file": relative, "alt": item["alt"], "fallback": item["fallback"]})
+        media_records.append({"id": media_id, "file": relative, "alt": item["alt"], "fallback": item.get("fallback")})
     mapping = {item["id"]: item for item in media_records}
     warning, attention = review_notices(scan, review, assessment)
     def render(with_media):
@@ -490,9 +493,10 @@ def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=Non
             item = mapping[match[1]]
             fallback = item["fallback"]
             if not with_media:
-                return fallback
+                return fallback or "Required image attachment pending."
             alt = item["alt"].replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]").replace("\n", " ")
-            return f"![{alt}]({item['file']})\n\n<details>\n<summary>Diagram fallback</summary>\n\n{fallback}\n\n</details>"
+            image = f"![{alt}]({item['file']})"
+            return image + (f"\n\n<details>\n<summary>Diagram fallback</summary>\n\n{fallback}\n\n</details>" if fallback else "")
         result = VISUAL.sub(visual, body)
         if attention:
             heading = re.search(r"^## Reviewer attention\s*$", result, re.M | re.I)
@@ -506,7 +510,7 @@ def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=Non
         return rendered
     media_body = render(True)
     fallback_body = render(False)
-    authored_body = VISUAL.sub(lambda match: mapping[match[1]]["fallback"], body)
+    authored_body = VISUAL.sub(lambda match: mapping[match[1]]["fallback"] or mapping[match[1]]["alt"], body)
     words = validate_brief(authored_body, length_exception)
     directory.mkdir(parents=True, mode=0o700)
     if entries:
@@ -577,11 +581,17 @@ def publication_body(directory, state):
     return directory / "body.fallback.md"
 
 
-def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge, actual_body=None):
-    if not read_json(directory / "media.json"):
+def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge, actual_body=None, gh=None):
+    media = read_json(directory / "media.json")
+    if not media:
         return
+    required = any(not item.get("fallback") for item in media)
+    if required and method == "fallback":
+        fail("attachment_capability_unavailable", "Required images need an upload or verified existing URL; no fallback was prepared")
+    if method in {"auto", "cli"} and (required or method == "cli" and not gh.attachments_supported()):
+        fail("attachment_capability_unavailable", "The selected route cannot upload required images; explicitly select native, host or existing media delivery")
     if state.get("mediaMethod") and state["mediaMethod"] != method:
-        rejected = state.get("lastMutation", {}).get("disposition") == "rejected"
+        rejected = not state.get("assetPending") and state.get("lastMutation", {}).get("disposition") == "rejected"
         resolving = method == "existing" and bindings_path is not None
         verified_fallback = method == "fallback" and actual_body == (directory / "body.fallback.md").read_text()
         if method == "fallback" and actual_body is not None and not verified_fallback:
@@ -595,15 +605,15 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
     if state.get("resolvedBodyHash"):
         publication_body(directory, state)
         return
-    if method not in {"existing", "host"}:
+    if method not in {"existing", "host", "native"}:
         return
     records = read_json(bindings_path) if bindings_path else []
-    if method == "host" and not bindings_path:
+    if method in {"host", "native"} and not bindings_path:
         if state.get("assetPending"):
             fail("upload_uncertain", "A previous upload may have succeeded; supply its verified URL bindings before continuing")
-        if bridge is None:
+        if method == "host" and bridge is None:
             fail("missing_bridge", "Host uploads need an active host bridge")
-        assets = {asset["id"]: asset for asset in read_json(directory / "media.json")}
+        assets = {asset["id"]: asset for asset in media}
         records = state.get("assetReceipts", [])
         completed = set()
         try:
@@ -614,6 +624,12 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
                 completed.add(record["id"])
         except (MediaError, OSError, ValueError, TypeError, KeyError) as exc:
             fail("invalid_media", "Saved upload receipts need reconciliation", detail=str(exc))
+        uploader = None
+        if method == "native" and len(completed) < len(assets):
+            try:
+                uploader = NativeUploader(directory, bundle, media)
+            except AttachmentError as exc:
+                fail(exc.code, github_diagnostic("", str(exc)), disposition=exc.disposition)
         for asset in assets.values():
             if asset["id"] in completed:
                 continue
@@ -622,13 +638,22 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
                          "sha256": bundle["files"][asset["file"]], "repo": bundle["repo"],
                          "host": bundle["host"], "approved_hosts": list(hosts)}
             try:
-                result = bridge.exchange("host.upload_asset", arguments, operation="upload_asset", write=True, bundle=directory)
+                result = uploader.upload(asset) if method == "native" else bridge.exchange(
+                    "host.upload_asset", arguments, operation="upload_asset", write=True, bundle=directory)
                 if not isinstance(result, dict) or result.get("isError"):
                     detail = github_diagnostic("", json.dumps(result, ensure_ascii=False))
                     state["assetError"] = {"diagnostic": detail, "disposition": "unknown"}
                     save_state(directory, state)
                     fail("upload_failed", "The selected upload failed; no alternate upload or PR write was attempted", detail=detail)
                 validate_binding(asset, bundle, result, hosts)
+            except AttachmentError as exc:
+                detail = github_diagnostic("", str(exc))
+                state["assetError"] = {"diagnostic": detail, "disposition": exc.disposition, "httpStatus": exc.status}
+                if exc.disposition == "rejected":
+                    state["assetPending"] = None
+                save_state(directory, state)
+                fail(exc.code, "The selected upload did not complete; no alternate upload or PR write was attempted",
+                     detail=detail, disposition=exc.disposition)
             except (BridgeError, OSError, ValueError) as exc:
                 detail = github_diagnostic("", str(exc))
                 state["assetError"] = {"diagnostic": detail, "disposition": "unknown"}
@@ -637,6 +662,7 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
             records.append(result)
             state["assetReceipts"] = records
             state["assetPending"] = None
+            state.pop("assetError", None)
             save_state(directory, state)
     try:
         body, bindings = resolve_media(directory, bundle, records, hosts)
@@ -846,8 +872,8 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
     if not write:
         return {"status": "plan", "bundle": str(directory), "repo": bundle["repo"], "base": bundle["base"],
                 "head": bundle["head"], "retainDraft": bundle["retainDraft"], "publication": state,
-                "steps": ["Check branch SHAs and all open PR metadata", "Create draft with complete fallback body",
-                          "Attach supported media and verify actual body", "Recheck overlap freshness before marking ready"]}
+                "steps": ["Check branch SHAs and all open PR metadata", "Resolve required images through the selected delivery method",
+                          "Create draft with the prepared body and verify media", "Recheck overlap freshness before marking ready"]}
     gh = gh or GitHub(bundle["repo"], bundle["host"])
     with publication_locks(directory):
         bundle, scan, state = load_bundle(directory)
@@ -872,7 +898,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
             else:
                 fail("body_changed", "PR body changed outside this publication; no changes made", pr=pr["url"])
         if pr and not state.get("lastBodyHash") and pr["body"] != body_path.read_text():
-            fail("body_changed", "Recovered PR body differs from the complete fallback; inspect it before further edits", pr=pr["url"])
+            fail("body_changed", "Recovered PR body differs from the prepared body; inspect it before further edits", pr=pr["url"])
         fresh, current = freshness(gh, scan, pr["number"] if pr else None)
         if pr:
             actual = next((item for item in current["openPrs"] if item["number"] == pr["number"]), None)
@@ -884,7 +910,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
             return {"status": "review_stale", "pr": pr["url"] if pr else None,
                     "message": "Target SHAs or open PR metadata changed; rescan and review before publication"}
         if pr:
-            prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, actual_body=pr["body"])
+            prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, actual_body=pr["body"], gh=gh)
             body_path = publication_body(directory, state)
             fresh, pr = publication_freshness(gh, scan, bundle, state, pr["number"])
             if not fresh:
@@ -901,9 +927,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
             if existing:
                 return {"status": "existing_pr", "pullRequests": [{"number": item["number"], "url": item["url"]} for item in existing],
                         "message": "Same-head PR already exists; no body or readiness changes authorized"}
-            prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge)
-            if media_method == "cli" and not gh.attachments_supported():
-                fail("unsupported_capability", "The selected publication route has no CLI attachment capability")
+            prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, gh=gh)
             body_path = publication_body(directory, state)
             fresh, current = freshness(gh, scan)
             if not fresh:
@@ -926,7 +950,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
                 fail("uncertain_creation", "Creation could not be reconciled. The attempt is saved; retries will only recover, never create again")
             event(directory, state, "created", pr={"number": pr["number"], "url": pr["url"]}, lastBodyHash=digest(pr["body"]))
             if pr["body"] != body_path.read_text():
-                fail("body_changed", "Created PR body differs from the prepared fallback; inspect it before further writes", pr=pr["url"])
+                fail("body_changed", "Created PR body differs from the prepared body; inspect it before further writes", pr=pr["url"])
         else:
             state["pr"] = {"number": pr["number"], "url": pr["url"]}
             state["lastBodyHash"] = digest(pr["body"])
@@ -1021,9 +1045,7 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
         if observed == "current":
             state.update(pr={"number": number, "url": actual["url"]}, lastBodyHash=digest(actual["body"]))
             save_state(directory, state)
-        prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, actual_body=actual["body"])
-        if media_method == "cli" and not gh.attachments_supported():
-            fail("unsupported_capability", "The selected publication route has no CLI attachment capability")
+        prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, actual_body=actual["body"], gh=gh)
         body_path = publication_body(directory, state)
         fresh, actual, observed = observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number)
         if not fresh:
@@ -1117,7 +1139,7 @@ def main(argv=None):
             command.add_argument("--project", type=Path, default=Path.cwd())
             command.add_argument("--bridge-timeout", type=int, default=180)
         for command in (publish, refresh):
-            command.add_argument("--media-method", choices=("auto", "cli", "existing", "host", "fallback"), default="auto")
+            command.add_argument("--media-method", choices=("auto", "cli", "existing", "host", "native", "fallback"), default="auto")
             command.add_argument("--media-bindings", type=Path)
             command.add_argument("--media-host", action="append", default=[])
         args = parser.parse_args(argv)
