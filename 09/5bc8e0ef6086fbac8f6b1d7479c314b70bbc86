@@ -1,0 +1,54 @@
+bstack/github/tests/test_transports.py
+  s_c3b71504dbe57a::t_c0590e034be5a7 147
+  s_c3b71504dbe57a::t_244460e352202e 100-146,148-158
+bstack/release/bstack/github/pr.py
+  s_c3b71504dbe57a::t_73d2d1abd37dbd 591,607,610,613,634,1127
+bstack/release/bstack/engineering/to-pr/references/host-bridge.md
+  s_c3b71504dbe57a::t_73d2d1abd37dbd 44,46
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_73d2d1abd37dbd 1450,1452,1472,1474,1480,1482,1718,1720,1744,2135,2137,2426,2428
+bstack/engineering/to-pr/SKILL.md
+  s_c3b71504dbe57a::t_76db1ffc6e5f12 51
+bstack/engineering/to-pr/references/host-bridge.md
+  s_c3b71504dbe57a::t_76db1ffc6e5f12 44,46
+bstack/shared/skills/verify-bstack/features/pull-requests.md
+  s_c3b71504dbe57a::t_93e92287d651f8 7,35
+bstack/github/pr.py
+  s_c3b71504dbe57a::t_a3c8b6d24bea98 591,607,610,613,634,1127
+bstack/release/bstack/shared/bstack-setup/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_73d2d1abd37dbd 52
+bstack/package/selection.json
+  s_c3b71504dbe57a::t_a3c8b6d24bea98 135
+bstack/package/templates/setup.md
+  s_c3b71504dbe57a::t_93e92287d651f8 52
+bstack/release/bstack/engineering/to-pr/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_73d2d1abd37dbd 51
+bstack/release/bstack/engineering/to-pr/references/publishing.md
+  s_c3b71504dbe57a::t_73d2d1abd37dbd 36,38,40,43,55,74,164
+bstack/release-notes/4.0.0.md
+  s_c3b71504dbe57a::t_93e92287d651f8 18,53
+bstack/INSTALL.md
+  s_c3b71504dbe57a::t_93e92287d651f8 206
+bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_93e92287d651f8 14,36
+bstack/engineering/to-pr/references/publishing.md
+  s_c3b71504dbe57a::t_76db1ffc6e5f12 36,38,40,43,55,74,164
+bstack/release/bstack/shared/references/setup-requirements.md
+  s_c3b71504dbe57a::t_73d2d1abd37dbd 14,36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "095bc8e0ef6086fbac8f6b1d7479c314b70bbc86",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
