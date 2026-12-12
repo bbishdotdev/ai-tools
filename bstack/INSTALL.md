@@ -11,11 +11,14 @@ The controller requires Python 3.11+ on macOS or Linux. It installs the full col
 | A complete release folder | [Install the folder](#distribute-the-complete-folder), with no archive required |
 | Access to skills.sh | [Install the installer skill](#with-skillssh), then ask your agent to install bstack |
 | A release ZIP or a clone | [Run the bundled installer](#from-a-download-or-clone) without skills.sh |
+| A teammate's configured repository | [Use the committed installation](#share-an-installation-with-your-team) |
 | An existing installation | [Update with a newer installer](#update-migrate-and-remove) |
 
 ## Distribute the complete folder
 
 Copy `bstack/release/bstack/` intact into a repository or skill catalog. Its root `SKILL.md` is named `bstack`, so an importer can expose `/bstack` or `$bstack` as the setup entry. All required package files travel inside that folder. Individual bundled workflows use `INSTRUCTIONS.md`; recursive skill discovery sees only the installer until setup creates the project's public skills.
+
+This route is for distributing the release folder itself, including catalogs that do not import the development repository. Its root frontmatter declares bundled public skills under `metadata.dependencies` as relative paths. Installers that support this extension can use those declarations; other installers can ignore them. The complete folder remains required. Dependency metadata does not run repository setup or grant host trust.
 
 From a target project, a folder-aware distributor can install that one entry:
 
@@ -23,22 +26,32 @@ From a target project, a folder-aware distributor can install that one entry:
 npx skills@1.7.0 add /path/to/bstack --skill bstack --agent codex claude-code
 ```
 
-Then invoke `/bstack` or `$bstack`. A distributor must copy the whole folder, including `manifest.json`, `scripts/`, and its other resources. Copying only `SKILL.md` is insufficient. The same setup works directly with a supported interpreter:
+Then invoke `/bstack setup` or ask `$bstack` to set up the project. That invocation completes installation and the requested setup without a second skill invocation. After installation, use `bstack-setup` to configure or check the project.
+
+A distributor must copy the whole folder, including `manifest.json`, `scripts/`, and its other resources. Copying only `SKILL.md` is insufficient. The same setup works directly with a supported interpreter:
 
 ```sh
 python3.12 /path/to/bstack/scripts/bstack.py install --project /path/to/project
 python3.12 /path/to/project/.bstack/package/scripts/bstack.py doctor --project /path/to/project
 ```
 
-Use any available Python 3.11 or newer. Setup saves the exact interpreter path for every generated hook and validates it before changing the project. `doctor`, `auto`, and `verification` preserve that selection even when invoked through another interpreter. Rerun setup with a supported interpreter if the saved one moves or is removed. Virtual environments retain their own executable path.
+Use any available Python 3.11 or newer. Setup validates that interpreter and saves its path locally, outside the shared installation record. `doctor`, `auto`, and `verification` preserve that local selection even when invoked through another interpreter. Rerun setup with a supported interpreter if the saved one moves or is removed. Virtual environments retain their own executable path. A fresh clone without a local selection discovers a compatible Python on PATH.
 
 The distributor owns its folder. BStack validates and copies that package into `.bstack/package/`, which the project controller owns. These copies are intentional: removing or updating the distributor's folder cannot silently change a configured project. Setup reports both locations, the installed version and manifest hash, and whether it copied the source. Running setup from the installed package reuses that copy. BStack does not search other managers' directories or delete their installations.
 
-Every developer runs setup after cloning or opening a new worktree. Commit the portable instruction blocks, `.gitignore`, and project PR template as appropriate. The original `.bstack/` ignore block stays stable. A separate shared-policy block contains narrow rules for generated skill entries and dedicated adapters, so a teammate's policy changes do not invalidate local bindings.
+## Share an installation with your team
 
-Setup preserves shared ignore rules and visibility exceptions. Mixed host settings stay visible; an exception added by one checkout remains in effect when another checkout has only generated settings at that path. Review the `sharing` report for visible or tracked generated paths. Doctor reports ignore-policy maintenance separately from package and binding integrity, without editing files. An ignore rule cannot hide an already tracked file. Uninstall preserves the shared policy, which the team can remove or revise when it is no longer needed.
+One maintainer runs setup, reviews its `sharing` report, and commits the portable installation. Include the package, `.bstack/config.json`, `.bstack/instructions.md`, generated skill entries and host bindings, and the managed project instructions and ignore rules. Review mixed host settings before committing them. Setup does not stage files.
 
-Claude hooks use `.claude/settings.local.json` and private launch scripts in `.bstack/hooks/`. Their portable native commands select the active checkout when a fresh Claude session starts, including a worktree that inherits its main checkout's local settings. Setup migrates only hooks recorded as owned in the old `.claude/settings.json`, preserving all other settings. Start a fresh session in each checkout; changing worktrees inside an existing Claude session is not covered by this setup check.
+Teammates clone the repository and start a fresh agent session there. The public skills and their instruction files already exist; they do not need to run project setup again. Hooks require a compatible local Python and the host's normal trust. Credentials, personal model launch commands, local Python selection, workspace records, and review artifacts remain private.
+
+Existing directory and instruction-file symlinks must use relative targets inside the repository. Setup reports incompatible links before changing the installation. It preserves compatible aliases and includes the required paths in the sharing report.
+
+The `.bstack` ignore policy exposes only the shared installation files and keeps other contents private by default. Setup removes its own obsolete generated-file exclusions while preserving unrelated ignore rules. Check the `sharing` report for required files still hidden by those rules. Ignore rules cannot hide files already tracked in Git: review `sharing.tracked_private_paths` and remove private files from the index while keeping the local copies. Doctor reports sharing problems without editing files.
+
+Claude's portable project hooks use `.claude/settings.json`. Upgrade moves only previously owned hooks from local settings and preserves unrelated entries in both files. Start a fresh session in each checkout; changing worktrees inside an existing Claude session is not covered by the setup check.
+
+A skill distributor controls which entries it registers and whether it runs installation steps. A distributor that ignores the root's dependency metadata and registers only `bstack` still supports the complete `/bstack setup` invocation.
 
 ## With skills.sh
 
@@ -64,10 +77,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 3.5.1:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.0.0:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v3.5.1' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.0.0' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.
@@ -99,7 +112,7 @@ python3 /path/to/repo/.bstack/package/scripts/bstack.py doctor --project /path/t
 
 Start a fresh Code chat rooted in that repo afterward. The parent can serve as a package source, but the child keeps its own copy and bindings. This is also the supported path when several repos share one parent workspace.
 
-A separate worktree, cloud session, or SSH host can have a different filesystem. Install bstack in that session's checkout. Copying `.bstack/config.json` from another checkout is not a substitute: ownership records and generated bindings contain paths to their original project. Regular Chat and Cowork are separate environments and are not covered by this project installer.
+A separate worktree, cloud session, or SSH host receives the committed installation with its checkout. Its local runtime, credentials, and trust remain separate. Copying only `.bstack/config.json` is insufficient; its package and owned bindings must travel with it. Regular Chat and Cowork are separate environments and are not covered by this project installer.
 
 ### Check a host after installation
 
@@ -172,7 +185,7 @@ If another tool changes or removes a managed block, `doctor` reports it and setu
 
 ## Check optional model workflows
 
-Normal `doctor` checks package integrity and owned bindings before starting each selected host's exact hook command in a harmless probe mode. It checks imports and the saved Python runtime without routing, model calls, or verification receipts. Native host loading, trust, and reminder delivery remain separate checks. It lists available CLI launchers and resolves the workflow's model settings without sending model prompts. Missing optional CLIs do not block basic BStack use.
+Normal `doctor` checks package integrity and owned bindings before starting each selected host's exact hook command in a harmless probe mode. It checks imports and local Python readiness without routing, model calls, or verification receipts. Native host loading, trust, and reminder delivery remain separate checks. It lists available CLI launchers and resolves the workflow's model settings without sending model prompts. Missing optional CLIs do not block basic BStack use.
 
 For a full setup, your agent offers PR review, PR visuals, and grilling model configuration. Before you keep or change PR review settings, it shows the CLI, exact model, and effort for both reviewers and the final checker, including project overrides. PR visuals have their own check; their model does not determine the PR's creator attribution.
 
@@ -188,7 +201,13 @@ python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workf
 
 The live check sends a short prompt to the configured model for each role. A failed role blocks that workflow and reports the failed step and next check. Setup reports each selected workflow separately as passed, not checked, or blocked. The PR review runner also checks its roles before a new full review. Autonomous grilling's normal preflight checks its CLI roles before planning writes. The `to-pr` check proves Codex can answer a text prompt; its image tool and the final picture still need a real visual attempt.
 
-`review-pr` launches its headless reviewers with each CLI's own read-only tools inside a pinned snapshot of the PR, so they can search and read every file, including unchanged callers. No extra system packages, MCP setup, or per-file approvals are needed. BStack does not sandbox the reviewer CLIs; see the security notes before reviewing PRs from people you do not trust. Run the review runner's `doctor --live` to check logins, selected models, and snapshot access. The safety preflight still runs first. Optional app or test execution needs a separately configured, credential-free runtime worker. See [review setup](engineering/review-pr/references/running.md) before automating reviews.
+`to-pr` and `review-pr` can select a permitted method for each GitHub operation. The agent inspects capabilities and chooses standard GitHub CLI commands, official REST or GraphQL through `gh api`, direct REST or GraphQL, or supported MCP tools. You do not need to configure every route. Existing gh authentication works with `gh api`; direct API methods need an environment token. Explicit restrictions such as no-gh or MCP-only use remain authoritative. Method support does not prove permission or availability. Package doctor and model probes do not certify GitHub writes, native MCP hook delivery or image uploads. See [GitHub method selection](engineering/to-pr/references/publishing.md#select-methods-for-github-operations).
+
+PR images can use standard CLI create or edit attachments, a permitted host uploader, or approved existing HTTPS URLs. MCP creation can be followed by CLI attachment when both are permitted. BStack has no attachment HTTP client, and the bundled MCP profiles have no upload tool. REST and GraphQL body writes embed image URLs, not image bytes. A required screenshot has no diagram fallback. It may be pending on an owned draft, but publication remains incomplete and the PR cannot become ready until the image and final body are verified. Uploaded screenshots stay out of Git history. Preserve partial effects and reconcile uncertain uploads before retrying. See [image delivery](engineering/to-pr/references/publishing.md#prepare-the-branch-and-evidence).
+
+Review source acquisition is separate from GitHub method selection. MCP review can use the project's local Git objects, so the required revisions and history must already be available. An explicitly selected ordinary Git connection can fetch them in bulk. Neither source path requires gh. Private `.bstack/review.json` can retain preferences; the agent can override methods for publication without changing the saved assessment or rerunning models. See [review setup](engineering/review-pr/references/running.md#github-connection-and-source).
+
+The headless reviewers retain each CLI's own read-only tools inside a pinned snapshot of the PR, so they can search and read every file, including unchanged callers. Reviewer sessions have no MCP connection. BStack does not sandbox the reviewer CLIs; see the security notes before reviewing PRs from people you do not trust. Run the review runner's `doctor --live` to check logins, selected models, and snapshot access. The safety preflight still runs first. Optional app or test execution needs a separately configured, credential-free runtime worker.
 
 Before the first live check, setup reuses saved launch commands or asks how you run each required CLI headlessly. Type the command you use in your terminal for each tool. BStack supplies the prompt, model, and output flags where `{args}` appears. To save or change a command yourself:
 
@@ -231,7 +250,7 @@ your-project/
       shared/
         router/                  # Internal bstack policy
         unslop/INSTRUCTIONS.md
-        setup-bstack/INSTRUCTIONS.md
+        bstack-setup/INSTRUCTIONS.md
         bstack-auto/INSTRUCTIONS.md
         verify-bstack/INSTRUCTIONS.md
         handoff/INSTRUCTIONS.md
@@ -244,6 +263,7 @@ your-project/
       ATTRIBUTION.md
     config.json
     instructions.md
+    python.path                  # Optional local interpreter, ignored
     workspace/                   # Private work, separate from package
   .agents/skills/
     how/SKILL.md                  # Points to the packaged how skill
@@ -265,7 +285,7 @@ The generated release groups skills into engineering, SDLC and shared buckets an
 
 After installing bstack, ask:
 
-> Use setup-bstack to enable shared personal memory on this machine.
+> Use bstack-setup to enable shared personal memory on this machine.
 
 The agent previews user-wide configuration, then applies the unchanged plan within your setup authorization. To inspect the plan yourself, run `python3 .bstack/package/scripts/bstack.py memory setup`. Apply it with `memory setup --apply-plan <digest>` and check `memory status`.
 
@@ -286,13 +306,15 @@ python3 .bstack/package/scripts/bstack.py auto off --project "$PWD"
 python3 .bstack/package/scripts/bstack.py doctor --project "$PWD"
 ```
 
-Setup preserves other instructions and configuration. Mode and ownership state live in gitignored `.bstack/`. Auto hooks send a short router reminder; they do not add the full engineering corpus to every turn. Start a fresh session after bindings change; disabling auto cannot remove instructions already in a conversation. Checking status or repeating an unchanged mode does not require a fresh session.
+Setup preserves other instructions and configuration. Auto mode, verification mode, and selected hosts are repository choices in `.bstack/config.json`; changing them changes shared project files. Auto hooks send a short router reminder; they do not add the full engineering corpus to every turn. Start a fresh session after bindings change; disabling auto cannot remove instructions already in a conversation. Checking status or repeating an unchanged mode does not require a fresh session.
 
 When automatic routing is enabled for Codex, review its hooks by opening `codex` in a terminal in the project directory, then entering `/hooks` inside that CLI. `/hooks` is not a desktop chat command. Setup does not grant or inspect hook trust. `auto status` confirms the saved mode, not live hook execution or router delivery. With auto off, bstack keeps its PR creation guard for every selected host, so Codex hook trust may still need review. Amp and OpenCode load their native plugins; Copilot loads its hook configuration after folder trust. See [Codex hook review](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks).
 
 Cursor and Grok's after-tool reminders do not provide first-tool or tool-free prompt injection.
 
 ## Update, migrate, and remove
+
+BStack 4.0 replaces `setup-bstack` with `bstack-setup`. Update saved commands and project guidance to the new name. The installer removes the old entries it owns; it preserves unrelated files in those directories. There is no compatibility alias. Start a fresh agent session after upgrading so its skill list reflects the change.
 
 For a 2.0 upgrade, first read the [3.0.0 security change](release-notes/3.0.0.md#breaking-changes). Static review no longer requires an external model worker. Keep an explicit vetted worker if you rely on OS isolation, and retest it with `doctor --live`; the bundled tool restrictions do not provide that boundary.
 
@@ -310,6 +332,8 @@ Existing offline installs under `.agents/skills/poteto-mode/` migrate to `.bstac
 
 Run `python3 .bstack/package/scripts/bstack.py uninstall --project "$PWD"` to remove the verified owned package and bindings. Private work and independently distributed installer skills remain. Remove `install-bstack` through its distributor if desired.
 
-Generated bindings contain local paths. Install per checkout rather than checking machine-specific bindings and ownership state into another project. Stable instruction pointer blocks can be committed. Reinstallation recreates the ignored package.
+Upgrade an older local installation in its original checkout before sharing it. The installer checks its existing ownership records, replaces the owned machine-specific bindings with portable ones, and keeps the interpreter selection local. Review and commit the resulting shared files. Copying old absolute-path bindings into another checkout does not establish ownership and is not a migration path.
+
+Uninstall removes shared project files. Commit those removals when removing BStack for the team; it is not a personal opt-out that leaves the repository installation unchanged.
 
 Optional helper programs still require their own runtimes or authorized external services. Installation does not provision them. See [maintainer verification](shared/skills/verify-bstack/SKILL.md) and [upstream ownership](UPSTREAM.md).

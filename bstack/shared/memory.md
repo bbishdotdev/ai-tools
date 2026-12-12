@@ -1,6 +1,6 @@
 # Optional shared memory
 
-The bstack bundle includes the memory runtime. Project installation leaves it inactive. Ask the agent: "Use setup-bstack to enable shared personal memory on this machine."
+The bstack bundle includes the memory runtime. Project installation leaves it inactive. Ask the agent: "Use bstack-setup to enable shared personal memory on this machine."
 
 From an installed project, the agent previews and applies user-wide setup:
 

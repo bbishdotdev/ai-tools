@@ -24,11 +24,13 @@ Full docs and overview: [bstack guide](https://www.bbish.dev/bstack).
 
 ## Install
 
-The complete `release/bstack/` folder also works as one `/bstack` installer skill without an archive. Keep the whole folder together; setup creates the project skills. All routes install the same bundled skills, dependencies, and customizations. Python 3.11+ on macOS or Linux is required. The full [installation guide](INSTALL.md) covers host selection, upgrades, and removal.
+Use the repository installation below when Skills CLI is available. For catalogs that import only release assets, the complete `release/bstack/` folder also works as a `/bstack` installer skill. Keep the folder intact and invoke `/bstack setup`; no second setup invocation is needed. Its optional dependency metadata lists the bundled skills for importers that support it. All routes install the same bundled skills, dependencies, and customizations. Python 3.11+ on macOS or Linux is required. The full [installation guide](INSTALL.md) covers host selection, upgrades, and removal.
 
 The [security overview](SECURITY.md) explains package contents, installation effects, and network behavior.
 
 Installation includes a concise [seven-rule baseline](shared/references/baseline-agents.md) in your project instructions, even with automatic routing off. Existing guidance is preserved; project-specific initialization is optional. See [project instructions](INSTALL.md#project-instructions).
+
+One maintainer can [commit the portable installation](INSTALL.md#share-an-installation-with-your-team) for the team. Teammates get its skills, package, and project defaults when they clone. Local Python selection, credentials, host trust, and private work remain individual. Use `bstack-setup` to change or check the installed configuration.
 
 ### With skills.sh
 
@@ -91,6 +93,8 @@ You can enter at any point. A bug fix does not need a Wayfinder map, and a plann
 Invoke a skill with your tool's native prefix, such as `$how` in Codex or `/how` in Claude Code and Cursor. [SDLC entries](sdlc/README.md) and [engineering entries](engineering/README.md) describe the individual workflows. The local [workspace app](workspace/README.md) and agent CLI share planning and ticket records.
 
 Some workflows need more than the host running your chat. For example, [review-pr](engineering/review-pr/SKILL.md) calls authenticated GitHub, Codex, and Claude Code CLIs. Installing bstack does not sign in to those services. The [model doctor](INSTALL.md#check-optional-model-workflows) tests the selected models and supports local wrapper commands. Reviewers search and read the entire pinned repository with each CLI's own read-only tools. No MCP server, extra system packages, or file-read approvals are needed, and BStack does not sandbox the reviewer CLIs. Running the app or tests during review is optional and needs a separate credential-free worker.
+
+`to-pr` supports selected CLI, direct REST, and MCP publication connections. Image delivery is chosen separately. See the [publication guide](engineering/to-pr/references/publishing.md) for supported operations and recovery.
 
 Full setup shows the current PR review models and effort before asking you to keep or change them. It also offers PR visuals and lets you save grilling models for later while keeping work human-guided. These checks send small model requests; they do not start the workflows. Before Arena or Interrogate starts, your agent explains what it will produce, who will participate, and the extra model usage.
 

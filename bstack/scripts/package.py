@@ -31,7 +31,7 @@ ENTRYPOINTS = {
     "mode": "engineering/poteto-mode/INSTRUCTIONS.md",
     "router": ROUTER,
     "unslop": UNSLOP,
-    "setup": "shared/setup-bstack/INSTRUCTIONS.md",
+    "setup": "shared/bstack-setup/INSTRUCTIONS.md",
     "index": "index.json",
     "controller": "scripts/bstack.py",
     "reminder": "runtime/reminder.py",
@@ -416,6 +416,7 @@ def assemble(root=ROOT):
     assets["ATTRIBUTION.md"] = attribution_asset(root, mapping, sources)
     for source, target in (("LICENSE", "LICENSE"),
                            ("bstack/package/runtime.py", ENTRYPOINTS["controller"]),
+                           ("bstack/package/launch.sh", "runtime/launch.sh"),
                            ("bstack/shared/host_hooks.py", "shared/host_hooks.py"),
                            ("bstack/shared/router/hook.py", ENTRYPOINTS["reminder"]),
                            ("bstack/shared/router/reminder.txt", "runtime/reminder.txt"),
@@ -426,13 +427,13 @@ def assemble(root=ROOT):
     skills = {skill: mapping[upstream + "/skills/" + skill + "/SKILL.md"] for skill in selection["skills"]}
     skills.update({name: mapping[source + "/SKILL.md"] for name, source in selection["owned_skills"].items()})
     skills.update({"poteto-mode": ENTRYPOINTS["mode"], "bstack-router": ROUTER, "unslop": UNSLOP,
-                   "setup-pstack": ENTRYPOINTS["setup"], "setup-bstack": ENTRYPOINTS["setup"],
+                   "setup-pstack": ENTRYPOINTS["setup"], "bstack-setup": ENTRYPOINTS["setup"],
                    "setup-matt-pocock-skills": ENTRYPOINTS["setup"],
                    "bstack-auto": "shared/bstack-auto/INSTRUCTIONS.md",
                    "verify-bstack": ENTRYPOINTS["verification"]})
     public = {}
     public_names = [name for name in selection["skills"] if not name.startswith("principle-")]
-    available = public_names + list(selection["owned_skills"]) + ["unslop", "setup-bstack", "bstack-auto", "verify-bstack"]
+    available = public_names + list(selection["owned_skills"]) + ["unslop", "bstack-setup", "bstack-auto", "verify-bstack"]
     implicit_skills = selection.get("implicit_skills", [])
     if not isinstance(implicit_skills, list) or len(implicit_skills) != len(set(implicit_skills)) or not set(implicit_skills) <= set(available):
         raise ValueError("implicit_skills must list unique public skill names")
@@ -445,6 +446,11 @@ def assemble(root=ROOT):
         assets[metadata] = generated_asset(
             "policy:\n  allow_implicit_invocation: " + str(implicit).lower() + "\n",
             root=root, transforms=("public-skill-invocation-policy",))
+    installer = assets[ENTRYPOINTS["installer"]]
+    dependencies = "\n".join("    - " + json.dumps("./" + record["path"]) for record in public.values())
+    assets[ENTRYPOINTS["installer"]] = replace(
+        installer, data=installer.data.decode().replace("@DEPENDENCIES@", dependencies).encode(),
+        transforms=(*installer.transforms, "public-skill-dependencies"))
     agents = {Path(agent).stem: mapping[upstream + "/agents/" + agent] for agent in selection["agents"]}
     all_playbooks = {PurePosixPath(source).stem: target for source, target in mapping.items()
                      if source.startswith(upstream + "/skills/poteto-mode/playbooks/") and source.endswith(".md")}
@@ -510,10 +516,16 @@ def assemble(root=ROOT):
         "For reuse across projects, add `-g` to install only the installer skill at user scope. "
         "Invoke it from each target project; the full bstack package remains project-local.\n\n"
         "## Distribute the complete folder\n\n"
-        "Copy `bstack/` intact into a skill catalog and select its `bstack` entry, then invoke `/bstack` or `$bstack`. "
-        "Only its root `SKILL.md` is discoverable. Setup creates the project skills from bundled instruction files. "
-        "No archive is required. Run `python3.12 bstack/scripts/bstack.py install --project <project-root>` directly "
-        "if preferred, using any Python 3.11+ interpreter. Each checkout gets its own private package and saved runtime.\n\n"
+        "Copy `bstack/` intact into a skill catalog and select its `bstack` entry, then invoke `/bstack setup` or "
+        "`$bstack setup`. That invocation completes installation and the requested setup. After installation, use "
+        "`bstack-setup` to configure or check the project. The root skill declares optional relative-path dependencies "
+        "for importers that support them. Other importers can use the same bootstrap invocation. Keep the complete "
+        "folder; dependency metadata does not execute setup or grant host trust. No archive is required.\n\n"
+        "Run `python3.12 bstack/scripts/bstack.py install --project <project-root>` directly if preferred, using any "
+        "Python 3.11+ interpreter. One maintainer can commit the portable package, skill entries, project defaults, "
+        "and host bindings after reviewing the installer's sharing report. Teammates receive them when cloning "
+        "without repeating repository setup. Local Python selection, model launch commands, credentials, host trust, "
+        "and work records remain individual.\n\n"
         "## Install this release offline\n\n"
         "From this release directory, run `python3 skills-sh/install-bstack/install.py --project <project-root>`. "
         "Add `--hosts` with the tools you want. The installer creates `.bstack/package/`, binds the public skills, "

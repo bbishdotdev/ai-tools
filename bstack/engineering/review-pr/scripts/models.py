@@ -12,6 +12,8 @@ from artifacts import validate_zip_trees
 from host import CommandFailure, command, read_json, write_json
 from reviewer_cli import READ_ONLY_PROMPT, build_command, prepare_files
 from runtime_verification import probe_runtime_worker, validate_runtime_config
+from reviews import REVIEW_READS, connection_settings, source_settings
+from routes import GH_METHODS, Routes, settings_overrides
 from security import trusted_executable, verify_worker, worker_argv, worker_environment
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
@@ -39,14 +41,15 @@ def launcher_availability(project, cli):
         raise ReviewError(f"{cli} launcher configuration: {exc}") from exc
 
 
-def configuration(project, path=None):
+def configuration(project, path=None, overrides=None):
     source = Path(path) if path else project / ".bstack/review.json"
     config = {"roles": {key: dict(value) for key, value in DEFAULTS.items()}, "timeout_seconds": 900, "zip_trees": {}, "targets": [], "worker": None, "runtime_verification": None,
               "max_model_calls_24h": 60}
+    supplied = {}
     if path or source.exists():
         supplied = read_json(source)
-        if not isinstance(supplied, dict) or set(supplied) - {"roles", "timeout_seconds", "zip_trees", "targets", "worker", "runtime_verification", "max_model_calls_24h"}:
-            raise ReviewError("Review config accepts only roles, timeout_seconds, zip_trees, targets, worker, runtime_verification and max_model_calls_24h")
+        if not isinstance(supplied, dict) or set(supplied) - {"roles", "timeout_seconds", "zip_trees", "targets", "worker", "runtime_verification", "max_model_calls_24h", "github", "source"}:
+            raise ReviewError("Review config accepts only roles, timeout_seconds, zip_trees, targets, worker, runtime_verification, max_model_calls_24h, github and source")
         if not isinstance(supplied.get("roles", {}), dict) or set(supplied.get("roles", {})) - set(DEFAULTS):
             raise ReviewError("Unknown review role")
         for role, values in supplied.get("roles", {}).items():
@@ -60,6 +63,17 @@ def configuration(project, path=None):
         runtime = supplied.get("runtime_verification")
         config["runtime_verification"] = validate_runtime_config(runtime, project) if runtime is not None else None
         config["max_model_calls_24h"] = supplied.get("max_model_calls_24h", config["max_model_calls_24h"])
+    overrides = overrides or {}
+    github = settings_overrides(connection_settings(supplied.get("github")), overrides)
+    config["github"] = connection_settings(github)
+    source_value = supplied.get("source") or {}
+    if not isinstance(source_value, dict):
+        raise ReviewError("source must be an object")
+    source_value = dict(source_value)
+    for option, key in (("source", "kind"), ("source_repo", "repository")):
+        if overrides.get(option) is not None:
+            source_value[key] = overrides[option]
+    config["source"] = source_settings(source_value, config["github"], project)
     if type(config["timeout_seconds"]) is not int or not 30 <= config["timeout_seconds"] <= 3600:
         raise ReviewError("timeout_seconds must be an integer between 30 and 3600")
     if type(config["max_model_calls_24h"]) is not int or not 7 <= config["max_model_calls_24h"] <= 1000:
@@ -97,7 +111,10 @@ def complete_output(args):
 def doctor(config, project=None, live=False):
     project = Path(project or Path.cwd()).resolve()
     results = {}
-    for cli in sorted({item["cli"] for item in config["roles"].values()} | {"git", "gh"}):
+    dependencies = {"git"}
+    if Routes.from_settings(config.get("github")).needs(GH_METHODS, REVIEW_READS) or config.get("source", {}).get("kind", "cli") == "cli":
+        dependencies.add("gh")
+    for cli in sorted({item["cli"] for item in config["roles"].values()} | dependencies):
         if cli in REQUIRED:
             if config.get("worker"):
                 trusted_executable(launcher_argv(project, cli, ["--version"])[0], project)
@@ -135,6 +152,7 @@ def doctor(config, project=None, live=False):
     status = "ready" if live else "ready_for_runtime_check"
     limits.extend(["No provider substitution will be attempted."] if live else
                   ["Authentication, model availability and effective effort have not been tested.", "No provider substitution will be attempted."])
+    limits.append("GitHub transport, source acquisition and publication have not been checked by the model doctor.")
     return {"status": status, "executables": results, "config": config,
             "runtime_checked": live, "model_checks": checks,
             "worker_checks": worker_checks,

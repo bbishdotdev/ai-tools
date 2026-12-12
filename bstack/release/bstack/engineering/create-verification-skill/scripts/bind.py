@@ -23,7 +23,7 @@ def plan(project: Path, name: str) -> list[tuple[Path, Path, str]]:
         raise ValueError("Name must look like verify-my-app and contain only lowercase letters, digits, and dashes")
     state_path = project / ".bstack/config.json"
     if not state_path.is_file() or not inside_project(project, state_path):
-        raise ValueError("BStack is not set up in this project; run setup-bstack here before binding a verifier")
+        raise ValueError("BStack is not set up in this project; run bstack-setup here before binding a verifier")
     state = json.loads(state_path.read_text())
     hosts = state.get("hosts")
     if not isinstance(hosts, list) or any(host not in ("codex", *HOST_DIRECTORIES) for host in hosts):

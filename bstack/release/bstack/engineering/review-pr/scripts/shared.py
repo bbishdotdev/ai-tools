@@ -13,7 +13,7 @@ VOLATILE = {"created_at", "updated_at", "submitted_at", "reactions", "node_id", 
 
 def config_digest(config):
     return digest({"roles": config["roles"], "zip_trees": config["zip_trees"], "worker": config.get("worker"),
-                   "runtime_verification": config.get("runtime_verification")})
+                   "runtime_verification": config.get("runtime_verification"), "github": config.get("github"), "source": config.get("source")})
 
 
 def normalized(value):
@@ -133,7 +133,7 @@ def receipts(state, github):
     if not candidates:
         return []
     try:
-        actor = github.api("user", global_path=True)["login"]
+        actor = github.actor()
     except (ReviewError, KeyError, TypeError):
         return []
     if not isinstance(actor, str):

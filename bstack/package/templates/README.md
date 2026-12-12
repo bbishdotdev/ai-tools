@@ -33,18 +33,18 @@ Setup adds the seven-rule [baseline](shared/references/baseline-agents.md) direc
 
 ### Use this complete folder
 
-This folder is also the `bstack` installer skill. Copy it intact into a skill catalog, install that one entry, then invoke `/bstack` or `$bstack` in the target project. It needs no ZIP. Bundled workflow bodies use `INSTRUCTIONS.md`, leaving only the root `SKILL.md` visible to recursive discovery. Setup creates the public skill entries after it owns the installed package.
+This folder is also the `bstack` installer skill. Copy it intact into a skill catalog, install that one entry, then invoke `/bstack setup` or `$bstack setup` in the target project. That one invocation completes the requested setup; afterward use `bstack-setup`. It needs no ZIP. Bundled workflow bodies use `INSTRUCTIONS.md`, leaving only the root `SKILL.md` visible to recursive discovery. Setup creates the public skill entries after it owns the installed package. Root `metadata.dependencies` declares bundled relative instruction paths for importers supporting that extension. Other importers can ignore it; metadata does not execute setup or grant trust.
 
 ```sh
 python3.12 /path/to/bstack/scripts/bstack.py install --project /path/to/project
 python3.12 /path/to/project/.bstack/package/scripts/bstack.py doctor --project /path/to/project
 ```
 
-Choose any available Python 3.11+ interpreter. Setup validates and saves that exact executable for hooks; later status and mode changes preserve it. If it disappears, rerun setup with a supported interpreter. Doctor checks owned files before probing actual command startup, and keeps native trust and delivery separate.
+Choose any available Python 3.11+ interpreter. Setup validates and saves that exact executable only in ignored `.bstack/python.path`; later status and mode changes preserve it. Clones without a local selection discover a compatible interpreter on PATH without changing files. If it disappears, rerun setup with a supported interpreter. Doctor checks owned files before probing actual command startup, and keeps native trust and delivery separate.
 
-Each checkout gets its own `.bstack/package/` and bindings. The distributor keeps its original folder; removing it does not break the installed copy. Setup reports both locations and the package manifest hash. Commit portable project instructions, `.gitignore`, and a new PR template as appropriate. The `.bstack/` ignore block stays stable; a separate shared-policy block holds narrow generated-path rules and preserves visibility exceptions. Review `sharing` for mixed settings and visible or tracked generated paths. Doctor reports policy maintenance without changing files or treating it as broken bindings. Uninstall preserves shared ignore policy for the team to revise; ignores do not hide tracked edits.
+One maintainer can install BStack and commit the portable package, `.bstack/config.json`, `.bstack/instructions.md`, skill entries and host configuration. Teammates receive the installation when they clone. Review `sharing.shared_paths`, any `ignored_shared_paths`, and unrelated content in mixed settings before committing. Local Python choices, model launch commands, credentials and workspace records stay ignored. Review `tracked_private_paths` and remove those files from Git's index while preserving local copies; ignore rules cannot hide files already tracked. Setup never stages files.
 
-Claude uses portable commands in `.claude/settings.local.json` backed by private launch scripts for this checkout. Only owned hooks migrate from the older shared settings destination. Start a fresh native session in the target checkout, including worktrees; switching worktrees inside an existing Claude session is not part of this guarantee.
+The distributor keeps its original folder; removing it does not break the project's pinned package. Upgrades reconcile only owned files. Claude hooks live in shared `.claude/settings.json`; migration preserves unrelated local settings. Native host trust and a fresh session may still be required on each machine.
 
 ### With skills.sh
 
@@ -134,11 +134,13 @@ Use [review-pr](engineering/review-pr/INSTRUCTIONS.md) for an independent assess
 
 For project-specific priorities, invoke [configure-pr](shared/configure-pr/INSTRUCTIONS.md). It maintains an optional committed `bstack-pr-policy.md` at the Git repo root. All three PR workflows use its human-review paths, critical behavior, focus areas and linked standards alongside the shared [PR standards](shared/references/pr-standards.md). Setup does not create an empty policy in consuming projects.
 
-The [template](github/pull_request_template.md) and [Python helper](github/pr.py) ship here. Setup copies the template to `.github/pull_request_template.md` when the project has no PR template. That copy belongs to the project: edit it freely, and upgrades or uninstall will leave it alone. Existing templates in the root, `docs`, or `.github` take precedence. Setup reports every existing location and leaves those files untouched. To switch, compare the bundled template with the existing file, save the old contents, and replace the specific file you choose. For a multi-template directory, choose a file to replace or add BStack as a named option. Commit the chosen template to the default branch for GitHub to show it in the PR form. The helper uses authenticated `gh` for pushed branches within the same GitHub repository. It prepares locally, checks freshness, and writes only with explicit `publish --write`. PR-only images try `gh pr edit --attach` first. If upload fails, use the authored diagram fallback and keep a non-micro PR draft until it has a useful visual. Committing an image just to host it requires the user's approval. Other forges need a supported adapter; GitHub PR publishing does not implement the planning or ticket tracker adapters.
+The [template](github/pull_request_template.md) and [Python helper](github/pr.py) ship here. Setup copies the template to `.github/pull_request_template.md` when the project has no PR template. That copy belongs to the project: edit it freely, and upgrades or uninstall will leave it alone. Existing templates in the root, `docs`, or `.github` take precedence. Setup reports every existing location and leaves those files untouched. To switch, compare the bundled template with the existing file, save the old contents, and replace the specific file you choose. For a multi-template directory, choose a file to replace or add BStack as a named option. Commit the chosen template to the default branch for GitHub to show it in the PR form. The helper supports pushed branches within the same GitHub repository through an explicitly selected CLI, direct REST, or supported MCP connection. It prepares locally, checks freshness and the writer's target, and writes only with `publish --write` or `refresh --write`. Read the [publication guide](engineering/to-pr/references/publishing.md) for each route's requirements and limits.
+
+Choose image delivery before publication: a permitted host upload, approved existing HTTPS URLs, the selected CLI's attachment capability, or the prepared diagram fallback. Rejected or uncertain uploads stop without switching routes. An explicit fallback retry can finish when the fresh owned PR body already equals the complete prepared fallback; it does not reupload or rewrite that body. Otherwise reconcile verified image URLs or use an authorized refresh. Committing an image just to host it requires the user's approval. Other forges need a supported adapter; GitHub PR publishing does not implement the planning or ticket tracker adapters.
 
 ## Optional shared memory
 
-Ask your agent: "Use setup-bstack to enable shared personal memory on this machine."
+Ask your agent: "Use bstack-setup to enable shared personal memory on this machine."
 
 The [memory setup guide](shared/memory/references/installation.md) covers preview, activation, and existing installations. The commands are:
 
@@ -158,7 +160,7 @@ Get a newer installer first. With skills.sh, rerun `npx skills add bbishdotdev/a
 
 The installer preserves the chosen mode and hosts, checks owned files, and refuses unowned or changed content. Check its `doctor` result and start a fresh session when requested. Existing offline Poteto Mode bundles migrate to the package layout. Old third-party distributor entries must be resolved through their owner if they collide.
 
-Run the canonical controller with `uninstall --project <project-root>` to remove its verified package and owned bindings. Private work, workspace databases, role and adapter configuration, artifacts, and separately distributed installer skills are preserved. Install separately per checkout; generated absolute bindings are machine-specific.
+Run the canonical controller with `uninstall --project <project-root>` to remove its verified package and owned bindings. Private work, workspace databases, role and adapter configuration, artifacts, and separately distributed installer skills are preserved. Uninstall changes shared repository files. Commit those removals when removing BStack for the team.
 
 User memory has a separate lifetime. Project updates and removal leave its runtime and notes intact. Explicitly rerun memory setup from a reviewed newer bundle to update that runtime.
 

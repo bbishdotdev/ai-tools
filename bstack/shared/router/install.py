@@ -61,7 +61,7 @@ def development_skills():
               if not name.startswith("principle-")}
     skills.update({name: "bstack/" + path for name, path in selection["owned_skills"].items()})
     skills.update({name: "bstack/shared/skills/" + name for name in ("bstack-router", "unslop", "verify-bstack")})
-    skills.update({name: "bstack/release/bstack/shared/" + name for name in ("setup-bstack", "bstack-auto")})
+    skills.update({name: "bstack/release/bstack/shared/" + name for name in ("bstack-setup", "bstack-auto")})
     return skills, selection["implicit_skills"]
 
 
@@ -123,6 +123,14 @@ def install(apply=False, configs_only=False):
         path = destination(relative, link=True)
         if (path.exists() or path.is_symlink()) and not (path.is_symlink() and str(path.readlink()) in (target, legacy.get(relative))):
             raise ValueError(f"Existing entry would be replaced: {path}")
+    retired = []
+    if not configs_only:
+        for host in (".agents", ".claude", ".cursor", ".grok"):
+            relative = f"{host}/skills/setup-bstack"
+            path = destination(relative, link=True)
+            if path.is_symlink() and str(path.readlink()) in ("../../.bstack/development/skills/setup-bstack",
+                                                            "../../bstack/release/bstack/shared/setup-bstack"):
+                retired.append(relative)
 
     writes = {}
     for relative, source in {**plugins, **wrappers}.items():
@@ -170,7 +178,9 @@ def install(apply=False, configs_only=False):
             if path.is_symlink():
                 path.unlink()
             path.symlink_to(target)
-    return list(writes) + list(missing_links)
+        for relative in retired:
+            destination(relative, link=True).unlink()
+    return list(writes) + list(missing_links) + retired
 
 
 if __name__ == "__main__":

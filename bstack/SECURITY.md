@@ -8,7 +8,9 @@ This overview covers the complete `bstack/` consumer folder produced by release 
 
 The bundled Python installer validates and copies the package into the target project's `.bstack/package/`. Installation itself needs no package download or provider connection. It writes the selected hosts' skill entries and adapters, managed instruction blocks, and ignore rules. It adds a PR template only when the project has none. Existing unrelated settings and project instructions are preserved.
 
-Hooks run local bundled commands through the saved Python interpreter. They provide routing reminders and the PR creation guard; their files and launch paths are part of the installation. `doctor` checks package integrity, owned bindings, and command startup. Native host trust and live model behavior are separate checks.
+The package, portable bindings, and project ownership record can be committed with the repository. Ignore rules keep personal launch commands, local Python selection, workspace records, and review artifacts private. Setup preserves unrelated host settings; review mixed configuration files before sharing them.
+
+Hooks run bundled commands using a locally selected Python interpreter or a compatible interpreter on PATH. They provide routing reminders and the PR creation guard; their files and launch paths are part of the installation. `doctor` checks package integrity, owned bindings, and command startup. Native host trust and live model behavior are separate checks. Committing hook configuration does not grant trust on a teammate's machine.
 
 Optional shared memory requires a separate preview and approval. Activation installs a user runtime and updates supported user-wide host configuration. Ordinary project installation does not enable it.
 
@@ -24,7 +26,7 @@ The workspace server starts only when invoked. It binds to `127.0.0.1`, serves b
 
 ## External tools and services
 
-Model workflows and live checks launch configured model CLIs, which authenticate and contact their providers. PR workflows use authenticated `gh` for GitHub reads and authorized publication. Content supplied to those workflows can therefore leave the machine. The installed CLIs, launch wrappers, authentication settings, and administrator policy are trusted parts of that configuration.
+Model workflows and live checks launch configured model CLIs, which authenticate and contact their providers. `to-pr` uses an explicitly selected CLI, direct REST, or supported MCP connection for GitHub reads and authorized publication. Image delivery is selected separately. A denied write stops the invocation without switching connections. `review-pr` and `resolve-pr` still use authenticated `gh`. Content supplied to these workflows can leave the machine. The installed CLIs, launch wrappers, authentication settings, and administrator policy are trusted parts of that configuration.
 
 PR review models read a pinned snapshot with their own CLI's read-only tools: Claude Code's file tools, and Codex in its read-only sandbox, where it can run read-only commands and read files your user account can read. BStack starts no MCP server or listening service for review and does not confine those reads itself. A passing `doctor --live` shows that each reviewer can read the snapshot; it is not evidence that reads outside it are blocked. Codex's other optional capabilities, such as connected apps, plugins, subagents, and hooks, are turned off for review, and commands it runs do not receive provider credentials from the environment. Optional execution of project code requires a separately configured runtime worker. Read the [review security boundary](engineering/review-pr/references/security.md) for the restrictions and their limits.
 

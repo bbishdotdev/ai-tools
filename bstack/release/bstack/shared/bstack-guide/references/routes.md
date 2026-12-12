@@ -15,6 +15,6 @@ These are examples, not a required sequence. Choose only the steps that help wit
 
 The local workspace app and CLI share Wayfinder maps, specs, and tickets. They work offline by default. GitHub PR operations are separate; a local ticket is not silently posted to GitHub, Jira, or Linear. `review-pr` has additional CLI and authentication needs. Check its own instructions before promising a run.
 
-Shared personal memory is optional and separate from project installation. `setup-bstack` previews it before changing user-wide settings. The project baseline in `AGENTS.md` and `CLAUDE.md` is not personal memory.
+Shared personal memory is optional and separate from project installation. `bstack-setup` previews it before changing user-wide settings. The project baseline in `AGENTS.md` and `CLAUDE.md` is not personal memory.
 
 To teach a full journey, pick one realistic example and pause at each meaningful decision: what is known, what needs a person to decide, what artifact survives, and whether a fresh context would help. Don't portray planning as a gate before every bug fix, or a ticket as a prerequisite for implementation.
