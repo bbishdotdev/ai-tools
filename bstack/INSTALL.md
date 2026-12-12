@@ -77,10 +77,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 3.5.1:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.0.0:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v3.5.1' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.0.0' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.
@@ -201,11 +201,13 @@ python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workf
 
 The live check sends a short prompt to the configured model for each role. A failed role blocks that workflow and reports the failed step and next check. Setup reports each selected workflow separately as passed, not checked, or blocked. The PR review runner also checks its roles before a new full review. Autonomous grilling's normal preflight checks its CLI roles before planning writes. The `to-pr` check proves Codex can answer a text prompt; its image tool and the final picture still need a real visual attempt.
 
-`to-pr` publication supports explicit CLI, direct REST, or supported MCP routes. Its reads use the selected route; a separate read route must be chosen explicitly. Direct REST needs an environment token and keeps new PRs draft because it cannot change readiness. MCP runs use a live host bridge; the official GitHub MCP profile currently reports incomplete comparison coverage unless an explicitly selected read route supplies it. Package doctor and the visual model probe do not establish GitHub write access, native MCP hook delivery, or image upload support. Check those separately using the [publication setup and recovery guide](engineering/to-pr/references/publishing.md).
+`to-pr` and `review-pr` can select a permitted method for each GitHub operation. The agent inspects capabilities and chooses standard GitHub CLI commands, official REST or GraphQL through `gh api`, direct REST or GraphQL, or supported MCP tools. You do not need to configure every route. Existing gh authentication works with `gh api`; direct API methods need an environment token. Explicit restrictions such as no-gh or MCP-only use remain authoritative. Method support does not prove permission or availability. Package doctor and model probes do not certify GitHub writes, native MCP hook delivery or image uploads. See [GitHub method selection](engineering/to-pr/references/publishing.md#select-methods-for-github-operations).
 
-PR screenshots can use a permitted host upload, approved existing HTTPS URL, selected CLI attachment capability, or a prepared diagram. Select the method before writes. A rejection or uncertain upload stops the run; BStack does not switch tools to get around a restriction.
+PR images can use standard CLI create or edit attachments, a permitted host uploader, or approved existing HTTPS URLs. MCP creation can be followed by CLI attachment when both are permitted. BStack has no attachment HTTP client, and the bundled MCP profiles have no upload tool. REST and GraphQL body writes embed image URLs, not image bytes. A required screenshot has no diagram fallback. It may be pending on an owned draft, but publication remains incomplete and the PR cannot become ready until the image and final body are verified. Uploaded screenshots stay out of Git history. Preserve partial effects and reconcile uncertain uploads before retrying. See [image delivery](engineering/to-pr/references/publishing.md#prepare-the-branch-and-evidence).
 
-`review-pr` launches its headless reviewers with each CLI's own read-only tools inside a pinned snapshot of the PR, so they can search and read every file, including unchanged callers. No extra system packages, MCP setup, or per-file approvals are needed. BStack does not sandbox the reviewer CLIs; see the security notes before reviewing PRs from people you do not trust. Run the review runner's `doctor --live` to check logins, selected models, and snapshot access. The safety preflight still runs first. Optional app or test execution needs a separately configured, credential-free runtime worker. See [review setup](engineering/review-pr/references/running.md) before automating reviews.
+Review source acquisition is separate from GitHub method selection. MCP review can use the project's local Git objects, so the required revisions and history must already be available. An explicitly selected ordinary Git connection can fetch them in bulk. Neither source path requires gh. Private `.bstack/review.json` can retain preferences; the agent can override methods for publication without changing the saved assessment or rerunning models. See [review setup](engineering/review-pr/references/running.md#github-connection-and-source).
+
+The headless reviewers retain each CLI's own read-only tools inside a pinned snapshot of the PR, so they can search and read every file, including unchanged callers. Reviewer sessions have no MCP connection. BStack does not sandbox the reviewer CLIs; see the security notes before reviewing PRs from people you do not trust. Run the review runner's `doctor --live` to check logins, selected models, and snapshot access. The safety preflight still runs first. Optional app or test execution needs a separately configured, credential-free runtime worker.
 
 Before the first live check, setup reuses saved launch commands or asks how you run each required CLI headlessly. Type the command you use in your terminal for each tool. BStack supplies the prompt, model, and output flags where `{args}` appears. To save or change a command yourself:
 
@@ -311,6 +313,8 @@ When automatic routing is enabled for Codex, review its hooks by opening `codex`
 Cursor and Grok's after-tool reminders do not provide first-tool or tool-free prompt injection.
 
 ## Update, migrate, and remove
+
+BStack 4.0 replaces `setup-bstack` with `bstack-setup`. Update saved commands and project guidance to the new name. The installer removes the old entries it owns; it preserves unrelated files in those directories. There is no compatibility alias. Start a fresh agent session after upgrading so its skill list reflects the change.
 
 For a 2.0 upgrade, first read the [3.0.0 security change](release-notes/3.0.0.md#breaking-changes). Static review no longer requires an external model worker. Keep an explicit vetted worker if you rely on OS isolation, and retest it with `doctor --live`; the bundled tool restrictions do not provide that boundary.
 

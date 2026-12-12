@@ -1,6 +1,6 @@
 # Publish a reviewed briefing
 
-Use the [GitHub helper](../../../github/pr.py) for GitHub. It needs Python 3 and an explicitly selected, authenticated route for the selected host. Choose `--transport cli`, `rest`, or `mcp`; `cli` remains the default. Inspect its help and available operations before use. Other forges follow the same review policy through supported tools. If those tools are unavailable, keep a local draft and name the missing delivery step. Do not claim GitHub commands support another forge.
+Use the [GitHub helper](../../../github/pr.py) for GitHub. It needs Python 3 and a permitted method for each operation. The calling agent inspects available capabilities and supplies method choices; the user does not need to configure each route. `--transport` sets a default, and repeatable `--route OP=METHOD` options select individual operations. Honor explicit choices and exclusions, including no-gh or MCP-only requests. Other forges follow the same review policy through supported tools. If those tools are unavailable, keep a local draft and name the missing delivery step. Do not claim GitHub commands support another forge.
 
 Resolve paths from this skill's real installed location, including symlinks. `../../github/pr.py` and `../../github/pull_request_template.md` are relative to the directory containing `SKILL.md`. Do not assume the consumer has a maintainer checkout or a particular working directory. Keep private scans, notes, bodies, and prepared bundles in the consumer's gitignored `.bstack/` directory. These records can contain other PRs' source code.
 
@@ -23,9 +23,27 @@ Create `body.md` using the [template](../../../github/pull_request_template.md).
 ]
 ```
 
-Media paths resolve relative to the media manifest. Use a different ID and marker for each image. Follow [the visual procedure](visuals.md) for generated explanations. Keep each Mermaid fallback useful by itself. Inspect rendered images and verify screenshot provenance before publication.
+Media paths resolve relative to the media manifest. Use a different ID and marker for each image. Follow [the visual procedure](visuals.md) for generated explanations. Include a Mermaid fallback only when it can satisfy the intended visual. Omit `fallback` for a required screenshot:
 
-Choose media delivery before writes. `--media-method auto` uses the selected route's attachment capability when available, otherwise the prepared diagram. It never switches transports. `cli` explicitly requires CLI attachment support. `fallback` chooses the diagram without uploading. `existing` binds approved image URLs to the prepared files. `host` asks the current host to upload each prepared file using an available, permitted native GitHub upload or a discovered MCP upload tool. Neither bundled MCP profile currently has an upload tool; do not invent one. If no suitable uploader is available, choose `fallback` before starting. Do not add an external image service or commit PR-only files to obtain URLs without authorization.
+```json
+[
+  {"id": "screen", "file": "screen.png", "alt": "The completed settings form"}
+]
+```
+
+Put `<!-- bstack-visual:screen -->` in the body for this example. Required media must have a successful upload or a verified existing URL before publication completes or the PR becomes ready. A draft may exist while attachments are pending. Keep screenshots and prepared assets in ignored local work storage; uploading an attachment does not commit those files to the repository. Inspect rendered images and verify screenshot provenance before publication.
+
+Choose media delivery before writes. `--media-method auto` or `cli` can use standard GitHub CLI attachments, including required screenshots. Inspect the selected create or edit command's attachment support. With CLI creation, the helper can include images in `gh pr create --attach`. With another creator, it can create an owned draft and attach images through `gh pr edit --attach`. Select `--route attach=cli` independently of the create and body methods. A missing screenshot keeps publication incomplete and the PR draft.
+
+`fallback` is available only when every asset has an explicitly supplied fallback. `existing` binds approved image URLs to the prepared files. `host` asks the current host to use an available, permitted browser upload or discovered upload tool. Neither bundled MCP profile currently has an upload tool; do not invent one. REST and GraphQL body operations embed existing URLs, not image bytes. Do not add an external image service or commit PR-only files to obtain URLs without authorization.
+
+BStack delegates uploads to the selected capability. It does not provide an attachment HTTP client. Check that uploader's actual schema, authentication, destination and file limits before starting. If no permitted uploader is available, keep the screenshot local and report the missing capability. An MCP PR writer can embed an uploaded image URL without having its own upload tool.
+
+For MCP creation with permitted CLI attachment support:
+
+```sh
+python3 "$PR_HELPER" publish --bundle .bstack/pr/bundle --write --transport mcp --mcp-profile codex --route attach=cli --project "$PWD" --media-method cli
+```
 
 For `existing`, pass `--media-bindings .bstack/pr/asset-bindings.json`. The array must cover every prepared asset exactly once:
 
@@ -36,26 +54,43 @@ For `existing`, pass `--media-bindings .bstack/pr/asset-bindings.json`. The arra
     "sha256": "HASH_FROM_BUNDLE_FILES",
     "url": "https://github.com/user-attachments/assets/UPLOADED_ASSET",
     "verification": "host-receipt",
-    "receipt": "Observed native upload; image bytes were not retrieved"
+    "receipt": "Observed host upload; image bytes were not retrieved"
   }
 ]
 ```
 
 Prefer `verification: "readback"` with a `readback_file` containing bytes downloaded from that exact URL through an approved tool. The helper compares those bytes with the prepared file hash. A host receipt verifies the reported mapping only; report that the uploaded bytes were not independently read back. URLs must use HTTPS without credentials on the selected GitHub host. A separate approved destination needs `--media-host assets.example`. Do not substitute a local source file for a URL download and call it readback evidence. The selected CLI verifies its exact prepared upload inputs and final body placement. Its first returned URL mapping is uploader evidence; it does not independently read back image bytes. The result reports that limit. The helper saves the exact resolved body; later URL substitutions fail the body check.
 
-## Select the GitHub route
+## Select methods for GitHub operations
 
-Use the same selection on `scan`, `publish`, and `refresh`. Reads use the selected transport too. If a permitted mixed route is needed, set `--read-transport` explicitly before the run. Selection is a capability choice, never an automatic reaction to a denial.
+Inspect capabilities for the operations needed by `scan`, `publish`, or `refresh`. `--transport` remains the default, not a workflow-wide lock. An explicit `--route OP=METHOD` wins for that operation; `--route read=METHOD` supplies the default for reads. `--read-transport` remains a spelling for that read choice. Conflicting choices are input errors. Keep the agent's selections within the user's permissions and stated exclusions.
 
-| Route | Requirements and limits |
+Use `--no-gh` to exclude `cli`, `gh-rest` and `gh-graphql`, or repeat `--exclude-method METHOD` for individual exclusions. `attach` defaults to `cli` independently of the PR creator unless explicitly selected or excluded. Explicit attachment methods and exclusions also govern combined create-and-attach commands. An MCP default alone does not prohibit CLI attachments. An MCP-only request does.
+
+When current instructions and the environment permit a previously excluded method, use repeatable `--allow-method METHOD` to remove its inherited exclusion. Current `--no-gh` or `--exclude-method METHOD` still wins. Selecting a route alone never removes an exclusion. The caller must make this choice explicitly; method availability does not override a policy restriction.
+
+```sh
+python3 "$PR_HELPER" capabilities --repo owner/repo --host github.com --transport mcp --mcp-profile codex --route attach=cli
+```
+
+The report separates supported operations from observed availability. `--probe` adds targeted read-only identity checks for selected methods. Inspect the connected MCP schemas separately; a profile declaration cannot prove that the host exposes its tools.
+
+| Method | Requirements and limits |
 | --- | --- |
-| `cli` | Authenticated `gh` for the selected host. Supports reads, draft creation, body updates and readiness. Attachments require the CLI's advertised `--attach` support on github.com. |
-| `rest` | Direct HTTPS and an existing `GH_TOKEN` or `GITHUB_TOKEN`. Enterprise hosts can use `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN`. It does not read gh's credential store. Supports reads, draft creation and body updates. Readiness transitions are unavailable, so publication keeps a draft and a refresh requiring a draft transition stops before writing. |
+| `cli` | Standard `gh pr` commands and existing `gh api` reads, using gh's configured authentication. Attachments need the selected command's advertised `--attach` support. |
+| `gh-rest` | Official REST requests through `gh api`, using gh's existing host authentication. |
+| `gh-graphql` | Official GraphQL operations through `gh api graphql`, using gh's existing host authentication. |
+| `rest` | Direct official REST requests with an existing environment token. No gh credential-store lookup. REST has no PR readiness transition or image-byte upload operation. |
+| `graphql` | Direct official GraphQL operations with an existing environment token. Supports bound PR mutations, including readiness, but does not supply a complete compare patch or upload image bytes. |
 | `mcp` | A live host bridge and an authenticated connection with the documented tools. `--mcp-profile github --mcp-server NAME` binds the official GitHub MCP tools, including an explicitly configured enterprise host. `--mcp-profile codex` binds the Codex GitHub connector on github.com. Discover and check actual schemas before dispatch. |
 
-The official MCP profile has no complete compare operation. It records incomplete comparison coverage and keeps the PR draft. An explicitly selected capable read route can supply that comparison. Required branch and PR metadata must still be available; missing initial identity or inventory blocks publication. Returned PR URLs must match the selected host. Before uploads and again immediately before each PR mutation, the selected MCP writer reads the pinned head commit through its own connection and verifies its SHA and HTTPS host/repository URL. The official profile requires `get_commit` with `detail: "none"`; the Codex profile uses its API fetch operation. A separate reader cannot establish the writer's destination. If that identity read is unavailable or mismatched, publication stops before dispatch and does not record an uncertain create attempt. Other tools, profiles, or enterprise connection configurations need an explicit supported binding; a similarly named tool is not proof of compatibility.
+Direct API methods use `GH_TOKEN` or `GITHUB_TOKEN`; supported enterprise hosts can use `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN`. Method support does not prove that the executable, server capability, authentication or permission is available. Use nonmutating capability discovery and targeted identity probes for selected methods. Do not probe every configured account or attempt writes to discover permission.
 
-MCP and host uploads use the [host bridge procedure](host-bridge.md). Start the helper as a live process with stdin open and pass `--project /absolute/consumer/project` so its pending action lives in the project whose native hooks will receive the call. No gh binary or credentials are needed for an MCP-only run. Do not restart the helper between requests.
+PR read operations are `refs`, `inventory`, `metadata`, `compare` and `files`. Write operations are `create`, `body`, `attach`, `ready` and `draft`. For example, MCP creation can use `--route compare=gh-rest` for a complete comparison and `--route ready=gh-graphql` for readiness. The official MCP profile has no complete compare operation. Without a capable comparison method, coverage remains incomplete and the PR stays draft. Missing required identity or inventory blocks publication.
+
+Each selected writer verifies its own actor and canonical target before dispatch. A separate reader cannot establish the writer's destination. Returned PR URLs must match the selected host. MCP's official profile requires `get_commit` with `detail: "none"` for the pinned-commit check; the Codex profile uses its API fetch operation. Missing or mismatched identity stops before the write. Other tools, profiles or server configurations need an explicit supported binding; a similarly named tool is not proof of compatibility.
+
+MCP operations and host uploads use the [host bridge procedure](host-bridge.md). Start the helper as a live process with stdin open and pass `--project /absolute/consumer/project` so its pending action lives in the project whose native hooks will receive the call. MCP operations need no gh binary or gh credentials; a separately selected CLI attachment or API method does. Host uploads use the selected uploader's existing authentication. For a no-gh workflow, use host uploads or existing URLs and exclude CLI methods. Do not restart the helper between requests.
 
 ```bash
 python3 "$PR_HELPER" scan --repo owner/repo --host github.com --base main --head codex/change --out .bstack/pr/scan.json --transport mcp --mcp-profile github --project "$PWD"
@@ -130,7 +165,7 @@ The helper must complete its final freshness check immediately before creation. 
 python3 "$PR_HELPER" publish --bundle .bstack/pr/bundle --write
 ```
 
-Publication creates a draft first, using either the exact resolved image body or the complete diagram fallback. Only a complete, clear, fresh review and applicable ready-publication scope permit a ready PR. A flagged PR still gets created as a draft when publication is authorized. The helper inserts a linked warning above the briefing and specific actions below it. Preserve those warnings during edits until a fresh substantive review resolves them. Do not promote a prior draft merely because another PR closed or the current scan no longer flags it.
+Publication creates a draft first. Images may arrive in the create command or a later attachment operation. Until every required image and the exact final body are verified, publication remains incomplete and the PR stays draft. Required screenshots cannot be replaced with diagrams. Only a complete, clear, fresh review and applicable ready-publication scope permit a ready PR. A flagged PR still gets created as a draft when publication is authorized. The helper inserts a linked warning above the briefing and specific actions below it. Preserve those warnings during edits until a fresh substantive review resolves them. Do not promote a prior draft merely because another PR closed or the current scan no longer flags it.
 
 If a PR already exists and its review becomes stale, leave it draft for an explicit reviewed follow-up. A new bundle cannot publish over that PR. When the user authorizes an updated description, scan the current branch, review all other open PRs, prepare a new bundle, and refresh the existing PR from the bundle that published it:
 
@@ -141,10 +176,10 @@ python3 "$PR_HELPER" refresh --bundle .bstack/pr/bundle-2 --from .bstack/pr/bund
 
 The refresh only proceeds while the PR still carries the previous bundle's marker, target, and last published body, and the new scan is fresh. If the new bundle requires draft, refresh first returns a ready PR to draft and verifies its status before replacing the body or attaching media. Otherwise it preserves the current readiness. Refresh never marks a draft ready. Never create a replacement PR to bypass these checks.
 
-A rejected write stops all remaining writes in that invocation. The saved mutation includes the actual CLI exit code when available and a bounded, redacted diagnostic; MCP and REST do not invent a CLI status. Resolve the restriction before retrying or explicitly selecting another permitted route. Do not rename operations or switch APIs to evade a policy denial.
+A failed attempt records its method, target, writer identity and outcome, including the actual CLI exit code when available and a bounded, redacted diagnostic. Once the prior effect is known, the agent may select another permitted method for the operation. An explicit policy denial is not authorization to evade that policy. No failure triggers a blind sequence of alternative writes.
 
-An unknown create remains unknown across route changes. Rerun the same bundle to search for its exact marker and target; the helper will not create another PR blindly. A definite rejection may reuse the prepared bundle after the restriction is resolved. Refresh can reconcile an already applied exact body without repeating the update. Human edits, changed targets, ambiguous markers and stale review evidence stop further writes.
+An unknown create remains unknown across method changes. Rerun the same bundle to search for its exact marker and target; the helper will not create another PR blindly. A definite rejection may reuse the prepared bundle through a permitted method. A nonzero attachment command can still have created a PR or uploaded some images. Preserve the returned PR identity, observed URLs and pending work; reconcile those effects before retrying. Refresh can reconcile an already applied exact body without repeating the update. Human edits, changed targets, ambiguous markers and stale review evidence stop further writes.
 
-An uncertain or partial upload stops without an alternate upload or fallback edit. An exact complete body observed on a later read can be recovered without uploading again. Otherwise inspect the saved PR and asset receipts. For host uploads, supply the confirmed bindings with the same `--media-method host --media-bindings FILE`; if the outcome cannot be established, keep the PR draft and report the unresolved asset. Do not delete saved state or blindly repeat the upload. If a fresh ownership and target check finds the exact complete prepared fallback already on the PR, an explicit `--media-method fallback` retry can finish without another upload or body rewrite. A partial body does not qualify. Explicit `--media-method existing --media-bindings FILE` can reconcile confirmed URLs into an owned draft after fresh target and body checks; it performs no upload. A fresh, explicitly reviewed refresh can replace an inspected partial body when its recorded ownership still matches. A ready PR needs an authorized refresh for media changes.
+An uncertain or partial upload stops without an alternate upload or fallback edit. An exact complete body observed on a later read can be recovered without uploading again. Otherwise inspect the saved PR and asset receipts. For host uploads, keep the same `--media-method` and supply confirmed `--media-bindings FILE`; if the outcome cannot be established, keep the PR draft and report the unresolved asset. Do not delete saved state or blindly repeat the upload. If a fresh ownership and target check finds the exact complete prepared fallback already on the PR, an explicit `--media-method fallback` retry can finish without another upload or body rewrite. A partial body does not qualify. Explicit `--media-method existing --media-bindings FILE` can reconcile confirmed URLs into an owned draft after fresh target and body checks; it performs no upload. A fresh, explicitly reviewed refresh can replace an inspected partial body when its recorded ownership still matches. A ready PR needs an authorized refresh for media changes.
 
 Verify the final PR's content, visuals or fallbacks, base, head, and status through the selected read route. Report the URL and any limits, including receipt-only asset verification and workflow-only host enforcement. Use the host's PR attachment capability when available. Opening a PR does not authorize comments on other PRs, review requests, a merge, or ongoing monitoring.

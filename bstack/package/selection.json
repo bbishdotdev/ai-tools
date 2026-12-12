@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "bstack",
-  "version": "3.5.1",
+  "version": "4.0.0",
   "skills": [
     "architect",
     "arena",
@@ -129,8 +129,12 @@
     "workspace/OPERATIONS.md",
     "github/pr.py",
     "github/forge.py",
+    "github/graphql.py",
+    "shared/github/routes.py",
     "github/media.py",
-    "github/pull_request_template.md"
+    "github/pull_request_template.md",
+    "github/reviews.py",
+    "shared/github/review_actions.py"
   ],
   "implicit_skills": [
     "unslop",

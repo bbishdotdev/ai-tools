@@ -4,18 +4,11 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
-- Repository installations can be committed for teammates. Portable skills, package files, and project defaults survive cloning; interpreter choices and private work stay local. Existing installations migrate through the newer installer.
-- `bstack-setup` replaces `setup-bstack`. Upgrades remove the old owned skill entry. The complete-folder bootstrap handles `/bstack setup` in one invocation and declares optional relative-path skill dependencies for supporting importers.
-- Bundled helper startup preserves package integrity. Setup collision errors include resolved paths and leave existing project files untouched.
-- Model checks validate complete CLI responses before accepting an answer. Review launches preserve user identity and report bounded, redacted failure details.
-- Setup asks you to type the command you use for each model CLI and no longer shows sample commands.
-- Codex reviewers again start with connected apps, plugins, browser and computer use, subagents, hooks, memories, goals, image tools, and skill discovery turned off. 3.5.0 dropped that list along with the MCP browser. The shell stays on because Codex has no other way to read files.
-- Commands a Codex reviewer runs no longer see provider credentials from the environment, and each reviewer CLI starts without the other provider's variables.
-- The security overview says a passing live doctor does not prove reads are contained.
 ## Published releases
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.0.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.0.0) | 2026-12-11 | [Shared repository setup and publication routes](release-notes/4.0.0.md) |
 | [3.5.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v3.5.1) | 2026-11-23 | [Codex reviewer restrictions restored](release-notes/3.5.1.md) |
 | [3.5.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v3.5.0) | 2026-11-20 | [PR review without an MCP server](release-notes/3.5.0.md) |
 | [3.4.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v3.4.1) | 2026-11-17 | [Clearer setup and corrected PR workflow checks](release-notes/3.4.1.md) |

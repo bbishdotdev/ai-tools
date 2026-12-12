@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import json
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -31,8 +32,11 @@ class WriteResult:
 
 def cli_arguments(repo, operation, fields):
     if operation == "create":
-        return ["pr", "create", "--repo", repo, "--base", fields["base"], "--head", fields["head"],
+        args = ["pr", "create", "--repo", repo, "--base", fields["base"], "--head", fields["head"],
                 "--title", fields["title"], "--draft", "--body-file", str(fields["body_file"])]
+        for path in fields.get("attachments", []):
+            args.extend(["--attach", path])
+        return args
     if operation == "body":
         args = ["pr", "edit", str(fields["number"]), "--repo", repo, "--body-file", str(fields["body_file"])]
         for path in fields.get("attachments", []):
@@ -47,8 +51,8 @@ class CLITransport:
     def __init__(self, owner):
         self.owner = owner
 
-    def read(self, suffix, pages=False):
-        args = ["api", "--hostname", self.owner.host, f"repos/{self.owner.repo}/{suffix}"]
+    def read(self, suffix, pages=False, global_path=False):
+        args = ["api", "--hostname", self.owner.host, suffix if global_path else f"repos/{self.owner.repo}/{suffix}"]
         if pages:
             args.extend(["--paginate", "--slurp"])
         result = self.owner.run(args)
@@ -57,16 +61,20 @@ class CLITransport:
         return json.loads(result.stdout)
 
     def write(self, operation, fields, directory):
-        result = self.owner.run(cli_arguments(self.owner.repo, operation, fields), cwd=directory)
+        args = cli_arguments(self.owner.repo, operation, fields)
+        if getattr(self, "before_write", None):
+            self.before_write({"command": ["gh", *args], "host": self.owner.host,
+                               "body": Path(fields["body_file"]).read_text() if "body_file" in fields else None})
+        result = self.owner.run(args, cwd=directory)
         return WriteResult(result.returncode == 0, result.stdout, command_failure(result.stdout, result.stderr)
                            if result.returncode else "", result.returncode)
 
     def supports(self, operation):
-        if operation != "attachments":
+        if operation not in {"attachments", "create_attachments"}:
             return True
-        if self.owner.host != "github.com":
+        if self.owner.host != "github.com" and not self.owner.host.endswith(".ghe.com"):
             return False
-        result = self.owner.run(["pr", "edit", "--help"])
+        result = self.owner.run(["pr", "create" if operation == "create_attachments" else "edit", "--help"])
         return result.returncode == 0 and "--attach" in result.stdout
 
 
@@ -76,15 +84,28 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class RESTTransport:
-    def __init__(self, repo, host):
-        self.repo, self.host = repo, host
-        self.base = "https://api.github.com" if host == "github.com" else f"https://{host}/api/v3"
+    def __init__(self, repo, host, runner=None):
+        self.repo, self.host, self.runner = repo, host, runner
+        self.base = "https://api.github.com" if host == "github.com" else f"https://api.{host}" if host.endswith(".ghe.com") else f"https://{host}/api/v3"
+        self.last_request = None
 
-    def request(self, method, suffix, data=None):
+    def request(self, method, suffix, data=None, global_path=False):
+        path = suffix if global_path else f"repos/{self.repo}/{suffix}"
+        self.last_request = {"protocol": "graphql" if suffix == "graphql" and global_path else "rest", "method": method, "path": path, "data": data}
+        if method != "GET" and (suffix != "graphql" or data.get("query", "").lstrip().startswith("mutation")) and getattr(self, "before_write", None):
+            self.before_write(self.last_request)
+        if self.runner is not None:
+            args = ["api", "--hostname", self.host, path, "--method", method]
+            if data is not None:
+                args.extend(["--input", "-"])
+            result = self.runner(args, data=json.dumps(data) if data is not None else None)
+            status = 200 if result.returncode == 0 else int(match[1]) if (match := re.search(r"\bHTTP[ :]+([1-5][0-9]{2})\b", result.stderr)) else 599
+            return status, result.stdout if result.returncode == 0 else command_failure(result.stdout, result.stderr)
         token = ((os.environ.get("GH_ENTERPRISE_TOKEN") or os.environ.get("GITHUB_ENTERPRISE_TOKEN")) if self.host != "github.com" else None) or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if not token:
-            raise TransportError("credentials_unavailable", "Direct REST needs an environment token for the selected host; it does not read gh credentials")
-        request = Request(f"{self.base}/repos/{self.repo}/{suffix}",
+            raise TransportError("credentials_unavailable", "Direct GitHub API execution needs an environment token for the selected host; it does not read gh credentials")
+        base = self.base.removesuffix("/v3") if suffix == "graphql" and global_path else self.base
+        request = Request(f"{base}/{path}",
                           data=json.dumps(data).encode() if data is not None else None,
                           headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
                                    "Content-Type": "application/json", "User-Agent": "bstack"}, method=method)
@@ -99,11 +120,11 @@ class RESTTransport:
         except (URLError, OSError) as error:
             raise TransportError("transport_uncertain", command_failure("", str(error))) from error
 
-    def read(self, suffix, pages=False):
-        return paginated(lambda path: self.read(path), suffix) if pages else self.read_one(suffix)
+    def read(self, suffix, pages=False, global_path=False):
+        return paginated(lambda path: self.read(path, global_path=global_path), suffix) if pages else self.read_one(suffix, global_path)
 
-    def read_one(self, suffix):
-        status, raw = self.request("GET", suffix)
+    def read_one(self, suffix, global_path=False):
+        status, raw = self.request("GET", suffix, global_path=global_path) if global_path else self.request("GET", suffix)
         if status >= 300:
             raise TransportError("github_read_failed", f"HTTP {status}: {command_failure(raw, '')}")
         return json.loads(raw)
@@ -117,7 +138,7 @@ class RESTTransport:
             suffix, method = f"pulls/{fields['number']}", "PATCH"
             data = {"body": Path(fields["body_file"]).read_text()}
         else:
-            raise TransportError("unsupported_capability", f"Direct REST does not support {operation}; select an allowed capable route before publication")
+            raise TransportError("unsupported_capability", f"REST does not support {operation}; select an allowed capable route before publication")
         status, raw = self.request(method, suffix, data)
         if status >= 300:
             return WriteResult(False, detail=f"HTTP {status}: {command_failure(raw, '')}", status_code=status)
@@ -268,11 +289,72 @@ class MCPTransport:
             else:
                 raise TransportError("unsupported_operation", f"Unknown publication operation: {operation}")
         try:
+            if getattr(self, "before_write", None):
+                self.before_write({"tool": self.prefix + tool, "arguments": arguments, "binding": self.binding})
             value = self.call(tool, arguments, operation=operation, write=True, bundle=directory,
                               body_file=fields.get("body_file"))
             return WriteResult(True, output=(value.get("html_url") or value.get("url") or "") if isinstance(value, dict) else "")
         except TransportError as error:
             return WriteResult(False, detail=command_failure("", str(error)))
 
+    def actor(self):
+        value = self.call("get_me" if self.profile == "github" else "get_user_login", {}, operation="actor", write=False)
+        return value.get("login") if isinstance(value, dict) else None
+
     def supports(self, operation):
-        return operation != "attachments"
+        return operation not in {"attachments", "create_attachments"}
+
+
+class GraphQLTransport:
+    def __init__(self, repo, host, runner=None):
+        from graphql import GraphQLAPI
+        self.executor = RESTTransport(repo, host, runner)
+        self.api = GraphQLAPI(repo, host, self.request)
+
+    def request(self, query, variables, mutation=False):
+        status, raw = self.executor.request("POST", "graphql", {"query": query, "variables": variables}, global_path=True)
+        if status >= 300:
+            code = "github_write_rejected" if mutation and 400 <= status < 500 and status not in {408, 429} else "transport_uncertain" if mutation else "github_read_failed"
+            raise TransportError(code, f"HTTP {status}: {command_failure(raw, '')}")
+        try:
+            return json.loads(raw)
+        except ValueError as error:
+            raise TransportError("transport_uncertain" if mutation else "github_read_failed", "GraphQL returned invalid JSON") from error
+
+    def read(self, suffix, pages=False, global_path=False):
+        from graphql import GraphQLError
+        try:
+            return self.api.read(suffix, pages=pages, global_path=global_path)
+        except GraphQLError as error:
+            raise TransportError(error.code, str(error)) from error
+
+    def write(self, operation, fields, directory):
+        from graphql import GraphQLError
+        if fields.get("attachments"):
+            raise TransportError("unsupported_capability", "GraphQL has no supported screenshot upload operation")
+        try:
+            value = self.api.write(operation, {**fields, **({"body": Path(fields["body_file"]).read_text()} if "body_file" in fields else {})})
+            return WriteResult(True, value.get("html_url", ""))
+        except GraphQLError as error:
+            raise TransportError(error.code, str(error)) from error
+
+    def verify_target(self, sha):
+        from graphql import GraphQLError
+        try:
+            return self.api.verify_target(sha)
+        except GraphQLError as error:
+            raise TransportError(error.code, str(error)) from error
+
+    def actor(self):
+        from graphql import GraphQLError
+        try:
+            return self.api.actor()
+        except GraphQLError as error:
+            raise TransportError(error.code, str(error)) from error
+
+    def supports(self, operation):
+        return operation in {"create", "body", "ready", "draft"}
+
+
+def request_digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()

@@ -71,6 +71,8 @@ def bypasses_to_pr(source):
         if len(tokens) < position + 2 or tokens[position] != "pr":
             continue
         action = tokens[position + 1]
+        if tokens[position + 2:] in (["--help"], ["-h"]):
+            continue
         if action == "create":
             return True
         if action == "edit" and any(
