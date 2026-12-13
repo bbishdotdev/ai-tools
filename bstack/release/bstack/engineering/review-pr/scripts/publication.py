@@ -4,10 +4,11 @@ from pathlib import PurePosixPath
 from urllib.parse import quote
 
 from contracts import ReviewError, digest
-from host import read_json, write_json
+from host import ReviewDiff, read_json, require_open, write_json
+from preflight import sources
 from reviews import WriteNotSent, WriteRejected
 from security import public_text, validate_public_report
-from shared import compatible_receipt, matching_context, public_receipt, receipts, source_record
+from shared import compatible_receipt, normalized, public_receipt, receipts, source_record
 
 
 FINDING_SECTIONS = {"blocker": "Fix before merging", "human-decision": "Decision needed",
@@ -276,12 +277,37 @@ def equivalent(result, value):
             and findings(value["findings"]) == findings(result["findings"]))
 
 
-def assert_fresh(result, journal, state, checks):
-    pr = state["pr"]
-    if pr["state"] != "open" or pr.get("merged") or pr.get("mergeable") is False or pr.get("mergeable_state") == "dirty":
-        raise ReviewError("The PR is closed or has merge conflicts; reassess before publishing")
-    if not result.get("stale_exhausted") and not matching_context(result, state, checks, extra_ignored=echoes(journal)):
-        raise ReviewError("Review is stale: code, requirements, checks or discussion changed. Run a follow-up review before publishing.")
+def assert_fresh(result, reviewed, state, policy_base):
+    require_open(state["pr"])
+    if state["pr"]["base"]["sha"] != policy_base:
+        raise ReviewError("The target changed during publication. Retry publication to recheck the project policy.")
+    if result.get("stale_exhausted"):
+        return
+    if not reviewed.matches(state["pr"]):
+        raise ReviewError("Review is stale: the PR diff changed. Run a follow-up review before publishing.")
+    snapshot = result["snapshot"]
+    if result.get("safety_hold"):
+        held = {(item["source"], item["path"]) for item in result["safety_hold"]}
+
+        def texts(data):
+            return {tuple(field): text for field, source, path, _, text in sources(data, "", []) if (source, path) in held}
+
+        if not texts(snapshot).items() <= texts(state).items():
+            raise ReviewError("Security preflight evidence changed. Run a new review before posting a safety comment.")
+    if result.get("feedback"):
+        def entries(data):
+            return {(kind, entry["id"]): entry for kind, items in data["discussion"].items() for entry in items}
+        original, current = entries(snapshot), entries(state)
+        pending = {(item["kind"], item["id"]) for item in result["feedback"]}
+        seen = set()
+        while pending:
+            key = pending.pop()
+            if key not in original or normalized(original[key]) != normalized(current.get(key)):
+                raise ReviewError("A feedback target changed or was deleted. Review the discussion before responding.")
+            seen.add(key)
+            parent = original[key].get("in_reply_to_id")
+            if parent and (key[0], parent) not in seen:
+                pending.add((key[0], parent))
 
 
 def completed_response(journal, stale=False, repeated=False, safety_hold=False):
@@ -306,7 +332,7 @@ def completed_response(journal, stale=False, repeated=False, safety_hold=False):
     return value
 
 
-def publish_result(result, directory, github, write):
+def publish_result(result, directory, github, write, reviewed=None, policy_base=None):
     directory = directory.resolve()
     validate_public_report({key: result.get(key, []) for key in ("findings", "feedback", "coverage", "resolved_findings")})
     if result.get("stale") and not result.get("stale_exhausted"):
@@ -314,7 +340,9 @@ def publish_result(result, directory, github, write):
     saved = directory / "publication.json"
     user = github.actor()
     head = result["snapshot"]["pr"]["head"]["sha"]
-    state, checks = github.state(), github.checks(head)
+    reviewed = reviewed or ReviewDiff(result["snapshot"], result.get("diff_digest"), result["config"].get("source"), github.routes.excluded)
+    state = github.state()
+    policy_base = policy_base or state["pr"]["base"]["sha"]
     journal = read_json(saved) if saved.exists() else {}
     if journal and "actions" not in journal:
         marker = f"<!-- bstack-review:{result['run_id']}:{head} -->"
@@ -335,17 +363,33 @@ def publish_result(result, directory, github, write):
                 raise ReviewError("A prior review action is missing or uncertain. Reconcile it before posting again.")
         write_json(saved, journal)
         if all(item["status"] == "done" for item in journal["actions"]):
-            stale = result.get("stale_exhausted", False) or not matching_context(result, state, checks, extra_ignored=echoes(journal))
+            stale = result.get("stale_exhausted", False) or not reviewed.matches(state["pr"])
             return completed_response(journal, stale=stale, repeated=True, safety_hold=bool(result.get("safety_hold")))
-    else:
-        if not result.get("stale_exhausted") and not result.get("safety_hold"):
-            for record in receipts(state, github):
+    assert_fresh(result, reviewed, state, policy_base)
+    current_head = state["pr"]["head"]["sha"]
+    moved = current_head != head and not result.get("stale_exhausted")
+    if moved and journal and any(item["kind"] != "comment" for item in journal["actions"]):
+        if any(item["status"] != "pending" for item in journal["actions"]):
+            raise ReviewError("The PR head changed after publication started. Reconcile the existing actions before continuing.")
+        journal = {}
+    if not journal:
+        if not result.get("stale_exhausted") and not result.get("safety_hold") and not moved:
+            records = receipts(state, github)
+            if records:
+                checks = github.checks(state["pr"]["head"]["sha"])
+            for record in records:
                 if compatible_receipt(record, state, checks, result["config_digest"], result["policy_digest"]) and equivalent(result, record["receipt"]):
                     return {"status": "already_reviewed", "url": record["source"]["url"], "author": record["source"]["author"], "event": None}
-        actions, event = plan_actions(result, user, github.supports_reaction)
+        if moved and not result.get("safety_hold"):
+            message = f"The diff is unchanged. I reviewed [this commit]({reviewed_commit_url(result)}) and have not voted on the new head."
+            details = assessment_details({**result, "new_findings": [item["id"] for item in result["findings"]]})
+            body = "\n\n".join([message, *details, signature(result)])
+            actions = [action(result, "comment", {"kind": "comments", "pr": result["snapshot"]["target"]["number"]}, body)]
+            event = None
+        else:
+            actions, event = plan_actions(result, user, github.supports_reaction)
         github.require_actions(actions)
         journal = {"version": 1, "actor": user, "run_id": result["run_id"], "result_digest": result["digest"], "status": "planned", "event": event, "actions": actions, "connection": result["config"].get("github", {})}
-    assert_fresh(result, journal, state, checks)
     for item in journal["actions"]:
         if item["kind"] == "review" and item["status"] == "pending":
             receipt = "" if result.get("stale_exhausted") else public_receipt({**result, "publication_echoes": echoes(journal)}, item["visible_body"] + "\n\n" + item["marker"])
@@ -361,8 +405,8 @@ def publish_result(result, directory, github, write):
     for item in journal["actions"]:
         if item["status"] == "done":
             continue
-        state, checks = github.state(), github.checks(head)
-        assert_fresh(result, journal, state, checks)
+        state = github.state()
+        assert_fresh(result, reviewed, state, policy_base)
         existing = reconcile_action(item, state, github, user, head, result.get("stale_exhausted", False))
         if existing:
             item.update({"status": "done", "receipt": existing})
@@ -372,8 +416,9 @@ def publish_result(result, directory, github, write):
             visible = item["visible_body"] + "\n\n" + item["marker"]
             receipt = "" if result.get("stale_exhausted") else public_receipt({**result, "publication_echoes": echoes(journal)}, visible)
             item["body"] = visible + ("\n\n" + receipt if receipt else "")
+        writer_result = {**result, "comment_head": current_head, "policy_base": policy_base}
         try:
-            attempt = github.prepare_action(item, result, user)
+            attempt = github.prepare_action(item, writer_result, user)
         except WriteNotSent as exc:
             item.update(status="pending", error=str(exc))
             write_json(saved, journal)
@@ -389,7 +434,7 @@ def publish_result(result, directory, github, write):
                 item["attempt"]["request_digest"] = digest(request)
                 write_json(saved, journal)
             github.before_write = record_request
-            response = github.submit_action(item, result, directory)
+            response = github.submit_action(item, writer_result, directory)
             if not isinstance(response, dict) or not response.get("id"):
                 raise ReviewError("GitHub did not return an action receipt")
             if item["kind"] == "reaction":
@@ -423,6 +468,5 @@ def publish_result(result, directory, github, write):
             raise ReviewError("Publication is uncertain. Retry to reconcile the existing action before posting anything else.") from exc
     journal.update({"status": "published", "published_at": now()})
     write_json(saved, journal)
-    state, checks = github.state(), github.checks(head)
-    stale = result.get("stale_exhausted", False) or not matching_context(result, state, checks, extra_ignored=echoes(journal))
+    stale = result.get("stale_exhausted", False) or not reviewed.matches(github.metadata())
     return completed_response(journal, stale=stale, safety_hold=bool(result.get("safety_hold")))

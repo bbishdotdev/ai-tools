@@ -450,6 +450,8 @@ class GraphQLAPI:
         current = self._metadata(number)
         if current["state"] != "open" or current["merged"] or current["mergeable"] is False or current["mergeable_state"] == "dirty":
             raise GraphQLError("github_target_changed", "The selected writer observed a closed or conflicting pull request")
+        if action.get("policy_base") is not None and current["base"]["sha"] != action["policy_base"]:
+            raise GraphQLError("github_target_changed", "The target changed during publication. Retry publication to recheck the project policy.")
         if not stale and current["head"]["sha"] != head:
             raise GraphQLError("github_target_changed", "The selected writer observed another pull request head")
         values = {"clientMutationId": action["marker"]}

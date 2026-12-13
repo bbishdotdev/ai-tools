@@ -23,7 +23,7 @@ from budget import reserve
 from bridge import HostBridge
 from reviews import REVIEW_OPERATIONS, REVIEW_READS, ReviewGitHub, connection_settings
 from routes import Routes, add_arguments, settings_overrides
-from host import changed_paths, diff, fetch_snapshot, git, is_ancestor, materialize, parse_pr, read_json, write_json
+from host import ReviewDiff, changed_paths, diff, diff_digest, fetch_snapshot, git, is_ancestor, materialize, parse_pr, read_json, require_open, write_json
 from models import configuration, doctor, invoke, rendered
 from preflight import (MAX_DIFF_BYTES, MAX_INPUT_BYTES, OPAQUE_EXECUTABLE_MODES, OPAQUE_EXECUTABLE_SUFFIXES,
                        assess as assess_safety, plan_preflight, policy_fingerprint as preflight_policy_fingerprint)
@@ -252,6 +252,7 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 repository, prior_head = fetch_snapshot(scratch, state, previous["snapshot"]["pr"]["head"]["sha"] if previous else None, config.get("source"))
                 head, base = state["pr"]["head"]["sha"], state["pr"]["base"]["sha"]
                 merge_base = git(repository, "merge-base", base, head).decode().strip()
+                reviewed = ReviewDiff(state, diff_digest(repository, merge_base, head), config.get("source"))
                 scope = {"mode": "full", "reason": "Fresh independent assessment" if fresh else "First compatible complete review", "from": merge_base, "to": head}
                 if previous:
                     if previous["snapshot"]["pr"]["base"] != state["pr"]["base"]:
@@ -292,12 +293,14 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                                  Path(path).suffix.lower() in OPAQUE_EXECUTABLE_SUFFIXES)]
                 safety = assess_safety(config, project, state, safety_patch, full_changes, opaque_paths, plan=safety_plan)
                 write_json(output / "preflight.json", safety)
-                if context_digest(github.state(), github.checks(head)) != context_id:
-                    raise ReviewError("PR code or discussion changed during security preflight; rerun before reviewing")
+                current = github.metadata()
+                require_open(current)
+                if not reviewed.matches(current):
+                    raise ReviewError("PR diff changed during security preflight; rerun before reviewing")
                 if safety["decision"] == "hold":
                     result = {"status": "partial", "safety_hold": safety["concerns"], "stale": False,
                               "review_passes": pass_number, "review_chain": [*chain, run_id], "run_id": run_id,
-                              "completed_at": now(), "snapshot": state, "checks": checks,
+                              "completed_at": now(), "snapshot": state, "checks": checks, "diff_digest": reviewed.fingerprint,
                               "input_digest": fingerprint, "context_digest": context_id,
                               "config_digest": config_id, "policy_digest": policy_id, "config": config,
                               "scope": scope, "findings": [], "decisions": [], "verdict": "COMMENT", "large_pr_admission": admission,
@@ -312,8 +315,10 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 write_json(output / "doctor.json", doctor(config, project, live=True))
                 runtime_result = run_runtime_verification(config.get("runtime_verification"), project, snapshots["head"], trees["head"])
                 write_json(output / "runtime-verification.json", runtime_result)
-                if context_digest(github.state(), github.checks(head)) != context_id:
-                    raise ReviewError("PR code or discussion changed during runtime verification; rerun before reviewing")
+                current = github.metadata()
+                require_open(current)
+                if not reviewed.matches(current):
+                    raise ReviewError("PR diff changed during runtime verification; rerun before reviewing")
                 runtime_limit = (f"Sandboxed runtime verification {runtime_result['status']}; inspect the local runtime result before approval"
                                  if runtime_result["status"] not in {"skipped", "passed"} else None)
                 human_required = human_review(accepted_policy, full_changes)
@@ -371,7 +376,9 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 material = [item["reason"] for item in judgment["artifact_assessments"] if item["material"]]
                 report_limits = judgment["coverage"]["limits"] if not judgment["coverage"]["complete"] else []
                 complete = not mandatory and not material and not missing_standards and not policy_error and not runtime_limit and judgment["coverage"]["complete"]
-                stale = context_digest(github.state(), github.checks(head)) != context_id
+                current = github.metadata()
+                require_open(current)
+                stale = not reviewed.matches(current)
                 coverage_result = {"complete": complete, "limits": list(dict.fromkeys(mandatory + material + report_limits +
                                    ([runtime_limit] if runtime_limit else []) +
                                    [f"Project PR standard missing from the accepted target: {path}" for path in missing_standards] +
@@ -384,7 +391,7 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 complete_pointer = directory / "last-complete.json"
                 previous_complete = read_json(complete_pointer)["run_id"] if complete_pointer.exists() else None
                 result = {"status": "complete" if complete and not stale else "partial", "stale": stale, "stale_exhausted": stale and pass_number == MAX_REVIEW_PASSES,
-                          "review_passes": pass_number, "review_chain": [*chain, run_id], "run_id": run_id, "completed_at": now(), "snapshot": state, "checks": checks,
+                          "review_passes": pass_number, "review_chain": [*chain, run_id], "run_id": run_id, "completed_at": now(), "snapshot": state, "checks": checks, "diff_digest": reviewed.fingerprint,
                           "previous_complete_run_id": previous_complete, "large_pr_admission": admission,
                           "input_digest": fingerprint, "context_digest": context_id, "config_digest": config_id, "policy_digest": policy_id, "config": config, "scope": scope,
                           "findings": findings, "decisions": decisions, "verdict": result_verdict, "evidence_commits": commits, "coverage": coverage_result,
@@ -492,28 +499,20 @@ def publish(project, run_path, write, bridge=None, connection_override=None):
     pr_url = f"https://{target['host']}/{target['repo']}/pull/{target['number']}"
     while True:
         github = ReviewGitHub(target, connection_override or result["config"].get("github"), bridge)
-        state = github.state()
+        current = github.metadata()
         core_policy, _ = policy()
-        accepted_policy, policy_error = project_policy(github, state["pr"]["base"]["sha"])
+        accepted_policy, policy_error = project_policy(github, current["base"]["sha"])
         if digest({"core": core_policy, "project": accepted_policy, "project_error": policy_error}) != result["policy_digest"]:
             raise ReviewError("Review policy changed; run a follow-up review")
-        checks = github.checks(state["pr"]["head"]["sha"])
-        if not publication_started(directory) and not result.get("stale_exhausted") and (result.get("stale") or not matching_context(result, state, checks)):
-            if result.get("review_passes", 1) >= MAX_REVIEW_PASSES:
-                if result.get("safety_hold"):
-                    raise ReviewError("Security preflight inputs kept changing; rerun after the PR settles")
-                result = mark_exhausted(directory, result)
-            else:
-                outcome, directory, result = refresh_review(project, pr_url, result, bridge, connection_override)
-                if directory is None:
-                    return outcome
-                continue
+        reviewed = ReviewDiff(result["snapshot"], result.get("diff_digest"), result["config"].get("source"), github.routes.excluded)
         try:
             with locked(root, target):
-                return publish_result(result, directory, github, write)
+                return publish_result(result, directory, github, write, reviewed, current["base"]["sha"])
         except ReviewError as exc:
             if "Review is stale" not in str(exc) or result.get("stale_exhausted") or publication_started(directory):
                 raise
+            if not result.get("stale") and reviewed.matches(github.metadata()):
+                raise ReviewError("The PR moved during publication with an unchanged diff. Retry publication of this review.") from exc
             if result.get("review_passes", 1) >= MAX_REVIEW_PASSES:
                 if result.get("safety_hold"):
                     raise ReviewError("Security preflight inputs kept changing; rerun after the PR settles") from exc
