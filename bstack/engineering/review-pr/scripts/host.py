@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -199,6 +200,40 @@ def materialize(repository, commit, destination):
             lines = None
         index[name] = {"mode": mode, "sha": sha, "lines": lines}
     return index, limits
+
+
+def diff_digest(repository, merge_base, head):
+    changes = git(repository, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff",
+                  "--no-textconv", "--ignore-submodules=none", merge_base, head)
+    return hashlib.sha256(changes).hexdigest()
+
+
+class ReviewDiff:
+    def __init__(self, snapshot, fingerprint, source, excluded=()):
+        self.target = snapshot["target"]
+        self.fingerprint = fingerprint
+        self.source = source or {"kind": "cli"}
+        self.excluded = excluded
+        self.comparisons = {(snapshot["pr"]["base"]["sha"], snapshot["pr"]["head"]["sha"]): True}
+
+    def matches(self, pr):
+        base, head = pr["base"]["sha"], pr["head"]["sha"]
+        if (base, head) in self.comparisons:
+            return self.comparisons[base, head]
+        if not self.fingerprint:
+            return False
+        if self.source["kind"] == "cli" and "cli" in self.excluded:
+            raise ReviewError("Cannot compare the changed revision with the excluded CLI source. Select a permitted source in a new run.")
+        with tempfile.TemporaryDirectory(prefix="bstack-review-diff-") as temporary:
+            repository, _ = fetch_snapshot(Path(temporary), {"target": self.target, "pr": pr}, source=self.source)
+            merge_base = git(repository, "merge-base", base, head).decode().strip()
+            self.comparisons[base, head] = diff_digest(repository, merge_base, head) == self.fingerprint
+        return self.comparisons[base, head]
+
+
+def require_open(pr):
+    if pr["state"] != "open" or pr.get("merged") or pr.get("mergeable") is False or pr.get("mergeable_state") == "dirty":
+        raise ReviewError("The PR is closed or has merge conflicts; reassess before continuing")
 
 
 def diff(repository, base, head):

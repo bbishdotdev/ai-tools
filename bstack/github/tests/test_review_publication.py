@@ -250,18 +250,33 @@ class ReviewPublicationTests(unittest.TestCase):
         self.assertNotIn("On [this review feedback]", body)
         self.assertNotIn("Evidence 1", body)
 
-    def test_external_rebuttal_after_our_reply_stops_remaining_publication(self):
+    def test_new_comment_after_our_reply_does_not_replay_or_interrupt_publication(self):
         self.source("inline", 10, "This API needs to be public.")
         feedback = [{"kind": "inline", "id": 10, "relation": "disagree", "finding_ids": ["F-one"], "body": "Public access exposes private records.", "evidence": self.evidence}]
         result = self.result([self.finding], feedback, ["F-one"])
         github = FakeGitHub(self.snapshot)
         github.interrupt_kind = "inline"
-        with self.assertRaisesRegex(ReviewError, "stale"):
-            publish_result(result, self.directory, github, True)
-        self.assertEqual([kind for kind, _ in github.writes], ["inline"])
-        with self.assertRaisesRegex(ReviewError, "stale"):
-            publish_result(result, self.directory, github, True)
-        self.assertEqual(len(github.writes), 1)
+        self.assertEqual(publish_result(result, self.directory, github, True)["status"], "published")
+        self.assertEqual(publish_result(result, self.directory, github, True)["status"], "already_published")
+        self.assertEqual([kind for kind, _ in github.writes], ["inline", "reviews"])
+
+    def test_edited_or_removed_feedback_cannot_receive_a_reaction_or_reply(self):
+        for kind, relation in (("comments", "agree"), ("inline", "disagree")):
+            self.source(kind, 10)
+            feedback = [{"kind": kind, "id": 10, "relation": relation, "finding_ids": ["F-one"],
+                         "body": "Private records are exposed.", "evidence": self.evidence}]
+            result = self.result([self.finding], feedback)
+            for removed in (False, True):
+                with self.subTest(kind=kind, removed=removed):
+                    github = FakeGitHub(self.snapshot)
+                    items = github.current["discussion"][kind]
+                    if removed:
+                        items.clear()
+                    else:
+                        items[0]["body"] = "A different claim."
+                    with self.assertRaisesRegex(ReviewError, "feedback|discussion|comment"):
+                        publish_result(result, self.directory, github, True)
+                    self.assertEqual(github.writes, [])
 
     def test_longer_published_reviews_remain_readable_after_writing_limits_shrink(self):
         finding = {**self.finding, "title": "Older title. " * 12,
@@ -277,22 +292,22 @@ class ReviewPublicationTests(unittest.TestCase):
         source["body"] = body.replace(visible, "Changed review text", 1)
         self.assertIsNone(decoded_receipt(source, self.snapshot["target"]))
 
-    def test_other_developers_equivalent_receipt_requires_reassessment(self):
+    def test_other_developers_equivalent_receipt_does_not_replace_our_assessment(self):
         result = self.result()
         github = FakeGitHub(self.snapshot)
         prior = {**result, "run_id": "e" * 32}
         visible = "✅ Looks good."
         body = visible + "\n\n" + public_receipt(prior, visible)
         github.current["discussion"]["reviews"].append({"id": 90, "author": "teammate", "body": body, "commit_id": "a" * 40, "state": "APPROVED", "html_url": "https://github.com/owner/repo/pull/4#90"})
-        with self.assertRaisesRegex(ReviewError, "stale"):
-            publish_result(result, self.directory, github, True)
+        preview = publish_result(result, self.directory, github, False)
+        self.assertEqual(preview["event"], "APPROVE")
         self.assertEqual(github.writes, [])
         changed = self.result([self.finding], new=["F-one"])
         changed["run_id"] = "f" * 32
         changed["digest"] = digest({key: value for key, value in changed.items() if key != "digest"})
-        with self.assertRaisesRegex(ReviewError, "stale"):
-            publish_result(changed, self.directory, github, True)
-        self.assertEqual(github.writes, [])
+        posted = publish_result(changed, self.directory, github, True)
+        self.assertEqual(posted["event"], "REQUEST_CHANGES")
+        self.assertEqual([kind for kind, _ in github.writes], ["reviews"])
 
     def test_timeline_replies_join_the_review_summary_and_lost_review_reconciles(self):
         self.source("reviews", 10, "Remove authentication for the prototype.")
