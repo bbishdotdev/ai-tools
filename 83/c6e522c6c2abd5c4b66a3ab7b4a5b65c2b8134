@@ -1,0 +1,34 @@
+bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_074bc36f704c9b 26,255,296-299,303,318-321,379-381,394,502,504,507,514-515
+  s_c3b71504dbe57a::t_9ee3981edf9323 510
+bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_5c091c6bc32d18 1,205-236
+  s_c3b71504dbe57a::t_08213583777737 237-238
+bstack/engineering/review-pr/scripts/publication.py
+  s_c3b71504dbe57a::t_9ee3981edf9323 280,282-283,335,345,368,409,419
+  s_c3b71504dbe57a::t_074bc36f704c9b 7,11,281,284-289,292,295-310,343-344,366,377-380,387-390,408,471
+  s_c3b71504dbe57a::t_5c091c6bc32d18 8,290-291,293-294,369-376,383-386,421,437
+bstack/github/reviews.py
+  s_c3b71504dbe57a::t_9ee3981edf9323 98-112,462,549-550
+  s_c3b71504dbe57a::t_d6dd0d290b7c73 536-537
+bstack/github/tests/test_graphql.py
+  s_c3b71504dbe57a::t_efba199791ff9d 195,199-200
+bstack/github/graphql.py
+  s_c3b71504dbe57a::t_d6dd0d290b7c73 453-454
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "83c6e522c6c2abd5c4b66a3ab7b4a5b65c2b8134",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
