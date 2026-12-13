@@ -95,6 +95,21 @@ def discussion_item(item):
     return {**{key: item.get(key) for key in ("id", "body", "created_at", "updated_at", "submitted_at", "state", "commit_id", "path", "line", "side", "in_reply_to_id", "html_url", "node_id")}, "body": item.get("body") or "", "author": author}
 
 
+def action_head(item, result):
+    if item["kind"] == "comment" and "comment_head" in result:
+        return result["comment_head"]
+    return result["snapshot"]["pr"]["head"]["sha"]
+
+
+def check_writer_revision(current, item, result):
+    if current["state"] != "open" or current.get("merged") or current.get("mergeable") is False or current.get("mergeable_state") == "dirty":
+        raise ReviewError("The selected writer observed a closed or conflicting PR")
+    if "policy_base" in result and current["base"]["sha"] != result["policy_base"]:
+        raise ReviewError("The target changed during publication. Retry publication to recheck the project policy.")
+    if current["head"]["sha"] != action_head(item, result) and not result.get("stale_exhausted"):
+        raise ReviewError("Review is stale: selected writer observed another PR head")
+
+
 class ReviewGitHub:
     def __init__(self, target, connection=None, bridge=None):
         self.target = target
@@ -444,12 +459,7 @@ class ReviewGitHub:
         try:
             if selected.actor().casefold() != actor.casefold():
                 raise ReviewError("The selected writer differs from the original review actor")
-            current = selected.metadata()
-            head = result["snapshot"]["pr"]["head"]["sha"]
-            if current["state"] != "open" or current.get("merged") or current.get("mergeable") is False or current.get("mergeable_state") == "dirty":
-                raise ReviewError("The selected writer observed a closed or conflicting PR")
-            if current["head"]["sha"] != head and not result.get("stale_exhausted"):
-                raise ReviewError("Review is stale: selected writer observed another PR head")
+            check_writer_revision(selected.metadata(), item, result)
             route = self.routes.for_operation(item["kind"])
             return {**route.record(), "actor": actor, "target": dict(self.target)}
         except (ReviewError, ValueError, TransportError, GraphQLError) as exc:
@@ -523,7 +533,8 @@ class ReviewGitHub:
                 dispatched = True
             self.graph.executor.before_write = dispatch
             try:
-                return self.graph.api.submit_action({**item, "number": number}, result["snapshot"]["pr"]["head"]["sha"], result.get("stale_exhausted", False))
+                action = {**item, "number": number, "policy_base": result.get("policy_base")}
+                return self.graph.api.submit_action(action, action_head(item, result), result.get("stale_exhausted", False))
             except (GraphQLError, TransportError) as exc:
                 if exc.code == "github_write_rejected":
                     raise WriteRejected(str(exc)) from exc
@@ -535,13 +546,8 @@ class ReviewGitHub:
                 journal = json.loads((Path(directory) / "publication.json").read_text())
                 if self.actor().casefold() != journal["actor"].casefold():
                     raise ReviewError("The selected writer's GitHub account changed")
-                current = self.metadata()
-                head = result["snapshot"]["pr"]["head"]["sha"]
-                if current["state"] != "open" or current.get("merged") or current.get("mergeable") is False or current.get("mergeable_state") == "dirty":
-                    raise ReviewError("The PR is closed or has merge conflicts; reassess before publishing")
-                if current["head"]["sha"] != head and not result.get("stale_exhausted"):
-                    raise ReviewError("Review is stale: selected writer observed another PR head")
-                tool, args = action_request(self.binding, self.target, item, head, result.get("stale_exhausted", False))
+                check_writer_revision(self.metadata(), item, result)
+                tool, args = action_request(self.binding, self.target, item, action_head(item, result), result.get("stale_exhausted", False))
             except (ReviewError, OSError, ValueError, KeyError) as exc:
                 raise WriteNotSent(str(exc)) from exc
             prefix = "mcp__codex_apps__github_" if self.connection["mcp_profile"] == "codex" else f"mcp__{self.connection['mcp_server']}__"

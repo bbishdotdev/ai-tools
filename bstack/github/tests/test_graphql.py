@@ -192,11 +192,12 @@ class GraphQLTests(unittest.TestCase):
                     self.api(script).read("pulls", pages=True)
                 self.assertEqual(failure.exception.code, "github_read_incomplete")
         for changed in ({**PR, "url": "https://other.example/org/project/pull/1"}, {**PR, "headRefOid": BASE},
-                        {**PR, "baseRepository": {**REPO, "nameWithOwner": "other/project"}}):
+                        {**PR, "baseRefOid": "c" * 40}, {**PR, "baseRepository": {**REPO, "nameWithOwner": "other/project"}}):
             with self.subTest(changed=changed):
                 script = Script(("pullRequest(number:", repository(pullRequest=changed)))
                 with self.assertRaises(graphql.GraphQLError) as failure:
-                    self.api(script).submit_action({"number": 1, "marker": "marker", "kind": "comment", "body": "body", "destination": {}}, HEAD)
+                    self.api(script).submit_action({"number": 1, "marker": "marker", "kind": "comment", "body": "body",
+                                                    "destination": {}, "policy_base": BASE}, HEAD)
                 self.assertEqual(failure.exception.code, "github_target_changed")
                 self.assertFalse(any(mutation for _, _, mutation in script.calls))
 
