@@ -1,0 +1,61 @@
+bstack/package/selection.json
+  s_c3b71504dbe57a::t_ebcff437a455b4 4
+bstack/release/bstack/github/graphql.py
+  s_c3b71504dbe57a::t_a5caf3650d6412 453-454
+bstack/CHANGELOG.md
+  s_c3b71504dbe57a::t_ebcff437a455b4 11
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_c3b71504dbe57a::t_f4a3f546ee5da7 317
+bstack/release/bstack/engineering/review-pr/scripts/review.py
+  s_c3b71504dbe57a::t_1619dce15f8d46 26,255,296-299,303,318-321,379-381,394,502,504,507,510,514-515
+bstack/release-notes/4.0.1.md
+  s_c3b71504dbe57a::t_0496b85ce76222 1-29
+bstack/release/bstack/README.md
+  s_c3b71504dbe57a::t_1619dce15f8d46 5
+bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_ebcff437a455b4 124,132-134,170,176,178
+bstack/release/bstack/github/reviews.py
+  s_c3b71504dbe57a::t_1619dce15f8d46 98-112,462,549-550
+  s_c3b71504dbe57a::t_a5caf3650d6412 536-537
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_c3b71504dbe57a::t_a2fa7e79c180ae 20-23
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_c3b71504dbe57a::t_1619dce15f8d46 317
+bstack/release/bstack/engineering/review-pr/scripts/publication.py
+  s_c3b71504dbe57a::t_1619dce15f8d46 7-8,11,280-310,335,343-345,366,368-380,383-390,408-409,419,421,437,471
+bstack/release/README.md
+  s_c3b71504dbe57a::t_1619dce15f8d46 3
+bstack/release/bstack/engineering/review-pr/scripts/host.py
+  s_c3b71504dbe57a::t_1619dce15f8d46 1,205-236
+  s_c3b71504dbe57a::t_fa9b372c04fd9d 237-238
+bstack/release/bstack/engineering/review-pr/references/running.md
+  s_c3b71504dbe57a::t_1619dce15f8d46 124,132-134,170,176,178
+bstack/INSTALL.md
+  s_c3b71504dbe57a::t_ebcff437a455b4 80,83
+bstack/release/bstack/manifest.json
+  s_c3b71504dbe57a::t_1619dce15f8d46 42,60,1156,1158,1204,1206,1244,1246,1268,1270,1276,1278,1752,2119,2121,2955
+  s_c3b71504dbe57a::t_a5caf3650d6412 1710,1712,1742,1744
+bstack/release/bstack/engineering/review-pr/INSTRUCTIONS.md
+  s_c3b71504dbe57a::t_1619dce15f8d46 40,57,61
+bstack/engineering/review-pr/SKILL.md
+  s_c3b71504dbe57a::t_a2fa7e79c180ae 61
+  s_c3b71504dbe57a::t_ebcff437a455b4 40,57
+bstack/release/bstack/SKILL.md
+  s_c3b71504dbe57a::t_1619dce15f8d46 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ffd2173cc82fc7a93a5ff4a65b158490890fb7e4",
+  "prompts": {},
+  "sessions": {
+    "s_c3b71504dbe57a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25675-06d3-7de3-9640-288c4e68ac6b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
