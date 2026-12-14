@@ -21,9 +21,9 @@
     {
       "mode": 420,
       "path": "ATTRIBUTION.md",
-      "sha256": "b376697bb9689db17bb5b2991f9d1f4857af952189b3c73ceb49684df353cf9e",
+      "sha256": "07a452c88564075eb45c1af69080ed5fa3bac8330bc4d9017f35caccd5e65c61",
       "source": "bstack/ATTRIBUTION.md",
-      "source_sha256": "ec8572cc9e0a9b7f2c1f735f1065d6b6a39fde03a490d68c699353710e993f51",
+      "source_sha256": "48838734cf38f548c7ebc665b2b13dd45920261b3f1a6790a9241c1ceea42d2b",
       "transforms": [
         "render-canonical-attribution-links"
       ]
@@ -39,9 +39,9 @@
     {
       "mode": 420,
       "path": "README.md",
-      "sha256": "20d1a15418df7a9a9b6c18dd3cda4ce0c29d8ae0a333b3cc403bdb6d36035db7",
+      "sha256": "492e4379c25fdfd0c831b4ddf310d0801705f58acb902fbb59c2de6b55acbae2",
       "source": "bstack/package/templates/README.md",
-      "source_sha256": "c68eeba0e9acc4f754efea6e09d239e3eab677de2bb7120efde661bcda572160",
+      "source_sha256": "b595aa04c4609bab5bc17d1693d364b4cca9a7d5ffb796b13818e9d56868efd7",
       "transforms": [
         "render-release-template"
       ]
@@ -57,7 +57,7 @@
     {
       "mode": 420,
       "path": "SKILL.md",
-      "sha256": "4bc3afcb1a3574ac7e7d66fd98d0d43c9424be423c3162a871c2fd5eab837e39",
+      "sha256": "4da42ce68e5db3928001742d88635d134bd966bdfa4c63053ade06d14c92a773",
       "source": "bstack/package/templates/folder-install.md",
       "source_sha256": "9e28e3e14184cfbb043debd7952879e428010192ee925e6cd7c749b031180d72",
       "transforms": [
@@ -106,7 +106,7 @@
       "path": "engineering/architect/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -159,7 +159,7 @@
       "path": "engineering/arena/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -180,7 +180,28 @@
       "path": "engineering/automate-me/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
+      "transforms": [
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
+      "path": "engineering/benchmark-checklist/INSTRUCTIONS.md",
+      "sha256": "c64e762ffb9b576ab2581aaf010cdd662b8bcf5afc85e1fb1c55af71ded72d5c",
+      "source": "bstack/engineering/benchmark-checklist/SKILL.md",
+      "source_sha256": "c64e762ffb9b576ab2581aaf010cdd662b8bcf5afc85e1fb1c55af71ded72d5c",
+      "transforms": [
+        "private-workflow-filename",
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
+      "path": "engineering/benchmark-checklist/agents/openai.yaml",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "source": "bstack/scripts/package.py",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -202,7 +223,7 @@
       "path": "engineering/blast-radius/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -224,7 +245,7 @@
       "path": "engineering/bro/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -246,7 +267,7 @@
       "path": "engineering/control-cli/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -268,7 +289,7 @@
       "path": "engineering/control-ui/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -276,9 +297,9 @@
     {
       "mode": 420,
       "path": "engineering/create-verification-skill/INSTRUCTIONS.md",
-      "sha256": "26dedb312e05024a66618cac754de21e1ec5c65ca130fe3b80fdbb28ca1ed0a4",
+      "sha256": "d8e40734233e048d3b76c5256f0987f07a83d5260cdf1e8088556871b5245e7f",
       "source": "bstack/engineering/create-verification-skill/SKILL.md",
-      "source_sha256": "5ca72be0e785dcb9c1fe32db5b96ec83fc8b936405c668a0b377536790284a35",
+      "source_sha256": "1a8b311ec6ba12ec76fdcfba996d15f551200df7816e3f728fea2c9915e721f2",
       "transforms": [
         "private-workflow-filename",
         "public-skill-invocation-policy"
@@ -289,7 +310,7 @@
       "path": "engineering/create-verification-skill/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -375,7 +396,7 @@
       "path": "engineering/deslop/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -397,7 +418,7 @@
       "path": "engineering/figure-it-out/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -419,7 +440,7 @@
       "path": "engineering/how/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -461,7 +482,7 @@
       "path": "engineering/implement/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -483,7 +504,7 @@
       "path": "engineering/interrogate/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -531,10 +552,11 @@
     {
       "mode": 420,
       "path": "engineering/maintain-verification-skill/INSTRUCTIONS.md",
-      "sha256": "d6f61df797ae41bccdf19632bf07520bed2718170e4dcc8e80bc0edd73ab5f0d",
+      "sha256": "f5682f0abd71a8ded7c6bd2892b3293bb1d36b85bb5f106cdd9cd2c66ef1cbae",
       "source": "bstack/engineering/maintain-verification-skill/SKILL.md",
-      "source_sha256": "d6f61df797ae41bccdf19632bf07520bed2718170e4dcc8e80bc0edd73ab5f0d",
+      "source_sha256": "47991cb1bafbed1055d33dfb9c9dd301d936224f69d8e19721738d45157dfe28",
       "transforms": [
+        "rewrite-local-markdown-links",
         "private-workflow-filename",
         "public-skill-invocation-policy"
       ]
@@ -544,7 +566,7 @@
       "path": "engineering/maintain-verification-skill/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -565,7 +587,7 @@
       "path": "engineering/no-comments/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -584,7 +606,7 @@
     {
       "mode": 420,
       "path": "engineering/poteto-mode/WORKFLOW.md",
-      "sha256": "8a209cec182cbb0bdbb7965488fcfdcff3c9dfbe6ee5b08a52b1e8beb8f43348",
+      "sha256": "31a5670226f69134b725804c21175bca6ec2ca4087cbda7f1729631fc1fc0d3e",
       "source": "bstack/upstream/pstack/skills/poteto-mode/SKILL.md",
       "source_sha256": "b3c505602b82fb3641a3983e9c46fb974881faa12ece1af804fae27afb7be532",
       "transforms": [
@@ -599,7 +621,7 @@
       "path": "engineering/poteto-mode/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -630,16 +652,6 @@
       "sha256": "66ffd98421c19efa1073daf446dc4d8e681025c80b4f5341369e643cbd74f08e",
       "source": "bstack/upstream/pstack/skills/poteto-mode/playbooks/bug-fix.md",
       "source_sha256": "e2ca6e217c8414409d3b51c64bb2743afa2256d98f643e104f8c4b52a1951883",
-      "transforms": [
-        "bind-bstack-policy"
-      ]
-    },
-    {
-      "mode": 420,
-      "path": "engineering/poteto-mode/playbooks/eval.md",
-      "sha256": "4544eda7c769b213ebd6cfbb157dbb195ab114cd40991e3ef594dd8a7e4d3112",
-      "source": "bstack/upstream/pstack/skills/poteto-mode/playbooks/eval.md",
-      "source_sha256": "b862bfa2fae2399abf047a8e80d3e3dddb64003af96fb1cebb625216131e36bb",
       "transforms": [
         "bind-bstack-policy"
       ]
@@ -1027,7 +1039,7 @@
       "path": "engineering/prototype/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1051,10 +1063,11 @@
     {
       "mode": 420,
       "path": "engineering/recall/INSTRUCTIONS.md",
-      "sha256": "610c3eab2f61c339ae41ce6a097c89c22fc902172c4ad279892800c73dcde334",
+      "sha256": "6be88b758601159ab5655e9bc2edf4736e17fef8c8f7e2f2174f9a79514e9920",
       "source": "bstack/engineering/recall/SKILL.md",
-      "source_sha256": "ae1cd8a73e424cb07f842fae3d938d647d66e4c950bab57cf47d71ac6328aba9",
+      "source_sha256": "284c2097fbf09cfeb2c147f462801f186d8b438582005660f7a81d9ac5e0fe96",
       "transforms": [
+        "rewrite-local-markdown-links",
         "private-workflow-filename",
         "public-skill-invocation-policy"
       ]
@@ -1064,7 +1077,7 @@
       "path": "engineering/recall/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1072,9 +1085,9 @@
     {
       "mode": 420,
       "path": "engineering/reflect/INSTRUCTIONS.md",
-      "sha256": "55c6684573388ee38fffb92bcd5ba1f6b30fff273aea9d053d15100fe3d8349d",
+      "sha256": "05d167f05fc494e32af06e3638c98aaf4ce0d40e5b95255568e66f97e206cb79",
       "source": "bstack/engineering/reflect/SKILL.md",
-      "source_sha256": "53e3b7f60227aee56b8439c0974365907d5e5b186e20a1f02adc2e72befe9bdb",
+      "source_sha256": "5a146a5647f93510b1b22df3b7e63cd8273f495cd049d6d8dac70eb0614c879a",
       "transforms": [
         "private-workflow-filename",
         "public-skill-invocation-policy"
@@ -1085,7 +1098,7 @@
       "path": "engineering/reflect/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1107,7 +1120,7 @@
       "path": "engineering/research/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1129,7 +1142,7 @@
       "path": "engineering/resolve-pr/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1167,7 +1180,7 @@
       "path": "engineering/review-pr/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1335,7 +1348,7 @@
       "path": "engineering/show-me-your-work/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1373,7 +1386,7 @@
       "path": "engineering/swarm/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1395,7 +1408,7 @@
       "path": "engineering/tdd/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1417,7 +1430,7 @@
       "path": "engineering/teach/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1439,7 +1452,7 @@
       "path": "engineering/technical-writing/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1447,9 +1460,9 @@
     {
       "mode": 420,
       "path": "engineering/to-pr/INSTRUCTIONS.md",
-      "sha256": "d049399b3a5943ac398e070c4c161076389438c84b26b3c91f58e24fe3204e96",
+      "sha256": "d206558907ebc851b7fcb1f2409cb1ee7fb2ee750e91c0666918295e9aa1a957",
       "source": "bstack/engineering/to-pr/SKILL.md",
-      "source_sha256": "f392a9acd64bf6a18166bb15d79ec6800de496f81dfce411714b9d7e260065f3",
+      "source_sha256": "38b5131317fc200df4194db1f9012ba8f8b15c40caa6e6477fd4cd0905df138d",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1461,7 +1474,7 @@
       "path": "engineering/to-pr/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1472,6 +1485,14 @@
       "sha256": "6cdcf4db7940f0937dea558e413cfbc6da93452e5d1d1052c705f406c6cedb25",
       "source": "bstack/engineering/to-pr/references/host-bridge.md",
       "source_sha256": "6cdcf4db7940f0937dea558e413cfbc6da93452e5d1d1052c705f406c6cedb25",
+      "transforms": []
+    },
+    {
+      "mode": 420,
+      "path": "engineering/to-pr/references/local-review.md",
+      "sha256": "92e9a2c90f832b05648d2c18adf481dd1cad8d6c8d48e7fa338af2f0efcc62e8",
+      "source": "bstack/engineering/to-pr/references/local-review.md",
+      "source_sha256": "92e9a2c90f832b05648d2c18adf481dd1cad8d6c8d48e7fa338af2f0efcc62e8",
       "transforms": []
     },
     {
@@ -1507,7 +1528,7 @@
       "path": "engineering/typescript-best-practices/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1540,7 +1561,7 @@
       "path": "engineering/why/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1683,7 +1704,7 @@
       "path": "engineering/worktree-cleanup/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1747,9 +1768,9 @@
     {
       "mode": 420,
       "path": "index.json",
-      "sha256": "42b3cf8a03e39929af53acb3bb070eb14293d23f5478bd7e842584ba5d5e8f1b",
+      "sha256": "1c5d1d86c82258141c0807ec749b9c94efe5b89e96fef5abc5d4b02e183a756c",
       "source": "bstack/package/selection.json",
-      "source_sha256": "148efa0d7761ae36ed4aacaced08a449fe18390900a58f826bc57f4dae49d139",
+      "source_sha256": "8ccfcf80903c362e25d9e5e91b58ae951779e7d0fc0a7047804edd7dc4828d71",
       "transforms": [
         "resolve-selected-workflows-and-overrides"
       ]
@@ -1757,9 +1778,9 @@
     {
       "mode": 420,
       "path": "layers.json",
-      "sha256": "fd155eb53a91c5d0a848455f5fa2c5e6d0125619fca328ab82215e40f1d6f98e",
+      "sha256": "30ffb1d67ab4a42ab84b95fe21737863b137743e2aa4affce720866978e7a914",
       "source": "bstack/layers.json",
-      "source_sha256": "800365f4756a123cd217aa974dc3f19427f0fdaceb52fe40220a9ba858e718f8",
+      "source_sha256": "1292a76b109cd86580843cdad1ab97cf21842b857cd4ce83e466f1aae3ff2150",
       "transforms": [
         "emit-portable-runtime-layer-summary"
       ]
@@ -1833,9 +1854,9 @@
     {
       "mode": 420,
       "path": "sdlc/domain-modeling/CONTEXT-FORMAT.md",
-      "sha256": "deacacc9fa02577bd747e704d071301b259bfcbb799e4bab4e7bde9f2379c0c5",
+      "sha256": "ec79bffb47c8421cf7455c28545e786a8ffcdaa2c7288b5dfd3093b24a186f2c",
       "source": "bstack/sdlc/skills/domain-modeling/CONTEXT-FORMAT.md",
-      "source_sha256": "549181c27bc037bbc22981e1afcec6dabe31b5edcaee3124ccc344fd7cd49575",
+      "source_sha256": "413c0f16d929672e9d493b15099cf7882034b7104edf13592a173ac6aa01c800",
       "transforms": [
         "rewrite-local-markdown-links"
       ]
@@ -1843,9 +1864,9 @@
     {
       "mode": 420,
       "path": "sdlc/domain-modeling/INSTRUCTIONS.md",
-      "sha256": "d05724239d5a64a35799b7e3dd1ba0f79aff3b85a301ac3f8738a4f885acaab1",
+      "sha256": "dae9ca79686509486f6f65aa68a513a2278b691cfbf1757c37eb4ee331210991",
       "source": "bstack/sdlc/skills/domain-modeling/SKILL.md",
-      "source_sha256": "5128cd709a499d04b90e53fd5acbb1bec30ec8f95fd89445bdc875e64590c37d",
+      "source_sha256": "92635fb5986fcadc768f8a7e5509b4e462c815cc6b76ad623800aabf7922982d",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -1858,7 +1879,7 @@
       "path": "sdlc/domain-modeling/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1881,7 +1902,7 @@
       "path": "sdlc/grill-me/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1904,7 +1925,7 @@
       "path": "sdlc/grill-with-docs/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1927,7 +1948,7 @@
       "path": "sdlc/grilling/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1950,7 +1971,7 @@
       "path": "sdlc/to-questionnaire/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1973,7 +1994,7 @@
       "path": "sdlc/to-spec/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -1996,7 +2017,7 @@
       "path": "sdlc/to-tickets/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2035,7 +2056,7 @@
       "path": "sdlc/triage/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2058,7 +2079,7 @@
       "path": "sdlc/wayfinder/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2087,7 +2108,7 @@
       "path": "shared/bstack-auto/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2108,7 +2129,7 @@
       "path": "shared/bstack-guide/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2116,17 +2137,17 @@
     {
       "mode": 420,
       "path": "shared/bstack-guide/assets/overview.html",
-      "sha256": "11db4f17b46d6b3c96450d5bb0d82444101c5093177a33fed07ebe90549a2f6b",
+      "sha256": "3eb5e8a51c99cef26e47706d4528054a31c08168dea3dee65db39da6a7316a6e",
       "source": "bstack/shared/skills/bstack-guide/assets/overview.html",
-      "source_sha256": "11db4f17b46d6b3c96450d5bb0d82444101c5093177a33fed07ebe90549a2f6b",
+      "source_sha256": "3eb5e8a51c99cef26e47706d4528054a31c08168dea3dee65db39da6a7316a6e",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "shared/bstack-guide/references/routes.md",
-      "sha256": "7611a1821174d385218255e5359b758b683245eb9ccc2066dc76bc114a8cf408",
+      "sha256": "ab52a7377ae1251f943718f938a10936ee2e1ce07fc116bb2978a8c9afe6d560",
       "source": "bstack/shared/skills/bstack-guide/references/routes.md",
-      "source_sha256": "7611a1821174d385218255e5359b758b683245eb9ccc2066dc76bc114a8cf408",
+      "source_sha256": "ab52a7377ae1251f943718f938a10936ee2e1ce07fc116bb2978a8c9afe6d560",
       "transforms": []
     },
     {
@@ -2153,7 +2174,7 @@
       "path": "shared/bstack-setup/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2184,7 +2205,7 @@
       "path": "shared/configure-pr/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2240,9 +2261,9 @@
     {
       "mode": 420,
       "path": "shared/handoff/INSTRUCTIONS.md",
-      "sha256": "1f59f343e584d3c3b85beb7269f74986c5001f1d0a36c6c4b058582a43a6b800",
+      "sha256": "79dab63d45b33f83c0d08ac898571342bc426080715664c65fea45f3aa5e36d5",
       "source": "bstack/shared/skills/handoff/SKILL.md",
-      "source_sha256": "0d8591b642df1a3d2dae3d88075d25313d6a666c51e87fd476c08c171e1bd3be",
+      "source_sha256": "774ac4cce884ecd4eb15554d80ca4d9ac06e4ad5d303cc4f162ea46d6c5baeda",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -2255,7 +2276,7 @@
       "path": "shared/handoff/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2473,10 +2494,12 @@
     {
       "mode": 420,
       "path": "shared/references/workspace.md",
-      "sha256": "329566e22e358bd53ea84361106f61edb2167618e1d37268c8cc02dd455f7de7",
+      "sha256": "c852dbde8a0e96d6959e7bf0a5dc6f28b133775b1231b57d490c5559acb13336",
       "source": "bstack/shared/references/workspace.md",
-      "source_sha256": "329566e22e358bd53ea84361106f61edb2167618e1d37268c8cc02dd455f7de7",
-      "transforms": []
+      "source_sha256": "fd045ced2411c2ff0891b11a5150ef9b98440f7fe417a08efdb0dfd49686e3a0",
+      "transforms": [
+        "rewrite-local-markdown-links"
+      ]
     },
     {
       "mode": 420,
@@ -2496,7 +2519,7 @@
       "path": "shared/reframe/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2504,14 +2527,22 @@
     {
       "mode": 420,
       "path": "shared/router/WORKFLOW.md",
-      "sha256": "e2a1ed9fc16fb5a100274af65858b95cf192caa5d34dd2f3838d25373795a591",
+      "sha256": "8375bfd7b35e7c12b4bdab77c175c923eab941d60e18407fe7319fc41db812cc",
       "source": "bstack/shared/skills/bstack-router/SKILL.md",
-      "source_sha256": "5432bd2220af9b5ff32c2654ff252c6db3c291caa0e51c3d2482968029bdff95",
+      "source_sha256": "d6a04dafcab5fecd6d1b892bb503358c63513b22a949105bb30abaf2050032e3",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
         "private-workflow-filename"
       ]
+    },
+    {
+      "mode": 420,
+      "path": "shared/router/playbooks/eval.md",
+      "sha256": "5f46f00ccd88177ed813f001990e725a2363ceba2eb5b572422aef1e9f98a89f",
+      "source": "bstack/shared/skills/bstack-router/playbooks/eval.md",
+      "source_sha256": "5f46f00ccd88177ed813f001990e725a2363ceba2eb5b572422aef1e9f98a89f",
+      "transforms": []
     },
     {
       "mode": 420,
@@ -2549,7 +2580,7 @@
       "path": "shared/sharpen/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2571,7 +2602,7 @@
       "path": "shared/unslop/agents/openai.yaml",
       "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2592,7 +2623,7 @@
       "path": "shared/verify-bstack/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
-      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "source_sha256": "32e3d5fa22b20b8c9a2432f7cd0d1926a6f546080ab80e6aa697da9039bd6657",
       "transforms": [
         "public-skill-invocation-policy"
       ]
@@ -2773,6 +2804,11 @@
       "implicit": true,
       "path": "engineering/automate-me/INSTRUCTIONS.md"
     },
+    "benchmark-checklist": {
+      "description": "Check a benchmark before reporting a speedup, regression or performance tradeoff. Use directly or when measuring a Perf issue or Hillclimb.",
+      "implicit": false,
+      "path": "engineering/benchmark-checklist/INSTRUCTIONS.md"
+    },
     "blast-radius": {
       "description": "Find what a change could break somewhere else before it ships, beyond the diff, and prove the one fact it's safe because of by running real code instead of writing it up. Use for 'blast radius of X', 'what could this break', or reviewing a small diff you don't trust.",
       "implicit": false,
@@ -2889,7 +2925,7 @@
       "path": "engineering/prototype/INSTRUCTIONS.md"
     },
     "recall": {
-      "description": "Reconstruct recent work on a named project or topic from scoped agent sessions and current project evidence. Use for catch-me-up and where-did-I-leave-off requests.",
+      "description": "Catch up on a chat, project or topic and identify decisions still waiting on the user. Use for catch-me-up and where-did-I-leave-off requests.",
       "implicit": true,
       "path": "engineering/recall/INSTRUCTIONS.md"
     },

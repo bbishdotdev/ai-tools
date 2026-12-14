@@ -22,6 +22,7 @@ metadata:
     - "./engineering/technical-writing/INSTRUCTIONS.md"
     - "./engineering/typescript-best-practices/INSTRUCTIONS.md"
     - "./engineering/why/INSTRUCTIONS.md"
+    - "./engineering/benchmark-checklist/INSTRUCTIONS.md"
     - "./engineering/no-comments/INSTRUCTIONS.md"
     - "./engineering/automate-me/INSTRUCTIONS.md"
     - "./engineering/recall/INSTRUCTIONS.md"

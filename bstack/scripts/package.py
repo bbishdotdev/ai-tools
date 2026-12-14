@@ -335,10 +335,14 @@ def assemble(root=ROOT):
                             path.startswith("scripts/") or path == "references/bugbot-triage.md"
                             or path.startswith("playbooks/") and PurePosixPath(path).stem in quarantined)))
     selected.extend(upstream + "/agents/" + agent for agent in selection["agents"])
-    prototype_source = upstream + "/skills/poteto-mode/playbooks/prototype.md"
-    selected.remove(prototype_source)
-    pr_source = upstream + "/skills/poteto-mode/playbooks/opening-a-pr.md"
-    selected.remove(pr_source)
+    playbook_root = upstream + "/skills/poteto-mode/playbooks/"
+    playbook_overrides = {
+        playbook_root + "prototype.md": "engineering/prototype/WORKFLOW.md",
+        playbook_root + "opening-a-pr.md": "engineering/to-pr/SKILL.md",
+        playbook_root + "eval.md": "shared/skills/bstack-router/playbooks/eval.md",
+    }
+    for source in playbook_overrides:
+        selected.remove(source)
     for name, source in selection["owned_skills"].items():
         directory = layers.safe_path(root, source)
         if not (directory / "SKILL.md").is_file():
@@ -365,6 +369,8 @@ def assemble(root=ROOT):
     selected.extend("shared/skills/verify-bstack/scripts/" + name
                     for name in ("installation.py", "verify.py", "fallback.py", "codex_hooks.py"))
     mapping = {source: package_path(source, upstream) for source in selected}
+    for source, owned in playbook_overrides.items():
+        mapping[source] = mapping[owned]
     for name, source in selection["owned_skills"].items():
         upstream_entry = upstream + "/skills/" + name + "/SKILL.md"
         owned_entry = source + "/SKILL.md"
@@ -376,8 +382,6 @@ def assemble(root=ROOT):
         "ATTRIBUTION.md": "ATTRIBUTION.md",
         "../LICENSE": "LICENSE",
         "layers.json": "layers.json",
-        prototype_source: "engineering/prototype/WORKFLOW.md",
-        pr_source: "engineering/to-pr/INSTRUCTIONS.md",
     })
     for manifest in (sources["matt-pocock-sdlc"], sources["matt-pocock-handoff"], sources["matt-pocock-dependencies"]):
         for entry in manifest["files"]:
@@ -453,8 +457,8 @@ def assemble(root=ROOT):
         transforms=(*installer.transforms, "public-skill-dependencies"))
     agents = {Path(agent).stem: mapping[upstream + "/agents/" + agent] for agent in selection["agents"]}
     all_playbooks = {PurePosixPath(source).stem: target for source, target in mapping.items()
-                     if source.startswith(upstream + "/skills/poteto-mode/playbooks/") and source.endswith(".md")}
-    source_playbooks = {path.stem for path in (root / upstream / "skills/poteto-mode/playbooks").glob("*.md")}
+                     if source.startswith(playbook_root) and source.endswith(".md")}
+    source_playbooks = {path.stem for path in (root / playbook_root).glob("*.md")}
     if not isinstance(quarantined, dict) or not set(quarantined) <= source_playbooks or any(
         not isinstance(reason, str) or not reason.strip() for reason in quarantined.values()
     ):

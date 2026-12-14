@@ -30,6 +30,8 @@ Keep private artifacts beneath `<workspace.root>/.bstack/workspace/artifacts/`:
 | Isolated prototype session | `prototypes/<session>/` |
 | New domain/ADR drafts | `domain/`, `adr/` |
 
-Preserve existing project `CONTEXT.md`, `CONTEXT-MAP.md` and ADR conventions. Follow [architecture decisions](architecture-decisions.md) for exceptional ADR capture: useful proposals can remain private, while accepted decisions default to repository Markdown. A private draft never supersedes an accepted decision. Read repository ADRs from the active checkout; it can differ from the shared workspace owner's checkout. Keep prototype targets usable through handoff; unfinished or explicitly saved experiments survive session changes.
+When using domain terms, [locate the owning glossary](../../sdlc/skills/domain-modeling/CONTEXT-FORMAT.md) in the active checkout. Preserve the project's `GLOSSARY.md` or `CONTEXT.md` convention and any context map.
+
+Follow [architecture decisions](architecture-decisions.md) for exceptional ADR capture. Useful proposals can remain private, while accepted decisions default to repository Markdown. A private draft never supersedes an accepted decision. Read repository ADRs from the active checkout. It can differ from the shared workspace owner's checkout. Keep prototype targets usable through handoff. Unfinished or explicitly saved experiments survive session changes.
 
 Store artifact references with the relevant answer, spec, ticket or handoff. The core treats references as opaque strings. It does not read files, verify freshness, authenticate decision makers, or prove that a cited check ran. The agent must inspect the relevant evidence before relying on it.

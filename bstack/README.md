@@ -87,7 +87,9 @@ You can enter at any point. A bug fix does not need a Wayfinder map, and a plann
 | Turn accepted decisions into work | `to-spec`, then `to-tickets` if tickets help |
 | Build from an approved plan or a clear request | `implement`; automatic routing can also select the engineering workflow for an ordinary prompt |
 | Prepare, review, or respond to a PR | `to-pr`, `review-pr`, or `resolve-pr` |
-| Catch up on prior work or improve a repeated agent workflow | `recall`, `reflect`, or `automate-me` |
+| Check a claimed speedup | `benchmark-checklist` checks that both versions completed the same work and reports errors and variation. |
+| Decide whether a skill or router change helps | Ask for an Eval against the unchanged version, using the same tasks and models. |
+| Catch up on prior work or improve a repeated agent workflow | `recall` highlights decisions waiting on you. `reflect` investigates repeat mistakes. `automate-me` finds routines worth automating. |
 | Audit stale Git worktrees before reclaiming disk | `worktree-cleanup` |
 | Set this repo's PR review priorities | `configure-pr` |
 
@@ -95,7 +97,7 @@ Invoke a skill with your tool's native prefix, such as `$how` in Codex or `/how`
 
 Try `/reframe I lose my edits when I switch tabs` to get the words for the behavior. Then use `/sharpen` on the rewrite to specify how to reproduce the problem and verify a fix. You can request both in one message. Even with auto mode on, the agent waits for an explicit request to use these skills and stops at the rewritten prompt.
 
-Put `Fixes #42` in the PR description to have `review-pr` check the change against that issue in the same repository. You can also name a committed spec. See [how the review collects requirements](engineering/review-pr/references/running.md#link-the-requirements).
+Ask for a [local review](engineering/to-pr/references/local-review.md) before opening a PR. It checks the committed change and calls out work that exists only in your checkout. Put `Fixes #42` in the PR description to have `review-pr` check the change against that issue in the same repository. You can also name a committed spec. See [how the review collects requirements](engineering/review-pr/references/running.md#link-the-requirements).
 
 Some workflows need more than the host running your chat. For example, [review-pr](engineering/review-pr/SKILL.md) needs an authenticated GitHub connection and the configured model CLIs. Installing bstack does not sign in to those services. The [model doctor](INSTALL.md#check-optional-model-workflows) tests the selected models and supports local wrapper commands. Reviewers search and read the entire pinned repository with each CLI's own read-only tools. No MCP server, extra system packages, or file-read approvals are needed, and BStack does not sandbox the reviewer CLIs. Running the app or tests during review is optional and needs a separate credential-free worker.
 

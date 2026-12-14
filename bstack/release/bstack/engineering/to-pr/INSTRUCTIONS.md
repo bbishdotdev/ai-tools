@@ -17,7 +17,7 @@ Read [bstack's router](../../shared/router/WORKFLOW.md) and apply [bstack's unsl
 
 Use the accepted ticket or spec, relevant ADRs, prior review, and the final diff against the actual PR base. Confirm the repository, forge, branch, destination, and existing publication scope. An implementation request alone does not authorize publication. Reuse adequate grounding and settled decisions. Do not rerun teach, how, or why just to fill a PR template. Investigate only gaps that affect the explanation or review.
 
-Read and apply the shared [PR standards](../../shared/references/pr-standards.md) to the full diff before writing the briefing. Check need, scope, evidence, decisions, and material risk. If a materially mixed PR remains, call it out and keep it draft for review.
+Run the [local review](references/local-review.md) before writing the briefing. Reuse a current review of the same scope. Apply the shared [PR standards](../../shared/references/pr-standards.md) to the actual proposed commits. If a materially mixed PR remains, call it out and keep it draft for review.
 
 Run the [project PR policy checker](../../shared/pr_policy.py) against the actual target ref before publishing. Include any human-review requirement in Reviewer attention and use applicable critical behavior, focus areas, and committed standards when assessing the diff. A human-review rule does not by itself require a draft PR. Do not let a policy change on this PR set its own review rules.
 

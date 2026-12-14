@@ -27,7 +27,7 @@ class PackageTests(unittest.TestCase):
 
     def test_public_skills_are_direct_and_internal_principles_are_not_discoverable(self):
         manifest = json.loads(self.assets["bstack/manifest.json"].data)
-        expected = {"architect", "arena", "automate-me", "blast-radius", "bro", "control-cli", "control-ui",
+        expected = {"architect", "arena", "automate-me", "benchmark-checklist", "blast-radius", "bro", "control-cli", "control-ui",
                     "create-verification-skill", "deslop", "figure-it-out", "how", "interrogate",
                     "maintain-verification-skill", "no-comments", "poteto-mode", "recall", "reflect", "reframe", "worktree-cleanup",
                     "sharpen", "show-me-your-work", "swarm", "tdd", "teach", "technical-writing",
@@ -35,7 +35,7 @@ class PackageTests(unittest.TestCase):
                     "grilling", "grill-me", "grill-with-docs", "domain-modeling", "wayfinder", "to-spec",
                     "to-tickets", "triage", "to-questionnaire", "handoff", "research", "prototype", "implement", "to-pr", "review-pr", "resolve-pr", "bstack-guide", "configure-pr"}
         self.assertEqual(set(manifest["public_skills"]), expected)
-        for name in ("reframe", "sharpen"):
+        for name in ("benchmark-checklist", "reframe", "sharpen"):
             self.assertFalse(manifest["public_skills"][name]["implicit"], name)
         self.assertFalse(any("/setup-bstack/" in path for path in self.assets))
         public_files = {path for path in self.assets if path.endswith("/SKILL.md")}
@@ -320,6 +320,14 @@ class PackageTests(unittest.TestCase):
         self.assertNotIn("bstack/shared/memory/scripts/install.py", self.assets)
         self.assertNotIn("bstack/shared/memory/scripts/status.py", self.assets)
         self.assertIn("memory setup", self.assets["bstack/shared/bstack-setup/INSTRUCTIONS.md"].data.decode())
+
+    def test_eval_resolves_to_the_owned_playbook_from_both_routers(self):
+        index = json.loads(self.assets["bstack/index.json"].data)
+        target = index["playbooks"]["eval"]
+        self.assertEqual(self.assets["bstack/" + target].source, "bstack/shared/skills/bstack-router/playbooks/eval.md")
+        self.assertNotIn("bstack/engineering/poteto-mode/playbooks/eval.md", self.assets)
+        for router in (index["policy"], index["upstream_router"]):
+            self.assertIn(os.path.relpath(target, Path(router).parent), self.assets["bstack/" + router].data.decode())
 
     def test_owned_pr_replaces_opening_playbook_and_ships_helper(self):
         index = json.loads(self.assets["bstack/index.json"].data)

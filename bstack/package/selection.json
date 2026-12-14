@@ -54,6 +54,7 @@
     "upstream/pstack/docs": "Upstream guide is not the bstack setup guide.",
     "upstream/pstack/assets": "Upstream branding is not bstack release branding.",
     "upstream/pstack/skills/poteto-mode/playbooks/prototype.md": "Replaced by engineering/prototype/WORKFLOW.md.",
+    "upstream/pstack/skills/poteto-mode/playbooks/eval.md": "Replaced by shared/skills/bstack-router/playbooks/eval.md.",
     "upstream/matt-pocock": "Owned SDLC and engineering adapters replace the pinned source snapshots.",
     "upstream/pstack/skills/poteto-mode/playbooks/opening-a-pr.md": "Replaced by engineering/to-pr/SKILL.md.",
     "upstream/pstack/skills/make-bot-ui": "Cursor routine and webhook setup is not a portable BStack workflow.",
@@ -73,6 +74,7 @@
     "worktree-cleanup": "Its audit helper makes unsafe assumptions about branch names, transcripts and platform date tools."
   },
   "owned_skills": {
+    "benchmark-checklist": "engineering/benchmark-checklist",
     "no-comments": "engineering/no-comments",
     "automate-me": "engineering/automate-me",
     "recall": "engineering/recall",

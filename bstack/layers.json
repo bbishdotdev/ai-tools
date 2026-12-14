@@ -179,7 +179,7 @@
         "source_repository": "https://github.com/cursor/plugins",
         "source_commit": "d8673a0a0bdd7a08a73751ab4563b884f3bd621c",
         "source_path": "pstack/skills",
-        "reason": "Selected prompt rewrites adapted in shared/skills/reframe and shared/skills/sharpen.",
+        "reason": "Adapted prompt rewrites, paired Eval and the benchmark checks for Perf issue and Hillclimb.",
         "files": [
           {
             "path": "reframe/SKILL.md",
@@ -188,6 +188,14 @@
           {
             "path": "sharpen/SKILL.md",
             "sha256": "aac4f8e6a1ffd70e3763314db37d3c2eb0cfea08bc63e98907aca6dae0343031"
+          },
+          {
+            "path": "poteto-mode/playbooks/eval.md",
+            "sha256": "196940939bf05151705705e333ef73e12beabe8c362f4a4593aa69fe6705cb9f"
+          },
+          {
+            "path": "benchmark-checklist/SKILL.md",
+            "sha256": "5efd79495e3eebf3b53814861330fe812458212958f8f009492e866c329161f6"
           }
         ]
       },
@@ -267,7 +275,19 @@
           "sha256": "6e87b9e7f2791a7776ba1bb83f371cd285c306c67f19d245cc4dd6ca3015c823"
         }
       ],
-      "reason": "Create one portable project verifier under .agents and bind selected hosts without a Cursor-only path."
+      "reason": "Create one portable project verifier under .agents and bind selected hosts without a Cursor-only path.",
+      "origin": {
+        "source_repository": "https://github.com/cursor/plugins",
+        "source_commit": "d8673a0a0bdd7a08a73751ab4563b884f3bd621c",
+        "source_path": "pstack/skills/create-verification-skill",
+        "reason": "Check first launch with empty data and distinguish substitute setup from proven steps.",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "d353973547bf8ad8977eca645f4cd4feaed0d32f4b43d1448f906b0a76c4d694"
+          }
+        ]
+      }
     },
     {
       "id": "maintain-verification-skill",
@@ -366,7 +386,19 @@
         }
       ],
       "reason": "Owned bstack workflow with local workspace operations, portable capabilities, scoped authority and explicit handoffs.",
-      "replaces": "skills/domain-modeling"
+      "replaces": "skills/domain-modeling",
+      "origin": {
+        "source_repository": "https://github.com/mattpocock/skills",
+        "source_commit": "665a2d04a818b88e57e5f535f958794134857c25",
+        "source_path": "skills/engineering/setup-matt-pocock-skills",
+        "reason": "Recognize both glossary conventions without renaming project files.",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "bdfbc45bd2fc944ffd0ea11eec9d2fcbe95e0c5448b514a4720ccb357482f91f"
+          }
+        ]
+      }
     },
     {
       "id": "wayfinder",
@@ -488,7 +520,19 @@
         }
       ],
       "reason": "Owned bstack workflow with local workspace operations, portable capabilities, scoped authority and explicit handoffs.",
-      "replaces": "skills/handoff"
+      "replaces": "skills/handoff",
+      "origin": {
+        "source_repository": "https://github.com/mattpocock/skills",
+        "source_commit": "665a2d04a818b88e57e5f535f958794134857c25",
+        "source_path": "skills/productivity/handoff",
+        "reason": "Date the snapshot and refresh live state before resuming.",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "b6976f8159ee2d55c4810f955bbf6e16183c80ffcaff6f9627c0d7b6fa96fb05"
+          }
+        ]
+      }
     },
     {
       "id": "research",
@@ -619,9 +663,25 @@
         {
           "path": "skills/teach/SKILL.md",
           "sha256": "bd286e5a6290673be2cd28aef7af2ec7f1fb138e6bce156ea657368c7e7fc8a4"
+        },
+        {
+          "path": "skills/interrogate/SKILL.md",
+          "sha256": "2867910309e81411123ae4edca68ffca5795e66521d3f3bc0876f6213b542fb9"
         }
       ],
-      "reason": "Owned visual PR briefing and final semantic overlap review, with portable policy and a retry-safe GitHub publishing helper."
+      "reason": "Owned visual PR briefing and final semantic overlap review, with portable policy and a retry-safe GitHub publishing helper.",
+      "origin": {
+        "source_repository": "https://github.com/mattpocock/skills",
+        "source_commit": "665a2d04a818b88e57e5f535f958794134857c25",
+        "source_path": "skills/engineering/code-review",
+        "reason": "Check each local change layer against the request and project standards before PR preparation.",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "a3f74e069e9f8fc81fd11471dd16f4002f81bd7abb84c4879a4461b5f17bba81"
+          }
+        ]
+      }
     },
     {
       "id": "review-pr",
@@ -667,6 +727,72 @@
           }
         ]
       }
+    },
+    {
+      "id": "recall",
+      "kind": "whole-skill-override",
+      "source": "pstack",
+      "path": "engineering/recall",
+      "entrypoint": "SKILL.md",
+      "replaces": "skills/recall",
+      "upstream_files": [
+        {
+          "path": "skills/recall/SKILL.md",
+          "sha256": "d265b0e5b6dc5b89c0407f3387d24462c988e1990a37d5359735137908128c5a"
+        }
+      ],
+      "origin": {
+        "source_repository": "https://github.com/cursor/plugins",
+        "source_commit": "d8673a0a0bdd7a08a73751ab4563b884f3bd621c",
+        "source_path": "pstack/skills/ketchup",
+        "reason": "Focus catch-up on decisions and changes since the last user message.",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "f2923ffd14f6fc778f75a47aaed1f317fb5fd00b5701ca769d6446c74106dead"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reflect",
+      "kind": "whole-skill-override",
+      "source": "pstack",
+      "path": "engineering/reflect",
+      "entrypoint": "SKILL.md",
+      "replaces": "skills/reflect",
+      "upstream_files": [
+        {
+          "path": "skills/reflect/SKILL.md",
+          "sha256": "6a4d4ccaace9ce88c3e268fcbedf3cfd40e527162a5e5aad6de8edbaf5e2b83f"
+        }
+      ],
+      "origin": {
+        "source_repository": "https://github.com/cursor/plugins",
+        "source_commit": "d8673a0a0bdd7a08a73751ab4563b884f3bd621c",
+        "source_path": "pstack/skills/correct",
+        "reason": "Replay a real mistake against the proposed check before claiming prevention.",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "e347045d00c967a0b831ef883cc6ac79d21329aa10b5968637df95de7febf0ba"
+          }
+        ]
+      },
+      "additional_origins": [
+        {
+          "source_repository": "https://github.com/mattpocock/skills",
+          "source_commit": "665a2d04a818b88e57e5f535f958794134857c25",
+          "source_path": "skills/engineering/retro",
+          "reason": "Inspect existing checks and CI wiring before adding enforcement.",
+          "files": [
+            {
+              "path": "SKILL.md",
+              "sha256": "627dbb53d8d985bac9c0b13013e0f343ae975edd8ab0a213f6a18c649f2ff0e1"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

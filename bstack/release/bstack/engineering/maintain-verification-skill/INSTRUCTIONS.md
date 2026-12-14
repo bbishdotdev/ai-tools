@@ -21,7 +21,7 @@ The shared location for a new BStack verifier is `.agents/skills/verify-<app>/`.
 
 1. Read the feature index and every listed feature file. Fix dead, duplicate, missing, or inaccurate entries only when source or live behavior proves the change.
 2. Check each feature against source. Parallel read-only agents can divide independent features; every feature needs a source result. Reconcile overlaps into as few live app states as practical.
-3. Follow the verifier's launch and doctor steps, then exercise every mapped feature through its user-facing entry point. Save the action and result. If a path is unreachable, name the attempted route and its unmet prerequisite; do not mark it passed.
+3. Follow the verifier's launch and doctor steps. Check [clean startup and readiness](../create-verification-skill/INSTRUCTIONS.md#2-write-the-shared-skill) before driving every mapped feature through its user-facing entry point. Save the action and result. Mark unreachable paths and setup steps skipped by a substitute environment as unverified. Name the missing prerequisite.
 4. When a drive fails, check the instance again and reset to known state before retrying. Keep earlier proof. Clean up processes and test data after the final drive.
 5. Classify each result: stale map, broken driver, product defect, or missing prerequisite. Repair only the verifier's skill, map, and owned helper scripts. A product defect belongs in a separate implementation task.
 

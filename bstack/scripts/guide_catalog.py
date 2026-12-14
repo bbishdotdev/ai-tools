@@ -16,6 +16,7 @@ SKILL_WHY = {
     "architect": "Settle risky interfaces and ownership before code locks in the wrong shape.",
     "arena": "Compare real alternatives when one attempt would be too easy to accept.",
     "automate-me": "Turn repeated working preferences into a small, reusable rule or skill.",
+    "benchmark-checklist": "Catch speedups caused by skipped work, fast failures or mismatched settings.",
     "blast-radius": "Find effects outside the diff before a change ships.",
     "bro": "Get the last answer in language you would use with another developer.",
     "bstack-auto": "Choose whether ordinary engineering requests enter Poteto Mode automatically.",
@@ -94,7 +95,7 @@ PLAYBOOKS = {
     "authoring-a-skill": ("Write or revise an agent skill with a clear trigger and checkable result.", "Use when the deliverable is a skill, not application code."),
     "autonomous-run": ("Drive one authorized task to a completion condition without repeated prompting.", "Use for an unattended, bounded run."),
     "bug-fix": ("Reproduce a defect, find its cause, fix it, and verify the behavior.", "Use for a reported bug with code changes in scope."),
-    "eval": ("Measure whether a prompt, skill, or workflow change improves agent behavior.", "Use before promoting a change based on model behavior."),
+    "eval": ("Compare behavior on the same tasks and models against an unchanged baseline.", "Check for unintended routing and contaminated runs before adopting a change."),
     "feature": ("Shape and implement a new behavior through design, code review, and proof.", "Use for a clear feature request in engineering scope."),
     "hillclimb": ("Iterate on one measurable target with evidence after each attempt.", "Use for sustained improvement of a metric."),
     "investigation": ("Answer a read-only code or system question from evidence.", "Use when the answer is the deliverable."),
@@ -109,7 +110,15 @@ PLAYBOOKS = {
     "visual-parity": ("Match an existing UI against a captured visual baseline.", "Use when the task is equivalence, not new design."),
 }
 
+PLAYBOOK_RELATED = {
+    "hillclimb": ["benchmark-checklist"],
+    "opening-a-pr": ["to-pr"],
+    "perf-issue": ["benchmark-checklist"],
+    "prototype": ["prototype"],
+}
+
 RELATED = {
+    "benchmark-checklist": ["perf-issue", "hillclimb"],
     "reframe": ["sharpen"],
     "sharpen": ["reframe"],
     "automate-me": ["reflect", "recall"],
@@ -190,8 +199,7 @@ def catalog():
         items.append({"name": name, "kind": "playbook", "area": "Engineering playbooks",
                       "what": what, "why": why,
                       "loading": "Selected by Poteto Mode for a matching task; no direct slash command",
-                      "related": ["to-pr"] if name == "opening-a-pr" else
-                                 ["prototype"] if name == "prototype" else []})
+                      "related": PLAYBOOK_RELATED.get(name, [])})
     for name, what, why in (
         ("bstack-router", "Apply BStack's policy over selected PStack and SDLC workflows.", "Keep routing and host behavior consistent."),
         ("setup-pstack", "Compatibility name for bstack-setup.", "Keep older references working without a second setup process."),
