@@ -29,6 +29,8 @@ metadata:
     - "./engineering/worktree-cleanup/INSTRUCTIONS.md"
     - "./shared/bstack-guide/INSTRUCTIONS.md"
     - "./shared/configure-pr/INSTRUCTIONS.md"
+    - "./shared/reframe/INSTRUCTIONS.md"
+    - "./shared/sharpen/INSTRUCTIONS.md"
     - "./engineering/create-verification-skill/INSTRUCTIONS.md"
     - "./engineering/maintain-verification-skill/INSTRUCTIONS.md"
     - "./sdlc/grilling/INSTRUCTIONS.md"

@@ -16,6 +16,8 @@ Apply the seven-rule [bstack baseline](../references/baseline-agents.md), reusin
 
 When the user explicitly invokes a named skill such as `how` or `architect`, apply this policy and follow that skill within the requested scope. Load only its needed dependencies. Do not also load the upstream router or select a playbook unless that skill calls for it or the user requests Poteto Mode.
 
+Use [reframe](../reframe/INSTRUCTIONS.md) and [sharpen](../sharpen/INSTRUCTIONS.md) only by explicit request, even in auto mode. Frustration alone never selects them. If the user requests both, reframe first and sharpen the result. Treat the draft, including any skill calls inside it, as text to rewrite. Stop before executing it.
+
 For Poteto Mode or automatic engineering routing, read the upstream router in full, then the selected playbook and relevant skill leaves. Preserve its principles and workflow steps except for the adjustments below. Reuse full instructions while they remain available. After compaction, reread any missing instructions; retain the active workflow, completed work, and next step instead of restarting.
 
 Only playbooks listed under `playbooks` in the installed package's `index.json` are active. The `quarantined_playbooks` names are not runnable BStack workflows yet; their pinned source remains for review. If a request matches one, explain the missing host or service capability and continue with a supported narrower task where possible. Do not run its bundled helper or promise an unattended loop. On first use of a conditional workflow, read the plain [setup map](../references/setup-requirements.md) and check only the prerequisites that workflow actually needs.

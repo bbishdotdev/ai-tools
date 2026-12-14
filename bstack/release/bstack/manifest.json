@@ -21,9 +21,9 @@
     {
       "mode": 420,
       "path": "ATTRIBUTION.md",
-      "sha256": "94634c2d04dacdb2b51d824c418e5051c185218e065c8298ed68426ad74e361c",
+      "sha256": "e62ad414cb129116e29092d1820e84de3f6274aa28886213e61d298e767358ee",
       "source": "bstack/ATTRIBUTION.md",
-      "source_sha256": "aceabc2df19d843e040cd0b5537b481e8a452f5c55d9a98ed13d519d440ae1e0",
+      "source_sha256": "02c46bcbe8d38033c8257182c671c35f70ca2c6b59734fbb83da1bcde164f765",
       "transforms": [
         "render-canonical-attribution-links"
       ]
@@ -39,9 +39,9 @@
     {
       "mode": 420,
       "path": "README.md",
-      "sha256": "22896d9a197e26e2d2d74991919f97a695c665c909dfb84e0f4f078eb4a21772",
+      "sha256": "1e520fd545325f05a11e3d6d6e2ea0de32e752e61a8828f82f9bf35e352a15b0",
       "source": "bstack/package/templates/README.md",
-      "source_sha256": "18edb0f6d4c054e84cee648ceaff01cdb2e449daa2b4fcc60dba636a78b58a02",
+      "source_sha256": "068e3390ece9929cd1d9260e4b89b476b6bf677e38600af8a70c6ce197cdb8cb",
       "transforms": [
         "render-release-template"
       ]
@@ -57,7 +57,7 @@
     {
       "mode": 420,
       "path": "SKILL.md",
-      "sha256": "a0d77db91002d96445b8a963ceb7668f95addc8aa1e12d3f6917e47e7d559a24",
+      "sha256": "4bc3afcb1a3574ac7e7d66fd98d0d43c9424be423c3162a871c2fd5eab837e39",
       "source": "bstack/package/templates/folder-install.md",
       "source_sha256": "9e28e3e14184cfbb043debd7952879e428010192ee925e6cd7c749b031180d72",
       "transforms": [
@@ -1747,9 +1747,9 @@
     {
       "mode": 420,
       "path": "index.json",
-      "sha256": "5f49f6723008e9832a637a79f8b8d270ceabdd1ff86c068612d35c19c279bf1b",
+      "sha256": "42b3cf8a03e39929af53acb3bb070eb14293d23f5478bd7e842584ba5d5e8f1b",
       "source": "bstack/package/selection.json",
-      "source_sha256": "63473f1942fb077ede6ede0970e3ea1dfacb69d7cdbf5dd3632568b9cc0eb112",
+      "source_sha256": "148efa0d7761ae36ed4aacaced08a449fe18390900a58f826bc57f4dae49d139",
       "transforms": [
         "resolve-selected-workflows-and-overrides"
       ]
@@ -1757,9 +1757,9 @@
     {
       "mode": 420,
       "path": "layers.json",
-      "sha256": "4ffec6e1607215dcc56b7ca8e49d0b9b76eeb16cbe4d516dfe3f41cbbf2c1bab",
+      "sha256": "fd155eb53a91c5d0a848455f5fa2c5e6d0125619fca328ab82215e40f1d6f98e",
       "source": "bstack/layers.json",
-      "source_sha256": "e25affaafdb8198f38758b6d55a0bf54f1f269d8d00b7c92b8be54c0f3db83fb",
+      "source_sha256": "2f330a43f097940f5f84073ee4bbd6454f49300585222ec386884ac65de1853f",
       "transforms": [
         "emit-portable-runtime-layer-summary"
       ]
@@ -2116,17 +2116,17 @@
     {
       "mode": 420,
       "path": "shared/bstack-guide/assets/overview.html",
-      "sha256": "67ef2cf49334e329a98121595d2698574826ea8c34c98487da5e62151d01d46b",
+      "sha256": "11db4f17b46d6b3c96450d5bb0d82444101c5093177a33fed07ebe90549a2f6b",
       "source": "bstack/shared/skills/bstack-guide/assets/overview.html",
-      "source_sha256": "67ef2cf49334e329a98121595d2698574826ea8c34c98487da5e62151d01d46b",
+      "source_sha256": "11db4f17b46d6b3c96450d5bb0d82444101c5093177a33fed07ebe90549a2f6b",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "shared/bstack-guide/references/routes.md",
-      "sha256": "29959b81cac08f88845240e1b07e7bf342f6a70890cf12821f6321c8e67c4e4e",
+      "sha256": "7611a1821174d385218255e5359b758b683245eb9ccc2066dc76bc114a8cf408",
       "source": "bstack/shared/skills/bstack-guide/references/routes.md",
-      "source_sha256": "29959b81cac08f88845240e1b07e7bf342f6a70890cf12821f6321c8e67c4e4e",
+      "source_sha256": "7611a1821174d385218255e5359b758b683245eb9ccc2066dc76bc114a8cf408",
       "transforms": []
     },
     {
@@ -2480,10 +2480,33 @@
     },
     {
       "mode": 420,
+      "path": "shared/reframe/INSTRUCTIONS.md",
+      "sha256": "4d5177899a39347b007f8d1acc31149eeb82f8597c92e210c204ab07cce22fff",
+      "source": "bstack/shared/skills/reframe/SKILL.md",
+      "source_sha256": "9127e2cca67da4f06041219fede6c269ea8140f53c80f0c8e6fe3a9ea7b77297",
+      "transforms": [
+        "rewrite-local-markdown-links",
+        "rewrite-attribution-metadata",
+        "private-workflow-filename",
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
+      "path": "shared/reframe/agents/openai.yaml",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "source": "bstack/scripts/package.py",
+      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "transforms": [
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
       "path": "shared/router/WORKFLOW.md",
-      "sha256": "a75f79e0f0456bd86b89634fd6d7b50581e8c7f79d5ae4465f21898a2f4647c8",
+      "sha256": "e2a1ed9fc16fb5a100274af65858b95cf192caa5d34dd2f3838d25373795a591",
       "source": "bstack/shared/skills/bstack-router/SKILL.md",
-      "source_sha256": "cef1c803d05662cb44ef04dfeb57c89eef168e4974d2e09b2240abb9398e07a9",
+      "source_sha256": "5432bd2220af9b5ff32c2654ff252c6db3c291caa0e51c3d2482968029bdff95",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -2507,6 +2530,29 @@
       "source": "bstack/shared/session_history.py",
       "source_sha256": "47abba34b76441d5ea0ca9d443532e782103f3c4cd02c2cc7546392e99b2576d",
       "transforms": []
+    },
+    {
+      "mode": 420,
+      "path": "shared/sharpen/INSTRUCTIONS.md",
+      "sha256": "5daf746034b114d659b485474ab48493f32b18c7d1b14cba9db04c359981ece8",
+      "source": "bstack/shared/skills/sharpen/SKILL.md",
+      "source_sha256": "8b7230473914251f0d7720a4b0a2de5036ea1e376970f9d007c882327b8a7df3",
+      "transforms": [
+        "rewrite-local-markdown-links",
+        "rewrite-attribution-metadata",
+        "private-workflow-filename",
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
+      "path": "shared/sharpen/agents/openai.yaml",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "source": "bstack/scripts/package.py",
+      "source_sha256": "676e18c8b721ab4191fde1339ed32cc2588a37080c2bd45fe699a95c29938e15",
+      "transforms": [
+        "public-skill-invocation-policy"
+      ]
     },
     {
       "mode": 420,
@@ -2852,6 +2898,11 @@
       "implicit": true,
       "path": "engineering/reflect/INSTRUCTIONS.md"
     },
+    "reframe": {
+      "description": "Rewrite a rough description using the terms specialists use for the problem. Invoke reframe explicitly to get a prompt you can send.",
+      "implicit": false,
+      "path": "shared/reframe/INSTRUCTIONS.md"
+    },
     "research": {
       "description": "Investigate a bounded question against primary sources and return a cited finding artifact for a planning or engineering decision.",
       "implicit": false,
@@ -2866,6 +2917,11 @@
       "description": "Review a pull request with two independent headless models and a fresh adjudicator that challenges their findings. Recheck follow-up changes without repeating settled review, then prepare or publish a concise verdict.",
       "implicit": true,
       "path": "engineering/review-pr/INSTRUCTIONS.md"
+    },
+    "sharpen": {
+      "description": "Rewrite a prompt with a concrete method, primary evidence and a way to check the result. Invoke sharpen explicitly to improve the request before sending it.",
+      "implicit": false,
+      "path": "shared/sharpen/INSTRUCTIONS.md"
     },
     "show-me-your-work": {
       "description": "Keep a reviewable decision trail for long-running or unattended work: a TSV log with one row per decision (what, why, evidence, result). Local by default; commit it when a reviewer needs the trail to trust the result. Use for /show-me-your-work, autonomous or multi-phase runs, or work a human reviews after stepping away.",

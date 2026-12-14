@@ -79,6 +79,7 @@ You can enter at any point. A bug fix does not need a Wayfinder map, and a plann
 | When you want to... | Start with... |
 | --- | --- |
 | Learn how the pieces fit or choose a starting point | `bstack-guide` |
+| Turn a rough description into a prompt | `reframe` names the problem. `sharpen` adds a method and a way to check the result. |
 | Understand existing code or why it works that way | `how` or `why` |
 | Restate an answer plainly or select an engineering workflow | `bro` for a plain-language restatement; `poteto-mode` for workflow selection |
 | Work through an idea with questions | `grill-me`, or `wayfinder` when decisions need to survive across sessions |
@@ -92,7 +93,9 @@ You can enter at any point. A bug fix does not need a Wayfinder map, and a plann
 
 Invoke a skill with your tool's native prefix, such as `$how` in Codex or `/how` in Claude Code and Cursor. [SDLC entries](sdlc/README.md) and [engineering entries](engineering/README.md) describe the individual workflows. The local [workspace app](workspace/README.md) and agent CLI share planning and ticket records.
 
-Some workflows need more than the host running your chat. For example, [review-pr](engineering/review-pr/SKILL.md) calls authenticated GitHub, Codex, and Claude Code CLIs. Installing bstack does not sign in to those services. The [model doctor](INSTALL.md#check-optional-model-workflows) tests the selected models and supports local wrapper commands. Reviewers search and read the entire pinned repository with each CLI's own read-only tools. No MCP server, extra system packages, or file-read approvals are needed, and BStack does not sandbox the reviewer CLIs. Running the app or tests during review is optional and needs a separate credential-free worker.
+Try `/reframe I lose my edits when I switch tabs` to get the words for the behavior. Then use `/sharpen` on the rewrite to specify how to reproduce the problem and verify a fix. You can request both in one message. Even with auto mode on, the agent waits for an explicit request to use these skills and stops at the rewritten prompt.
+
+Some workflows need more than the host running your chat. For example, [review-pr](engineering/review-pr/SKILL.md) needs an authenticated GitHub connection and the configured model CLIs. Installing bstack does not sign in to those services. The [model doctor](INSTALL.md#check-optional-model-workflows) tests the selected models and supports local wrapper commands. Reviewers search and read the entire pinned repository with each CLI's own read-only tools. No MCP server, extra system packages, or file-read approvals are needed, and BStack does not sandbox the reviewer CLIs. Running the app or tests during review is optional and needs a separate credential-free worker.
 
 `to-pr` supports selected CLI, direct REST, and MCP publication connections. Image delivery is chosen separately. See the [publication guide](engineering/to-pr/references/publishing.md) for supported operations and recovery.
 

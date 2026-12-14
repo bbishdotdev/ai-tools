@@ -11,6 +11,7 @@ It builds on [Lauren "poteto" Tan's PStack](https://github.com/cursor/plugins/tr
 ![Plan, build, and review with connected handoffs, architecture decisions, shared memory, and a local workspace](assets/workflow.svg)
 
 - **Plan.** `grill-me` and `wayfinder` question a plan until the unknowns are settled. `to-spec` and `to-tickets` turn accepted scope into work. A local workspace app holds the maps, decisions, specs, and Kanban tickets, with no external tracker.
+- **Rewrite a prompt.** Use `reframe` to name the problem in a rough description. Use `sharpen` to add a method and a way to verify the result. Request either or both explicitly. They stop at the rewrite, even in auto mode.
 - **Build.** `poteto-mode` picks an engineering workflow for the task: bug fix, feature, investigation, or performance work. `how` and `why` explain existing code, `architect` and `prototype` compare designs, and `implement` builds approved work. A project verifier can drive the real app to check the result.
 - **Review.** `to-pr` writes a short visual PR briefing and checks open PRs for overlap. `review-pr` runs two independent model reviewers and an adjudicator. `resolve-pr` works through feedback on your own PR. A committed project policy sets what needs a human.
 - **Keep context.** Handoffs carry work between sessions, the ADR process records the few decisions worth keeping, and optional shared memory follows you across tools.

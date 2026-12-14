@@ -4,6 +4,7 @@ These are examples, not a required sequence. Choose only the steps that help wit
 
 | What the person wants | Useful starting point |
 | --- | --- |
+| Improve a prompt before sending it | Invoke `reframe` to name the problem in precise terms or `sharpen` to specify a method and a check. Ask for both to sharpen the reframed prompt. Neither runs the task. |
 | Understand existing code | `how` for how it works; `why` for the reason behind behavior; `teach` for a fuller explanation; `bro` only to restate the last answer more plainly. |
 | Fix a bug or build a clear feature | State the task normally with auto mode on, invoke `poteto-mode` for manual engineering routing, or use `implement` for an accepted plan. |
 | Shape an idea | `grill-me` for questions, `grill-with-docs` when source material matters, or `wayfinder` when several decisions need a persistent map. |

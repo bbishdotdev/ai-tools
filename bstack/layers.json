@@ -175,6 +175,22 @@
           "sha256": "1601bc18f9aba0af3f5d6375e4f2d5dc6102334d1bca935026c0e3547cdadbbf"
         }
       ],
+      "origin": {
+        "source_repository": "https://github.com/cursor/plugins",
+        "source_commit": "d8673a0a0bdd7a08a73751ab4563b884f3bd621c",
+        "source_path": "pstack/skills",
+        "reason": "Selected prompt rewrites adapted in shared/skills/reframe and shared/skills/sharpen.",
+        "files": [
+          {
+            "path": "reframe/SKILL.md",
+            "sha256": "1e2e8a11da838c9169dae6fb71257041cf4e91d58862d1629354648b9bd458f3"
+          },
+          {
+            "path": "sharpen/SKILL.md",
+            "sha256": "aac4f8e6a1ffd70e3763314db37d3c2eb0cfea08bc63e98907aca6dae0343031"
+          }
+        ]
+      },
       "reason": "Portable bstack policy takes precedence at the active entry point; upstream routing and playbook source remains unchanged."
     },
     {

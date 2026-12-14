@@ -80,6 +80,8 @@
     "worktree-cleanup": "engineering/worktree-cleanup",
     "bstack-guide": "shared/skills/bstack-guide",
     "configure-pr": "shared/skills/configure-pr",
+    "reframe": "shared/skills/reframe",
+    "sharpen": "shared/skills/sharpen",
     "create-verification-skill": "engineering/create-verification-skill",
     "maintain-verification-skill": "engineering/maintain-verification-skill",
     "grilling": "sdlc/skills/grilling",

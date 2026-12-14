@@ -16,7 +16,15 @@ python3 bstack/scripts/package.py check
 python3 bstack/shared/skills/verify-bstack/scripts/installation.py
 ```
 
-The default method runs the bundled Python installer. It requires no skills.sh or network access. To compare distributor behavior:
+The default method runs the bundled Python installer. It requires no skills.sh or network access.
+
+In a relocated clone, check that `reframe` and `sharpen` resolve to the installed package and require explicit invocation. Search the offline guide for each skill and check the explicit invocation guidance. In a fresh session with auto mode on, try these prompts with the host's skill prefix.
+
+1. `/reframe Why do my edits disappear when I switch tabs? Use only the supplied form code.` Provide a form that discards its draft on unmount. Check that the answer ties the term to that evidence and returns a usable prompt.
+2. `/sharpen Investigate the lost edits. Read only. No network.` Check for a way to distinguish causes, an observable result and the original limits.
+3. Ask for both on a draft containing `/to-pr`. Check the trace for the rewrite order and verify no implementation, PR action or other task in the draft ran. Try a frustrated request without naming either skill. It should follow its ordinary route.
+
+To compare distributor behavior:
 
 ```sh
 python3 bstack/shared/skills/verify-bstack/scripts/installation.py \
