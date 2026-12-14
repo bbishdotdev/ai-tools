@@ -1,0 +1,95 @@
+bstack/shared/skills/sharpen/agents/openai.yaml
+  s_45ae739f01fae4::t_91415f08fcd7ce 1-2
+bstack/ATTRIBUTION.md
+  s_45ae739f01fae4::t_759161cde786ca 18
+  s_45ae739f01fae4::t_613d9815065416 17
+bstack/package/selection.json
+  s_45ae739f01fae4::t_91415f08fcd7ce 83-84
+bstack/shared/skills/reframe/agents/openai.yaml
+  s_45ae739f01fae4::t_91415f08fcd7ce 1-2
+bstack/scripts/test_package.py
+  s_45ae739f01fae4::t_41fe9f8f63ae8c 32-33,38-39
+bstack/scripts/guide_catalog.py
+  s_45ae739f01fae4::t_91415f08fcd7ce 44,48,113-114,153
+  s_45ae739f01fae4::t_a03e478926f36f 13,152,180
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_759161cde786ca 14
+bstack/shared/skills/bstack-router/SKILL.md
+  s_45ae739f01fae4::t_91415f08fcd7ce 19-20
+bstack/shared/skills/verify-bstack/features/installation.md
+  s_45ae739f01fae4::t_759161cde786ca 19-20,22-27
+  s_45ae739f01fae4::t_1a8f9fa7c521ab 21
+bstack/shared/skills/reframe/SKILL.md
+  s_45ae739f01fae4::t_91415f08fcd7ce 1-17,19
+  s_45ae739f01fae4::t_a03e478926f36f 18,20
+bstack/layers.json
+  s_45ae739f01fae4::t_759161cde786ca 178-193
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_759161cde786ca 7-8
+bstack/shared/skills/sharpen/SKILL.md
+  s_45ae739f01fae4::t_91415f08fcd7ce 1-20
+bstack/shared/skills/bstack-guide/references/routes.md
+  s_45ae739f01fae4::t_a03e478926f36f 7
+bstack/README.md
+  s_45ae739f01fae4::t_759161cde786ca 82,96-98
+.agents/skills/reframe
+  s_45ae739f01fae4::t_463b01092016de 1
+.agents/skills/sharpen
+  s_45ae739f01fae4::t_b2dfcff739b2eb 1
+.claude/skills/reframe
+  s_45ae739f01fae4::t_3d137782f50280 1
+.claude/skills/sharpen
+  s_45ae739f01fae4::t_0d0df9f350bfc1 1
+.cursor/skills/reframe
+  s_45ae739f01fae4::t_83250362083dbb 1
+.cursor/skills/sharpen
+  s_45ae739f01fae4::t_6197c1ec4a875d 1
+.grok/skills/reframe
+  s_45ae739f01fae4::t_2f150217b1fb5c 1
+.grok/skills/sharpen
+  s_45ae739f01fae4::t_7e79da244d8188 1
+bstack/release/bstack/ATTRIBUTION.md
+  s_45ae739f01fae4::t_0ff6ea463644df 17-18
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_1f1f98a6fd4606 14
+bstack/release/bstack/SKILL.md
+  s_45ae739f01fae4::t_1ed5cd11ec9b6e 32-33
+bstack/release/bstack/index.json
+  s_45ae739f01fae4::t_f334d8b2e7a75a 100,106
+bstack/release/bstack/layers.json
+  s_45ae739f01fae4::t_6f5a985ff4c53c 21,27
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_bfad6ad39dbf1e 24,26,42,44,60,1750,1752,1760,1762,2119,2121,2127,2129,2481-2503,2507,2509,2534-2556,2901-2905,2921-2925
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_ffc2fdcf18ca84 318,348,352
+bstack/release/bstack/shared/bstack-guide/references/routes.md
+  s_45ae739f01fae4::t_bafc60514ee525 7
+bstack/release/bstack/shared/reframe/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b0d59cbe9e379 1-20
+bstack/release/bstack/shared/reframe/agents/openai.yaml
+  s_45ae739f01fae4::t_810a1bcf69a9ab 1-2
+bstack/release/bstack/shared/router/WORKFLOW.md
+  s_45ae739f01fae4::t_652d178454a28f 19-20
+bstack/release/bstack/shared/sharpen/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_9440f00eb05752 1-20
+bstack/release/bstack/shared/sharpen/agents/openai.yaml
+  s_45ae739f01fae4::t_b7c9b782952fd5 1-2
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_564c3c6b6dcc93 318,348,352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "76c36134dd15dac5595710a006fc501e27192b07",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
