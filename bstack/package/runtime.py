@@ -976,7 +976,7 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
                      "verification": verification_mode, "managed": desired, "installation": install_kind}
         restored = missing_instruction_blocks(project, old, desired) if action == "setup" else []
         changes = reconcile(project, old, desired, restore_missing=restored, update_ignore_policy=action in ("setup", "uninstall"))
-        if (action == "setup" and ".claude/settings.json" in old and ".claude/settings.json" in desired
+        if (action == "setup" and ".claude/settings.json" in desired
                 and ".claude/settings.local.json" not in old):
             local_claude_hooks(project, changes)
         template_status = None

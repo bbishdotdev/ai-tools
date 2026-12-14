@@ -403,7 +403,6 @@ console.log("plugin callbacks passed")
 
     def test_shared_install_retires_only_exact_private_legacy_claude_hooks(self):
         subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
-        self.run_cli("install", "--hosts", "claude")
         prefix = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/.bstack/hooks/'
         reminder = {"type": "command", "command": prefix + 'reminder.sh"', "timeout": 5}
         guard = {"type": "command", "command": prefix + 'guard.sh"', "timeout": 5}
@@ -414,8 +413,14 @@ console.log("plugin callbacks passed")
                       "SessionStart": [custom, {"hooks": [reminder]}]}}))
         local.chmod(0o600)
         subprocess.run(["git", "-C", str(self.project), "add", "--force", ".claude/settings.local.json"], check=True)
+        original = local.read_bytes()
+        report = self.run_cli("install", "--hosts", "claude")["sharing"]
+        cleaned = local.read_bytes()
+        self.assertNotEqual(original, cleaned)
+        local.write_bytes(original)
         self.assertIn("setup", self.run_cli("doctor")["sharing"]["local_claude_hooks"])
         report = self.run_cli("install")["sharing"]
+        self.assertEqual(local.read_bytes(), cleaned)
         self.assertIn(".claude/settings.local.json", report["tracked_private_paths"])
         self.assertIn("Review", report["local_claude_hooks"])
         self.assertEqual(json.loads(local.read_text()), {"env": {"PRIVATE_FIXTURE": "local-only"},

@@ -117,6 +117,8 @@ class AttributionTests(unittest.TestCase):
         self.assertIsNone(guard.attributed_input("claude", payload, command))
         payload["cwd"] = str(ROOT)
         self.evidence("claude", payload)
+        override = {**payload, "tool_input": {**payload["tool_input"], "workdir": str(self.root)}}
+        self.assertIsNone(guard.attributed_input("claude", override, command))
         self.assertEqual(helper_positions("cd elsewhere && " + command, guard.HELPER, ROOT), [])
         response = guard.attributed_input("claude", payload, command)
         rewritten = response["hookSpecificOutput"]["updatedInput"]["command"]

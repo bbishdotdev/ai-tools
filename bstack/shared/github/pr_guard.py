@@ -123,12 +123,12 @@ def mcp_publication_denied(host, payload):
 def attributed_input(host, payload, command):
     if not isinstance(command, str) or host == "cursor" and payload.get("hook_event_name") != "preToolUse":
         return None
-    cwd = payload.get("cwd")
+    detail = arguments(payload.get("tool_input", payload.get("toolInput", payload.get("toolArgs"))))
+    cwd = None if any(key in detail for key in ("workdir", "cwd", "working_directory")) else payload.get("cwd")
     positions = helper_positions(command, HELPER, cwd)
     if not positions:
         return None
     attribution = capture(host, payload)
-    detail = arguments(payload.get("tool_input", payload.get("toolInput", payload.get("toolArgs"))))
     updated = {**detail, "command": attach(command, positions, attribution)}
     if host == "cursor":
         return {"updated_input": updated}
