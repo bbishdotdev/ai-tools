@@ -1,0 +1,35 @@
+bstack/github/forge.py
+  s_45ae739f01fae4::t_8fb72eab87fa43 64-70,154,160-164,315
+  s_45ae739f01fae4::t_290d01fb3cdb68 11,51-63,71-83,153,155-159,165,258-280,295,314,316-317,322-327,329-335,390-395
+  s_45ae739f01fae4::t_58bd859dea954d 396
+bstack/github/tests/test_repository.py
+  s_45ae739f01fae4::t_28ff24a6d219b2 1-3,5-8,10-22,50-61,65-118
+  s_45ae739f01fae4::t_8fb72eab87fa43 4,9,23-49,62-64
+bstack/github/pr.py
+  s_45ae739f01fae4::t_b4eff5c78d5299 483-487,513,545,824-828,1482,1498
+  s_45ae739f01fae4::t_505c17d46d6dfe 21,29,140,279-286,294-295,300-316,318-324,329,361-384,389-395,399-425,428-436,455,465-482,497-512,514-515,517-544,546-549,578,716-718,793-794,1110,1177,1216-1217,1237-1246,1255,1259-1260,1263,1338,1363-1371,1421,1431-1433,1437,1489,1492-1493,1500-1505,1515-1516
+  s_45ae739f01fae4::t_b9da4b4d4ce9a9 488-496,1106-1109,1111-1118,1525
+bstack/github/graphql.py
+  s_45ae739f01fae4::t_290d01fb3cdb68 307-318,323-327,334
+bstack/github/tests/test_pr.py
+  s_45ae739f01fae4::t_bc0647b572774d 204-248
+  s_45ae739f01fae4::t_1a9a45ffb148df 751-760,988-1001
+bstack/github/tests/test_transports.py
+  s_45ae739f01fae4::t_c07df7981259ba 210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "86e16f1285d21af66b978fcc4581fae27fa2f52b",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
