@@ -2,7 +2,9 @@ import base64
 import hashlib
 import json
 import re
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+from accounts import valid_login
 
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -252,9 +254,9 @@ class GraphQLAPI:
         value = self._call("query{viewer{login url}}", {}).get("viewer")
         value = object_value(value, "authenticated account")
         login = text_value(value.get("login"), "authenticated account login")
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", login):
+        if not valid_login(login):
             incomplete("GraphQL returned an invalid authenticated account")
-        self._canonical_url(value.get("url"), f"/{login}")
+        self._canonical_url(value.get("url"), "/" + quote(login, safe=""))
         return login
 
     def _checks(self, sha):

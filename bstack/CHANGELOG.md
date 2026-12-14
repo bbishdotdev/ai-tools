@@ -6,6 +6,7 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 - Ask `reframe` to put a rough idea into the language of the problem. Ask `sharpen` to turn it into a prompt with a method and a checkable outcome. You can use them separately or together. Neither runs the task.
 - `review-pr` checks the change against closing issues such as `Fixes #42` and relevant committed specs. A follow-up rechecks the full diff if linked requirements change.
+- BStack preserves the login GitHub returns when publishing PRs and reviews. It still checks the account and target before writing.
 - Eval pairs the same tasks and models against an unchanged baseline. It checks unrelated requests, looks for leaked answers or instructions and grades observable outcomes before asking a judge.
 - Use `benchmark-checklist` to catch fast failures and skipped work. Perf issue and Hillclimb now check completed work, errors, bottlenecks and the spread across runs.
 - Local review separates committed changes from staged, unstaged and relevant new files. It checks requirements and engineering standards separately before PR preparation.

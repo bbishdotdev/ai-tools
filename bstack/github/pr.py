@@ -25,6 +25,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/github"))
+from accounts import valid_login
 from attribution import resolve as resolve_attribution
 from cli_output import command_failure
 from bridge import BridgeError, HostBridge
@@ -121,6 +122,17 @@ def fingerprint(prs, excluded=()):
     return digest(sorted([item for item in prs if item["number"] not in excluded], key=lambda item: item["number"]))
 
 
+def authenticated_login(client):
+    if isinstance(client, (MCPTransport, GraphQLTransport)):
+        login = client.actor()
+    else:
+        account = client.read("user", global_path=True)
+        login = account.get("login") if isinstance(account, dict) else None
+    if not valid_login(login):
+        fail("writer_identity_unavailable", "The selected writer did not identify its authenticated GitHub account")
+    return login
+
+
 class GitHub:
     def __init__(self, repo, host="github.com", transport="cli", read_transport=None, profile="github", server="github", bridge=None, routes=None, exclude_methods=()):
         if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
@@ -191,9 +203,7 @@ class GitHub:
                 expected = f"https://{self.host}/{self.repo}/commit/{target['head']['sha']}"
                 if value.get("sha") != target["head"]["sha"] or value.get("html_url", "").casefold() != expected.casefold():
                     fail("writer_target_mismatch", "The selected writer did not verify the pinned commit in the requested repository")
-            actor = writer.actor() if isinstance(writer, MCPTransport) else writer.actor() if isinstance(writer, GraphQLTransport) else writer.read("user", global_path=True).get("login")
-            if not isinstance(actor, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", actor):
-                fail("writer_identity_unavailable", "The selected writer did not identify its authenticated GitHub account")
+            actor = authenticated_login(writer)
             return {**selected.record(), "actor": actor, "target": {"host": self.host, "repo": self.repo, "head": target["head"]["sha"]}}
         except (TransportError, ValueError) as error:
             fail(getattr(error, "code", "writer_verification_failed"), str(error))
@@ -246,9 +256,7 @@ class GitHub:
                 methods.append({"method": name, "status": status, "reason": reason})
             if probe and selected not in actors:
                 try:
-                    client = self.client(selected)
-                    actor = client.actor() if isinstance(client, MCPTransport) else client.actor() if isinstance(client, GraphQLTransport) else client.read("user", global_path=True).get("login")
-                    actors[selected] = {"status": "available", "actor": text_value(actor, "GitHub actor")}
+                    actors[selected] = {"status": "available", "actor": authenticated_login(self.client(selected))}
                 except (Error, TransportError, ValueError) as error:
                     actors[selected] = {"status": "rejected", "reason": str(error)}
             entries.append({"operation": operation, "selected": selected.record(), "methods": methods,

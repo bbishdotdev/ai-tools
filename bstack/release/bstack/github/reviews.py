@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
+from accounts import valid_login
 from bridge import BridgeError
 from cli_output import command_failure
 from contracts import ReviewError, canonical
@@ -349,7 +350,7 @@ class ReviewGitHub:
             return selected.actor()
         value = (self._mcp("get_me", {}) if self.official else self._mcp("get_user_login", {})) if self.connection["transport"] == "mcp" else self._api("user", global_path=True)
         login = value.get("login") if isinstance(value, dict) else None
-        if not isinstance(login, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", login):
+        if not valid_login(login):
             raise ReviewError("GitHub did not identify the authenticated account")
         return login
 

@@ -3,9 +3,11 @@ import copy
 import hashlib
 import importlib.util
 from pathlib import Path
+import sys
 import unittest
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared/github"))
 SPEC = importlib.util.spec_from_file_location("bstack_graphql", Path(__file__).resolve().parents[1] / "graphql.py")
 graphql = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(graphql)
