@@ -1,0 +1,36 @@
+bstack/engineering/to-pr/SKILL.md
+  s_45ae739f01fae4::t_601c9bd2b23f06 45,47,57
+bstack/engineering/to-pr/references/publishing.md
+  s_45ae739f01fae4::t_601c9bd2b23f06 89,93,104-105,114-122,124,168
+bstack/engineering/to-pr/references/visuals.md
+  s_45ae739f01fae4::t_601c9bd2b23f06 5-8
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_601c9bd2b23f06 133-134
+bstack/README.md
+  s_45ae739f01fae4::t_601c9bd2b23f06 104-105
+bstack/INSTALL.md
+  s_45ae739f01fae4::t_601c9bd2b23f06 80,83,317-321
+  s_45ae739f01fae4::t_8753fb0e55f4cc 322
+bstack/shared/skills/verify-bstack/features/pull-requests.md
+  s_45ae739f01fae4::t_c5318feebed781 21,27-50
+bstack/shared/skills/verify-bstack/features/installation.md
+  s_45ae739f01fae4::t_48a20f1df52d62 48-55
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_45ae739f01fae4::t_c508055b4609a0 46-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "04b8a3322b0fb3b75d1f32c26c14a35a43accef9",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
