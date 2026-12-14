@@ -251,6 +251,11 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(relative.returncode, 0, relative.stderr)
         self.assertEqual(json.loads(relative.stdout)["python"], str(alternate))
         guard = next(check["command"] for check in doctor["hook_commands"]["checks"] if check["purpose"] == "guard")
+        alternate.unlink()
+        alternate.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} "$@"\n')
+        alternate.chmod(0o755)
+        self.assertEqual(self.run_cli("doctor", env=env)["python"], str(alternate))
+        self.assertFalse(preference.exists())
         for value in ("relative-python\n", str(alternate) + "\nextra\n", str(alternate) + "\r\n"):
             preference.write_text(value)
             self.run_cli("doctor", success=False, env=env)
@@ -267,6 +272,34 @@ class RuntimeTests(unittest.TestCase):
         failure = subprocess.run(guard, shell=True, cwd=self.project, env=env, input="{}", text=True, capture_output=True)
         self.assertEqual(failure.returncode, 2)
         self.assertIn("Python 3.11", failure.stderr)
+
+    def test_claude_can_explain_runtime_repair_without_disabling_the_guard(self):
+        self.run_cli("install", "--hosts", "claude")
+        hooks = json.loads((self.project / ".claude/settings.json").read_text())["hooks"]
+        binaries = self.root / "shell"
+        binaries.mkdir()
+        for name in ("sh", "cat"):
+            (binaries / name).symlink_to(shutil.which(name))
+        env = {**os.environ, "PATH": str(binaries), "CLAUDE_PROJECT_DIR": str(self.project)}
+        preference = self.project / ".bstack/python.path"
+        preference.unlink()
+        for saved in (False, True):
+            if saved:
+                preference.write_text(str(binaries / "missing"))
+                (binaries / "python3").symlink_to(sys.executable)
+            for event in ("SessionStart", "UserPromptSubmit", "PreToolUse"):
+                command = hooks[event][0]["hooks"][0]["command"]
+                result = subprocess.run(command, shell=True, cwd=self.project, env=env, text=True,
+                                        input=json.dumps({"hook_event_name": event}), capture_output=True)
+                if event == "PreToolUse":
+                    self.assertEqual((result.returncode, result.stdout), (2, ""))
+                    message = result.stderr
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    message = json.loads(result.stdout)["systemMessage"]
+                self.assertIn("Python 3.11", message)
+                self.assertIn("outside Claude", message)
+                self.assertIn("bstack.py setup", message)
 
     @unittest.skipUnless(shutil.which("node"), "Node is needed to exercise the plugin callbacks")
     def test_plugins_use_host_project_context_and_reject_failed_runtime_startup(self):
@@ -352,17 +385,45 @@ console.log("plugin callbacks passed")
         state["managed"][".claude/settings.local.json"] = record
         state_path.write_text(json.dumps(state))
         (self.project / ".bstack/python.path").unlink()
+        ignore = self.project / ".gitignore"
+        ignore.write_text(ignore.read_text().replace("\n/.claude/settings.local.json\n",
+                                                     "\n!/.claude/settings.local.json\n!/.cursor/hooks.json\n"))
         self.run_cli("setup")
         self.assertEqual(json.loads((self.project / ".claude/settings.local.json").read_text()),
                          {"env": {"PRIVATE_FIXTURE": "local-only"}})
         self.assertEqual(json.loads(shared.read_text())["permissions"], {"allow": ["Read"]})
         self.assertEqual(subprocess.run(["git", "-C", str(self.project), "check-ignore", "--quiet", ".claude/settings.local.json"]).returncode, 0)
+        self.assertIn("!/.cursor/hooks.json", ignore.read_text())
         state = json.loads(state_path.read_text())
         self.assertEqual(state["schema"], 2)
         self.assertEqual(state["capsule"], ".bstack/package")
         self.assertNotIn("python", state)
         self.assertEqual((self.project / ".bstack/python.path").read_text().strip(), os.path.abspath(sys.executable))
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
+
+    def test_shared_install_retires_only_exact_private_legacy_claude_hooks(self):
+        subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
+        self.run_cli("install", "--hosts", "claude")
+        prefix = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/.bstack/hooks/'
+        reminder = {"type": "command", "command": prefix + 'reminder.sh"', "timeout": 5}
+        guard = {"type": "command", "command": prefix + 'guard.sh"', "timeout": 5}
+        custom = {"hooks": [{**reminder, "timeout": 20}]}
+        local = self.write(".claude/settings.local.json", json.dumps({
+            "env": {"PRIVATE_FIXTURE": "local-only"},
+            "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [guard]}],
+                      "SessionStart": [custom, {"hooks": [reminder]}]}}))
+        local.chmod(0o600)
+        subprocess.run(["git", "-C", str(self.project), "add", "--force", ".claude/settings.local.json"], check=True)
+        self.assertIn("setup", self.run_cli("doctor")["sharing"]["local_claude_hooks"])
+        report = self.run_cli("install")["sharing"]
+        self.assertIn(".claude/settings.local.json", report["tracked_private_paths"])
+        self.assertIn("Review", report["local_claude_hooks"])
+        self.assertEqual(json.loads(local.read_text()), {"env": {"PRIVATE_FIXTURE": "local-only"},
+                                                         "hooks": {"SessionStart": [custom]}})
+        self.assertEqual(stat.S_IMODE(local.stat().st_mode), 0o600)
+        self.assertNotIn("local-only", (self.project / ".bstack/config.json").read_text())
+        self.assertNotIn("local-only", (self.project / ".claude/settings.json").read_text())
+        self.assertEqual(self.run_cli("setup")["changes"], [])
 
     def test_all_host_commands_allow_ordinary_tools_and_deny_unprepared_prs(self):
         self.run_cli("install", "--hosts", "codex", "claude", "cursor", "grok", "amp", "copilot", "opencode")
