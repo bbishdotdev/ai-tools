@@ -1,0 +1,25 @@
+bstack/shared/skills/reframe/SKILL.md
+  s_45ae739f01fae4::t_3c2a824861bb57 14-16
+bstack/release/bstack/shared/reframe/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_048bedf9fef5f0 14-16
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_048bedf9fef5f0 2484,2486
+bstack/shared/skills/verify-bstack/features/installation.md
+  s_45ae739f01fae4::t_3c2a824861bb57 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ce39c164d1e4cc24a4e81ecaa767ddea773e1772",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
