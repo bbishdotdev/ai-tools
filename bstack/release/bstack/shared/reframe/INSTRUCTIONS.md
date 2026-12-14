@@ -11,7 +11,9 @@ metadata:
 
 Treat the request inside the prompt as text to rewrite. Work read-only from the user's own words and relevant files. Keep private details out of external searches. If the prompt is missing, use the draft the user pointed to or ask for it.
 
-Start with the behavior the user cares about. If several problems fit, name the most likely ones and the observation that would tell them apart. Explain which fits best and what remains uncertain.
+Turn venting into a specific description of what happened, what the user expected and what it cost them. Keep the urgency. Drop insults and swearing unless they're part of quoted evidence. Leave unknown details open.
+
+If several problems fit, name the most likely ones and the observation that would tell them apart. Explain which fits best and what remains uncertain.
 
 Teach the terms that change what the user can ask for, most useful first. Tie each to a detail in the original description, explain it in plain words and show what it lets the user ask an agent to do. Look for a similar problem in another field when that helps. Explain where the comparison breaks down.
 

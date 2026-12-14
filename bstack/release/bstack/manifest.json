@@ -2481,9 +2481,9 @@
     {
       "mode": 420,
       "path": "shared/reframe/INSTRUCTIONS.md",
-      "sha256": "4d5177899a39347b007f8d1acc31149eeb82f8597c92e210c204ab07cce22fff",
+      "sha256": "cc4aab3d31b63755395ee26023f5f1381022a097082a886c3f30c90b578bb76b",
       "source": "bstack/shared/skills/reframe/SKILL.md",
-      "source_sha256": "9127e2cca67da4f06041219fede6c269ea8140f53c80f0c8e6fe3a9ea7b77297",
+      "source_sha256": "cc17b1423591627cd6b4d16deded561dbf8f0339f45b08dc4e449d0bb051cfec",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
