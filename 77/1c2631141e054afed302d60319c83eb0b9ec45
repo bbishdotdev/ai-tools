@@ -1,0 +1,23 @@
+bstack/package/launch.sh
+  s_45ae739f01fae4::t_10c54ff1af8c7b 8-10
+  s_45ae739f01fae4::t_9eaec6f347c1a2 4-7,11-19,23,28,32,35,46
+bstack/package/runtime.py
+  s_45ae739f01fae4::t_86461d8e5811c8 398,402-403,405,494,501-507,510-537,556,629,631,960-961,981,1045,1176,1184
+  s_45ae739f01fae4::t_f605b0571e4bf0 396-397,401,495-500,508-509,979-980
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "771c2631141e054afed302d60319c83eb0b9ec45",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
