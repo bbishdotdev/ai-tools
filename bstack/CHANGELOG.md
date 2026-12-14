@@ -4,20 +4,11 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
-- Ask `reframe` to put a rough idea into the language of the problem. Ask `sharpen` to turn it into a prompt with a method and a checkable outcome. You can use them separately or together. Neither runs the task.
-- `review-pr` checks the change against closing issues such as `Fixes #42` and relevant committed specs. A follow-up rechecks the full diff if linked requirements change.
-- BStack preserves the login GitHub returns when publishing PRs and reviews. It still checks the account and target before writing.
-- Eval pairs the same tasks and models against an unchanged baseline. It checks unrelated requests, looks for leaked answers or instructions and grades observable outcomes before asking a judge.
-- Use `benchmark-checklist` to catch fast failures and skipped work. Perf issue and Hillclimb now check completed work, errors, bottlenecks and the spread across runs.
-- Local review separates committed changes from staged, unstaged and relevant new files. It checks requirements and engineering standards separately before PR preparation.
-- `reflect` checks whether existing automation ran and asks for a replay of a real mistake. `recall` highlights decisions that still need you.
-- Verifier creation checks migrations, seed data and readiness from empty disposable storage. It records which setup steps a substitute environment skipped.
-- Domain modeling recognizes both `GLOSSARY.md` and `CONTEXT.md` with their maps. Handoffs include a timestamp and ask the next session to refresh mutable state.
-
 ## Published releases
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.1.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.1.0) | 2026-12-14 | [Faster PR scans, clearer prompts and paired evaluations](release-notes/4.1.0.md) |
 | [4.0.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.0.1) | 2026-12-12 | [Keep reviews running when discussion or CI changes](release-notes/4.0.1.md) |
 | [4.0.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.0.0) | 2026-12-11 | [Shared repository setup and publication routes](release-notes/4.0.0.md) |
 | [3.5.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v3.5.1) | 2026-11-23 | [Codex reviewer restrictions restored](release-notes/3.5.1.md) |

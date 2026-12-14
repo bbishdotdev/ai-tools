@@ -1,24 +1,38 @@
 bstack_project=$1
 bstack_script=$2
 shift 2
+bstack_runtime_error() {
+    bstack_message="$1"
+    shift
+    case "$*" in
+        "hook --host claude "*|"--host claude"|"--host claude "*)
+            bstack_message="$bstack_message The BStack PR guard blocks Bash and MCP until Python works. In a terminal outside Claude Code, install Python 3.11 or newer if needed. From the project root run python3 .bstack/package/scripts/bstack.py setup and restart Claude Code."
+            if [ "$*" = "hook --host claude --project $bstack_project" ]; then
+                printf '{"systemMessage":"%s"}\n' "$bstack_message"
+                exit 0
+            fi
+            ;;
+        *) bstack_message="$bstack_message Run bstack-setup with Python 3.11 or newer." ;;
+    esac
+    printf '%s\n' "$bstack_message" >&2
+    exit 2
+}
 bstack_check='import sys,tomllib; sys.exit(0 if sys.version_info >= (3,11) else 1)'
 if [ -e "$bstack_project/.bstack/python.path" ] || [ -L "$bstack_project/.bstack/python.path" ]; then
     if [ -L "$bstack_project/.bstack/python.path" ] || [ ! -f "$bstack_project/.bstack/python.path" ]; then
-        printf '%s\n' 'BStack Python selection must be a regular file. Run bstack-setup to repair it.' >&2
-        exit 2
+        bstack_runtime_error 'BStack requires a regular file at .bstack/python.path. Move the invalid file aside.' "$@"
     fi
     bstack_python=$(cat "$bstack_project/.bstack/python.path")
     case "$bstack_python" in
         /*) ;;
-        *) printf '%s\n' 'BStack Python selection must be one absolute path. Run bstack-setup to repair it.' >&2; exit 2 ;;
+        *) bstack_runtime_error 'BStack Python selection must be one absolute path.' "$@" ;;
     esac
     case "$bstack_python" in
         *'
-'*|*"$(printf '\r')"*) printf '%s\n' 'BStack Python selection must be one absolute path. Run bstack-setup to repair it.' >&2; exit 2 ;;
+'*|*"$(printf '\r')"*) bstack_runtime_error 'BStack Python selection must be one absolute path.' "$@" ;;
     esac
     if ! "$bstack_python" -B -c "$bstack_check" </dev/null >/dev/null 2>&1; then
-        printf '%s\n' 'BStack saved Python runtime cannot start. Run bstack-setup with Python 3.11 or newer to repair it.' >&2
-        exit 2
+        bstack_runtime_error 'BStack saved Python runtime cannot start.' "$@"
     fi
 else
     bstack_python=
@@ -29,8 +43,7 @@ else
         fi
     done
     if [ -z "$bstack_python" ]; then
-        printf '%s\n' 'BStack needs Python 3.11 or newer on PATH, or a local selection through bstack-setup.' >&2
-        exit 2
+        bstack_runtime_error 'BStack could not find a supported Python on PATH.' "$@"
     fi
 fi
 exec "$bstack_python" -B "$bstack_project/.bstack/package/$bstack_script" "$@"

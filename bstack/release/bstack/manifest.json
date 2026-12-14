@@ -39,9 +39,9 @@
     {
       "mode": 420,
       "path": "README.md",
-      "sha256": "492e4379c25fdfd0c831b4ddf310d0801705f58acb902fbb59c2de6b55acbae2",
+      "sha256": "7b58a8ca5468fed09c104230fd8a6b7c9ecaa11305b5ba31959f63e086122504",
       "source": "bstack/package/templates/README.md",
-      "source_sha256": "b595aa04c4609bab5bc17d1693d364b4cca9a7d5ffb796b13818e9d56868efd7",
+      "source_sha256": "3cb48e96f9cfc931ff196d2e54c28e3df68c67ff2611d7cf8087ee83ba9e2cfc",
       "transforms": [
         "render-release-template"
       ]
@@ -57,7 +57,7 @@
     {
       "mode": 420,
       "path": "SKILL.md",
-      "sha256": "4da42ce68e5db3928001742d88635d134bd966bdfa4c63053ade06d14c92a773",
+      "sha256": "9ec440e14e8ef7d55fc1a66a30c52345e3c90fe58ab2e40e8f11d36b15e4a952",
       "source": "bstack/package/templates/folder-install.md",
       "source_sha256": "9e28e3e14184cfbb043debd7952879e428010192ee925e6cd7c749b031180d72",
       "transforms": [
@@ -1214,9 +1214,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/references/running.md",
-      "sha256": "293b5b181e465a74dd6f03c0aa3744e1d6859d1fb550677bd65c092a096ed633",
+      "sha256": "bb9db8f263e2e06b332ca297330c17b66a367e0b4e54b7a2a7b24767d1635595",
       "source": "bstack/engineering/review-pr/references/running.md",
-      "source_sha256": "293b5b181e465a74dd6f03c0aa3744e1d6859d1fb550677bd65c092a096ed633",
+      "source_sha256": "bb9db8f263e2e06b332ca297330c17b66a367e0b4e54b7a2a7b24767d1635595",
       "transforms": []
     },
     {
@@ -1254,9 +1254,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/host.py",
-      "sha256": "e340242ba01c0fb56f177b5364b4c60890e42d24fb470a20073559798fba9b8e",
+      "sha256": "4ca700df2f3a9f5a2d2b9585bc3a348edf95bc1f1aa778e9898424a0ef9f331e",
       "source": "bstack/engineering/review-pr/scripts/host.py",
-      "source_sha256": "e340242ba01c0fb56f177b5364b4c60890e42d24fb470a20073559798fba9b8e",
+      "source_sha256": "4ca700df2f3a9f5a2d2b9585bc3a348edf95bc1f1aa778e9898424a0ef9f331e",
       "transforms": []
     },
     {
@@ -1286,9 +1286,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/review.py",
-      "sha256": "dff2412aaeda29d60bc164e285b7bfbf707fa65658b438812c55d75d70522354",
+      "sha256": "55ce15be9930d8d2d3ecabaaa306d372458a1e4b26eed29aeead6a27bf971a52",
       "source": "bstack/engineering/review-pr/scripts/review.py",
-      "source_sha256": "dff2412aaeda29d60bc164e285b7bfbf707fa65658b438812c55d75d70522354",
+      "source_sha256": "55ce15be9930d8d2d3ecabaaa306d372458a1e4b26eed29aeead6a27bf971a52",
       "transforms": []
     },
     {
@@ -1460,9 +1460,9 @@
     {
       "mode": 420,
       "path": "engineering/to-pr/INSTRUCTIONS.md",
-      "sha256": "d206558907ebc851b7fcb1f2409cb1ee7fb2ee750e91c0666918295e9aa1a957",
+      "sha256": "0ac841fe56b687c1498c2ebbc78f3babd74a72ed417d14c8e4a28ac70b222406",
       "source": "bstack/engineering/to-pr/SKILL.md",
-      "source_sha256": "38b5131317fc200df4194db1f9012ba8f8b15c40caa6e6477fd4cd0905df138d",
+      "source_sha256": "0b95ab356cce32091b05b0790dfa434497b9f11715034600ec0d123d7194a1ab",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1482,9 +1482,9 @@
     {
       "mode": 420,
       "path": "engineering/to-pr/references/host-bridge.md",
-      "sha256": "6cdcf4db7940f0937dea558e413cfbc6da93452e5d1d1052c705f406c6cedb25",
+      "sha256": "4a39d7fc844c78f4a7965e33098e482a09064d84bf8ebaa67295f2190b858a59",
       "source": "bstack/engineering/to-pr/references/host-bridge.md",
-      "source_sha256": "6cdcf4db7940f0937dea558e413cfbc6da93452e5d1d1052c705f406c6cedb25",
+      "source_sha256": "4a39d7fc844c78f4a7965e33098e482a09064d84bf8ebaa67295f2190b858a59",
       "transforms": []
     },
     {
@@ -1498,17 +1498,17 @@
     {
       "mode": 420,
       "path": "engineering/to-pr/references/publishing.md",
-      "sha256": "4f47441b68f66dd058b50bd20f418a504d54d4665ae306ac09deda28ea1476cc",
+      "sha256": "68a87e366c9f078902fd050d1218e299203fc9a48b8b1377e5491c5e19adf09b",
       "source": "bstack/engineering/to-pr/references/publishing.md",
-      "source_sha256": "4f47441b68f66dd058b50bd20f418a504d54d4665ae306ac09deda28ea1476cc",
+      "source_sha256": "68a87e366c9f078902fd050d1218e299203fc9a48b8b1377e5491c5e19adf09b",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/to-pr/references/visuals.md",
-      "sha256": "a6004da37eb55cf90b107a39472d4efb29e35be9fe0745c7fa9e93c063bd44bb",
+      "sha256": "e3b275f8fd95462dbfa3495ffb35f6975d414429a2a61de42809f7c2127ce2a5",
       "source": "bstack/engineering/to-pr/references/visuals.md",
-      "source_sha256": "a6004da37eb55cf90b107a39472d4efb29e35be9fe0745c7fa9e93c063bd44bb",
+      "source_sha256": "e3b275f8fd95462dbfa3495ffb35f6975d414429a2a61de42809f7c2127ce2a5",
       "transforms": []
     },
     {
@@ -1720,17 +1720,25 @@
     {
       "mode": 420,
       "path": "github/forge.py",
-      "sha256": "825399b4aeb2154b336ef11cefa6670e6c4de64a4afaaa9aa688b93fc8b0ae3d",
+      "sha256": "a73c3bf447ab44d6e370be361c89fbf05bb5305522491be877782ee93e611c91",
       "source": "bstack/github/forge.py",
-      "source_sha256": "825399b4aeb2154b336ef11cefa6670e6c4de64a4afaaa9aa688b93fc8b0ae3d",
+      "source_sha256": "a73c3bf447ab44d6e370be361c89fbf05bb5305522491be877782ee93e611c91",
+      "transforms": []
+    },
+    {
+      "mode": 420,
+      "path": "github/git_evidence.py",
+      "sha256": "2c3fed23ed82f77fb84ed22b09be1918f472e7a33142c390c7c1dd0168f69a56",
+      "source": "bstack/github/git_evidence.py",
+      "source_sha256": "2c3fed23ed82f77fb84ed22b09be1918f472e7a33142c390c7c1dd0168f69a56",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "github/graphql.py",
-      "sha256": "84ef25c556024e8849b8a24362e416b9c9c50bd05f65eefea868f94ba3040bef",
+      "sha256": "ffdac23cf74bfcc201d5a11172760fd7c8f1ba19a032bba147c7e59a828bd29f",
       "source": "bstack/github/graphql.py",
-      "source_sha256": "84ef25c556024e8849b8a24362e416b9c9c50bd05f65eefea868f94ba3040bef",
+      "source_sha256": "ffdac23cf74bfcc201d5a11172760fd7c8f1ba19a032bba147c7e59a828bd29f",
       "transforms": []
     },
     {
@@ -1744,9 +1752,9 @@
     {
       "mode": 493,
       "path": "github/pr.py",
-      "sha256": "3476ae05aeb021aea820229a7b7a355b96924fa7df5377b4c0b2be6074a4cc82",
+      "sha256": "2973621fbc7eaeb0382a334c9a6020391fafd0e424aac0e792368c568218dff9",
       "source": "bstack/github/pr.py",
-      "source_sha256": "3476ae05aeb021aea820229a7b7a355b96924fa7df5377b4c0b2be6074a4cc82",
+      "source_sha256": "2973621fbc7eaeb0382a334c9a6020391fafd0e424aac0e792368c568218dff9",
       "transforms": []
     },
     {
@@ -1760,9 +1768,9 @@
     {
       "mode": 420,
       "path": "github/reviews.py",
-      "sha256": "d42a465b4cafcd72a412944b459795a1e95cd2cae55873d1fe78a51ed794c9de",
+      "sha256": "87a6977dfc1c2fc12f8a31ddac266c71172a8c2f7ba319507bab140b16bdcc87",
       "source": "bstack/github/reviews.py",
-      "source_sha256": "d42a465b4cafcd72a412944b459795a1e95cd2cae55873d1fe78a51ed794c9de",
+      "source_sha256": "87a6977dfc1c2fc12f8a31ddac266c71172a8c2f7ba319507bab140b16bdcc87",
       "transforms": []
     },
     {
@@ -1770,7 +1778,7 @@
       "path": "index.json",
       "sha256": "1c5d1d86c82258141c0807ec749b9c94efe5b89e96fef5abc5d4b02e183a756c",
       "source": "bstack/package/selection.json",
-      "source_sha256": "82a8c215ee9502cfd5d3f2d56d256cc06f3b69b8316b52dd7cd14ebb4af087ca",
+      "source_sha256": "63885141903cb0bb5f8971a53cf70272f0dab5406c3a6a01f36c4901255df333",
       "transforms": [
         "resolve-selected-workflows-and-overrides"
       ]
@@ -1796,9 +1804,9 @@
     {
       "mode": 420,
       "path": "runtime/launch.sh",
-      "sha256": "2391359a6628f21829c20e88c1a90c47a86c7c8611e980f9c8451186b75c3caa",
+      "sha256": "3421dbff6341a4f93a46ecab9bc8ac79895457df4672941f154f49001fdc6130",
       "source": "bstack/package/launch.sh",
-      "source_sha256": "2391359a6628f21829c20e88c1a90c47a86c7c8611e980f9c8451186b75c3caa",
+      "source_sha256": "3421dbff6341a4f93a46ecab9bc8ac79895457df4672941f154f49001fdc6130",
       "transforms": []
     },
     {
@@ -1836,9 +1844,9 @@
     {
       "mode": 420,
       "path": "scripts/bstack.py",
-      "sha256": "b396f5dedd9ec6bd335fbe81e5b9a5707610e523319a3d9890c364e15d9b25d5",
+      "sha256": "a44cce1fa78156368fca8e6ae2c9f1d1ee1969cd8ff67b0c2a4d4eb4ceeedf74",
       "source": "bstack/package/runtime.py",
-      "source_sha256": "b396f5dedd9ec6bd335fbe81e5b9a5707610e523319a3d9890c364e15d9b25d5",
+      "source_sha256": "a44cce1fa78156368fca8e6ae2c9f1d1ee1969cd8ff67b0c2a4d4eb4ceeedf74",
       "transforms": []
     },
     {
@@ -2137,9 +2145,9 @@
     {
       "mode": 420,
       "path": "shared/bstack-guide/assets/overview.html",
-      "sha256": "3eb5e8a51c99cef26e47706d4528054a31c08168dea3dee65db39da6a7316a6e",
+      "sha256": "d1575a8e0c815634659691f69231398405b34bc6ec6ce8ab4f13f002e0cae2b3",
       "source": "bstack/shared/skills/bstack-guide/assets/overview.html",
-      "source_sha256": "3eb5e8a51c99cef26e47706d4528054a31c08168dea3dee65db39da6a7316a6e",
+      "source_sha256": "d1575a8e0c815634659691f69231398405b34bc6ec6ce8ab4f13f002e0cae2b3",
       "transforms": []
     },
     {
@@ -2213,17 +2221,17 @@
     {
       "mode": 420,
       "path": "shared/github/accounts.py",
-      "sha256": "f243c6d20ca5a4eaab4fcc2e7da5f2559f46d2dace67152f313423287b1d8e78",
+      "sha256": "7f45bb7b4e04effd0d92e3d62db630e501e436c0cfec1264f234b70305e3309a",
       "source": "bstack/shared/github/accounts.py",
-      "source_sha256": "f243c6d20ca5a4eaab4fcc2e7da5f2559f46d2dace67152f313423287b1d8e78",
+      "source_sha256": "7f45bb7b4e04effd0d92e3d62db630e501e436c0cfec1264f234b70305e3309a",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "shared/github/attribution.py",
-      "sha256": "bfd709186786f2a9538c7aa48121baf8bd211efc2a193e907caf43d275964c0a",
+      "sha256": "5843e6697a93bcaa26ca69a5d8c07cf5dfc7332f19fe8daa391167f92baa62ed",
       "source": "bstack/shared/github/attribution.py",
-      "source_sha256": "bfd709186786f2a9538c7aa48121baf8bd211efc2a193e907caf43d275964c0a",
+      "source_sha256": "5843e6697a93bcaa26ca69a5d8c07cf5dfc7332f19fe8daa391167f92baa62ed",
       "transforms": []
     },
     {
@@ -2237,17 +2245,17 @@
     {
       "mode": 420,
       "path": "shared/github/bridge.py",
-      "sha256": "bca77013876041b2d50b85b53ce9dacf491fb51c4facb67b628b91b1656ffbd5",
+      "sha256": "2dde941c4696614b0479fd1c249a84f81d964ccd127c73a6f5c9f5a7f46a38da",
       "source": "bstack/shared/github/bridge.py",
-      "source_sha256": "bca77013876041b2d50b85b53ce9dacf491fb51c4facb67b628b91b1656ffbd5",
+      "source_sha256": "2dde941c4696614b0479fd1c249a84f81d964ccd127c73a6f5c9f5a7f46a38da",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "shared/github/pr_guard.py",
-      "sha256": "0bc68f9f40864b2e506ba84ffe6b702d49c84619e387b5a6dbd098775f23792a",
+      "sha256": "d355ad214856194428c4ef915239093cd9363cc6cab6669571ceb104f9c1128a",
       "source": "bstack/shared/github/pr_guard.py",
-      "source_sha256": "0bc68f9f40864b2e506ba84ffe6b702d49c84619e387b5a6dbd098775f23792a",
+      "source_sha256": "d355ad214856194428c4ef915239093cd9363cc6cab6669571ceb104f9c1128a",
       "transforms": []
     },
     {
@@ -3052,5 +3060,5 @@
   "source_repository": "https://github.com/cursor/plugins",
   "source_revision": "e31650eea443aaea1e84cc15d88c13f40080b275",
   "upstream_updates": "reviewed-build-only",
-  "version": "4.0.1"
+  "version": "4.1.0"
 }

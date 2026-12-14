@@ -8,6 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from accounts import rejected_value
 from bridge import BridgeError
 from cli_output import command_failure
 
@@ -45,6 +46,39 @@ def cli_arguments(repo, operation, fields):
     if operation in {"ready", "draft"}:
         return ["pr", "ready", str(fields["number"]), "--repo", repo, *(["--undo"] if operation == "draft" else [])]
     raise TransportError("unsupported_operation", f"Unknown publication operation: {operation}")
+
+
+def repository_url(host, url, suffix=""):
+    pattern = rf"https://{re.escape(host)}(?::443)?/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+){re.escape(suffix)}/?"
+    match = re.fullmatch(pattern, url, re.ASCII | re.I) if isinstance(url, str) else None
+    if match and not {".", ".."}.intersection(match[1].split("/")):
+        return match[1]
+    raise TransportError("github_target_changed", "GitHub returned an invalid html_url for the requested HTTPS host and target")
+
+
+def repository_identity(client, host, repo, head_sha=None):
+    if isinstance(client, MCPTransport) and client.profile == "github":
+        name = client.commit_repository(head_sha, "read")
+        node = None
+    else:
+        try:
+            if isinstance(client, MCPTransport):
+                value = client.call("fetch", {"url": f"https://api.github.com/repos/{repo}"}, operation="read", write=False)
+            else:
+                value = client.read(f"repos/{repo}", global_path=True)
+        except ValueError as error:
+            raise TransportError("github_read_failed", "Invalid repository metadata") from error
+        if not isinstance(value, dict):
+            raise TransportError("github_read_failed", "Expected GitHub repository metadata")
+        name = repository_url(host, value.get("html_url"))
+        if name != value.get("full_name"):
+            raise TransportError("github_target_changed", "Repository URL and full_name disagree. " + rejected_value("repository", name))
+        node = value.get("node_id")
+        if not isinstance(node, str) or not node.strip() or not node.isprintable():
+            raise TransportError("github_read_failed", "GitHub omitted the repository node ID")
+    if name.split("/")[0].casefold() != repo.split("/")[0].casefold():
+        raise TransportError("github_target_changed", "Repository ownership changed. " + rejected_value("repository", name))
+    return {"repo": name, "id": node}
 
 
 class CLITransport:
@@ -116,6 +150,19 @@ class RESTTransport:
                     raise TransportError("response_too_large", "REST response exceeds 50 MiB")
                 return response.status, content.decode()
         except HTTPError as error:
+            if method == "GET" and global_path and suffix == f"repos/{self.repo}" and error.code in {301, 308}:
+                location = (error.headers or {}).get("Location", "")
+                error.close()
+                matched = re.fullmatch(re.escape(base) + r"/repositories/([1-9][0-9]*)", location)
+                if not matched:
+                    raise TransportError("github_target_changed", "Unexpected repository redirect destination")
+                status, raw = self.request("GET", "repositories/" + matched[1], global_path=True)
+                if status != 200:
+                    raise TransportError("github_read_failed", f"Repository lookup after redirect returned HTTP {status}")
+                value = json.loads(raw)
+                if not isinstance(value, dict) or str(value.get("id")) != matched[1]:
+                    raise TransportError("github_target_changed", "Repository ID differs from the redirect destination")
+                return status, raw
             return error.code, error.read(2000).decode(errors="replace")
         except (URLError, OSError) as error:
             raise TransportError("transport_uncertain", command_failure("", str(error))) from error
@@ -208,6 +255,29 @@ class MCPTransport:
         except (BridgeError, OSError, ValueError) as error:
             raise TransportError("transport_uncertain", str(error)) from error
 
+    def target_refs(self, base, head):
+        refs = {}
+        for page in range(1, 1001):
+            arguments = {"owner": self.owner, "repo": self.name, "page": page, "perPage": 100}
+            value = self.call("list_branches", arguments, operation="read", write=False)
+            branches = value.get("branches") if isinstance(value, dict) else value
+            if not isinstance(branches, list):
+                raise TransportError("github_read_failed", "Expected complete branch metadata from MCP")
+            for branch in branches:
+                if not isinstance(branch, dict) or not isinstance(branch.get("name"), str):
+                    raise TransportError("github_read_failed", "Invalid MCP branch metadata")
+                name = branch["name"]
+                if name in (base, head):
+                    if name in refs or not isinstance(branch.get("sha"), str) or not branch["sha"]:
+                        raise TransportError("github_read_failed", "Missing or ambiguous MCP branch tip. " + rejected_value("branch", name))
+                    refs[name] = branch["sha"]
+            if base in refs and head in refs:
+                return {"base": refs[base], "head": refs[head]}
+            if len(branches) < 100:
+                break
+        missing = base if base not in refs else head
+        raise TransportError("unsupported_target", "MCP did not return the pushed branch. " + rejected_value("branch", missing))
+
     def read(self, suffix, pages=False):
         if pages:
             return paginated(lambda path: self.read(path), suffix)
@@ -222,17 +292,7 @@ class MCPTransport:
         if parts.path.startswith("git/ref/heads/"):
             from urllib.parse import unquote
             ref = unquote(parts.path[len("git/ref/heads/"):])
-            for page in range(1, 1001):
-                value = self.call("list_branches", {**arguments, "page": page, "perPage": 100}, **context)
-                branches = value.get("branches") if isinstance(value, dict) else value
-                if not isinstance(branches, list):
-                    raise TransportError("github_read_failed", "Expected complete branch metadata from MCP")
-                branch = next((item for item in branches if item.get("name") == ref), None)
-                if branch:
-                    return {"ref": "refs/heads/" + ref, "object": {"sha": branch["sha"]}}
-                if len(branches) < 100:
-                    break
-            raise TransportError("unsupported_target", "The configured MCP connection did not return this pushed branch")
+            return {"ref": "refs/heads/" + ref, "object": {"sha": self.target_refs(ref, ref)["head"]}}
         if parts.path.startswith("compare/"):
             raise TransportError("unsupported_capability", "This MCP binding has no complete compare operation; use an explicitly selected read route for complete comparison coverage")
         arguments.update(page=int(query.get("page", [1])[0]), perPage=int(query.get("per_page", [100])[0]))
@@ -251,22 +311,28 @@ class MCPTransport:
             return value.get("files") if isinstance(value, dict) else value
         return {"body": "", **value}
 
-    def verify_target(self, sha):
-        context = {"operation": "verify_writer", "write": False}
+    def commit_repository(self, sha, operation):
+        if not isinstance(sha, str) or not sha or sha in {".", ".."} or quote(sha, safe="") != sha:
+            raise TransportError("github_target_changed", "Missing or invalid pinned head SHA")
+        context = {"operation": operation, "write": False}
         if self.profile == "github":
             value = self.call("get_commit", {"owner": self.owner, "repo": self.name, "sha": sha, "detail": "none"}, **context)
         else:
             value = self.call("fetch", {"url": f"https://api.github.com/repos/{self.repo}/commits/{quote(sha, safe='')}?per_page=1"}, **context)
+        actual = value.get("sha") if isinstance(value, dict) else None
+        if actual != sha:
+            raise TransportError("github_target_changed", "MCP returned a different commit. " + rejected_value("sha", actual))
+        return repository_url(self.host, value.get("html_url"), f"/commit/{sha}")
+
+    def verify_target(self, sha):
         try:
-            url = urlparse(value.get("html_url", "")) if isinstance(value, dict) else urlparse("")
-            matches = (isinstance(value, dict) and value.get("sha") == sha and url.scheme == "https"
-                       and url.hostname == self.host.casefold() and not (url.username or url.password)
-                       and url.port in {None, 443} and not (url.query or url.fragment or url.params)
-                       and url.path.rstrip("/").casefold() == f"/{self.repo}/commit/{sha}".casefold())
-        except (AttributeError, TypeError, ValueError):
-            matches = False
-        if not matches:
-            raise TransportError("writer_target_mismatch", "The selected MCP writer did not verify the pinned commit on the requested HTTPS host and repository; no write was dispatched")
+            actual = self.commit_repository(sha, "verify_writer")
+        except TransportError as error:
+            if error.code != "github_target_changed":
+                raise
+            raise TransportError("writer_target_mismatch", str(error)) from error
+        if actual.casefold() != self.repo.casefold():
+            raise TransportError("writer_target_mismatch", "MCP returned a different repository. " + rejected_value("repository", actual))
 
     def write(self, operation, fields, directory):
         if fields.get("attachments"):
@@ -320,6 +386,13 @@ class GraphQLTransport:
             return json.loads(raw)
         except ValueError as error:
             raise TransportError("transport_uncertain" if mutation else "github_read_failed", "GraphQL returned invalid JSON") from error
+
+    def target_refs(self, base, head):
+        from graphql import GraphQLError
+        try:
+            return self.api.target_refs(base, head)
+        except GraphQLError as error:
+            raise TransportError(error.code, str(error)) from error
 
     def read(self, suffix, pages=False, global_path=False):
         from graphql import GraphQLError

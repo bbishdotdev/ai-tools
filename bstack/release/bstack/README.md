@@ -2,7 +2,7 @@
 
 ![bstack works with Claude Code, Codex, Cursor, OpenCode, and GitHub Copilot in their CLIs and desktop apps, and with Grok and Amp in their CLIs](assets/supported-tools.svg)
 
-bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.0.1. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
+bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.1.0. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
 
 It builds on [Lauren "poteto" Tan's PStack](https://github.com/cursor/plugins/tree/main/pstack) and [Matt Pocock's skills](https://github.com/mattpocock/skills). Some workflows reuse their work directly and others adapt it. [Attribution](ATTRIBUTION.md) records what comes from where.
 
@@ -129,6 +129,8 @@ python3 <project-root>/.bstack/package/scripts/bstack.py verification auto --pro
 Upgrades keep the existing setting. A full verifier audit is a separate explicit task, not something every code change triggers.
 
 ## Pull requests
+
+PR scans compare pinned Git commits locally when possible. The [publishing guide](engineering/to-pr/references/publishing.md) explains bulk fetching, missing patches, and [background replies in Claude Code](engineering/to-pr/references/host-bridge.md#use-claude-code-in-the-background).
 
 Use [to-pr](engineering/to-pr/INSTRUCTIONS.md) for authorized PR delivery. It reuses the completed implementation and review, produces a short visual briefing, and checks all open work for duplicate or conflicting intent. Flagged or incomplete reviews publish as drafts with linked notices.
 
