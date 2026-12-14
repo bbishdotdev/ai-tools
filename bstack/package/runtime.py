@@ -393,14 +393,16 @@ def runtime_python(current=None, select=False, project=None):
     if not Path(executable).is_absolute() or "\n" in executable or "\r" in executable:
         raise Conflict("Saved Python runtime must be one absolute path; run bstack-setup to repair it")
     try:
-        result = startup([executable, "-B", "-c",
-                          "import json,sys,tomllib; print(json.dumps(list(sys.version_info[:3])))"])
-        version = json.loads(result.stdout) if result.returncode == 0 else []
+        probe = "import json,os,sys,tomllib; print(json.dumps([sys.version_info[:3],os.path.abspath(sys.executable)]))"
+        result = startup([executable, "-B", "-c", probe])
+        report = json.loads(result.stdout) if result.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired, ValueError) as error:
         raise Conflict(f"Saved Python runtime cannot start: {executable}; run setup with Python 3.11 or newer") from error
-    if not isinstance(version, list) or len(version) != 3 or any(type(part) is not int for part in version) or version < [3, 11, 0]:
+    version, reported = report if isinstance(report, list) and len(report) == 2 else (None, None)
+    if (not isinstance(version, list) or len(version) != 3 or any(type(part) is not int for part in version)
+            or version < [3, 11, 0] or not isinstance(reported, str) or not os.path.isabs(reported)):
         raise Conflict(f"Python 3.11 or newer with tomllib is required: {executable}; run setup with a supported interpreter")
-    return executable
+    return executable, reported
 
 
 def hook_commands(hosts, auto, controller="scripts/bstack.py"):
@@ -489,6 +491,50 @@ def local_claude_path(project):
     return str(path.relative_to(project)) if path.is_relative_to(project) else None
 
 
+def local_claude_hooks(project, changes=None):
+    def unique_keys(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("Duplicate key in private Claude settings")
+        return obj
+
+    relative = ".claude/settings.local.json"
+    path = safe_path(project, relative)
+    warning = f"Review {relative} manually. BStack could not verify ownership of the local hooks."
+    try:
+        before = snapshot(path)
+        if not before:
+            return
+        obj = json.loads(text_snapshot(before, path), object_pairs_hook=unique_keys)
+    except (ValueError, OSError):
+        return warning
+    hooks = obj.get("hooks", {}) if isinstance(obj, dict) else None
+    if not isinstance(hooks, dict) or any(not isinstance(entries, list) for entries in hooks.values()):
+        return warning
+    prefix = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/.bstack/hooks/'
+    removed = False
+    for event in ("PreToolUse", "SessionStart", "UserPromptSubmit", "SubagentStart"):
+        guard = event == "PreToolUse"
+        command = prefix + ('guard.sh"' if guard else 'reminder.sh"')
+        entry = {"hooks": [{"type": "command", "command": command, "timeout": 5}]}
+        if guard:
+            entry["matcher"] = "Bash"
+        entries = hooks.get(event, [])
+        if entries.count(entry) == 1:
+            entries.remove(entry)
+            removed = True
+            if not entries:
+                hooks.pop(event)
+    if removed:
+        if changes is None:
+            return f"Run setup to remove legacy BStack hooks from {relative}."
+        if not hooks:
+            obj.pop("hooks")
+        changes[relative] = (before, {**before, "data": (json.dumps(obj, indent=2) + "\n").encode()})
+    if ".bstack/" in json.dumps(hooks):
+        return warning
+
+
 def local_ignores(project, records, old, public):
     ignore = safe_path(project, ".gitignore", follow_leaf=True)
     key = str(ignore.relative_to(project))
@@ -507,6 +553,7 @@ def local_ignores(project, records, old, public):
     if local:
         private.add("/" + local)
     paths.difference_update(private)
+    paths.update("!" + name for name in private)
     text = "/.bstack/*\n" + "\n".join("!/.bstack/" + path for path in SHARED_STATE)
     record = {"kind": "block", "text": marker_block(text, "shell"), "adopt": True,
               "ignore_policy": {"ignored": sorted(private), "visible": [], "remove": sorted(paths)}}
@@ -579,7 +626,9 @@ def sharing_status(project, records, hosts):
                                or bool(legacy_ignore_block(content)))
             except Conflict as error:
                 needs_setup, policy_error = True, str(error)
+    local_hooks = local_claude_hooks(project) if "claude" in hosts else None
     return {"shared_paths": shared, "ignored_shared_paths": ignored, "visible_private_paths": visible_private,
+            **({"local_claude_hooks": local_hooks} if local_hooks else {}),
             "tracked_private_paths": tracked_private,
             "tracked_generated_paths": tracked, "mixed_host_settings": mixed,
             "ignore_rules_need_setup": needs_setup, **({"ignore_policy_error": policy_error} if policy_error else {}),
@@ -908,7 +957,8 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
             desired = {}
             state = None
         else:
-            executable = executable or runtime_python(current, select=action == "setup", project=project)
+            if not executable:
+                executable, _ = runtime_python(current, select=action == "setup", project=project)
             manifest = package_check(capsule)
             chosen_hosts = list(dict.fromkeys(hosts if hosts is not None else current["hosts"] if current else DEFAULT_HOSTS))
             enabled = mode if mode is not None else current["auto"] if current else True
@@ -926,6 +976,9 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
                      "verification": verification_mode, "managed": desired, "installation": install_kind}
         restored = missing_instruction_blocks(project, old, desired) if action == "setup" else []
         changes = reconcile(project, old, desired, restore_missing=restored, update_ignore_policy=action in ("setup", "uninstall"))
+        if (action == "setup" and ".claude/settings.json" in old and ".claude/settings.json" in desired
+                and ".claude/settings.local.json" not in old):
+            local_claude_hooks(project, changes)
         template_status = None
         if action == "setup" and PR_TEMPLATE in {entry["path"] for entry in manifest["files"]}:
             existing = existing_pr_templates(project)
@@ -989,7 +1042,7 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
 
 
 def install_offline(project, capsule, hosts=None, mode=None, verification=None):
-    executable = runtime_python(select=True)
+    executable, _ = runtime_python(select=True)
     manifest = package_check(capsule)
     target = safe_path(project, PACKAGE)
     with project_lock(project):
@@ -1120,7 +1173,7 @@ def status(project, capsule, check=False):
         if current:
             if current["capsule"] != str(capsule):
                 raise Conflict("This command is from another package location; run the installed package command")
-            executable = runtime_python(current, project=project)
+            executable, reported = runtime_python(current, project=project)
             expected = build_records(project, capsule, current["hosts"], current["auto"], current["managed"],
                                      manifest=manifest, verification=current["verification"])
             changes = reconcile(project, current["managed"], expected, update_ignore_policy=False)
@@ -1128,7 +1181,7 @@ def status(project, capsule, check=False):
                 raise Conflict("Bindings need setup reconciliation: " + ", ".join(changes))
             result["python"] = executable
             result["hook_commands"] = probe_commands(project, hook_commands(current["hosts"], current["auto"], manifest["entrypoints"]["controller"]),
-                                                     current["auto"], executable)
+                                                     current["auto"], reported)
             result["sharing"] = sharing_status(project, expected, current["hosts"])
         result["package_integrity"] = "passed"
         result["bindings"] = "passed" if current else "not_configured"
