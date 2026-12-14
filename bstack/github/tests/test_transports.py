@@ -207,7 +207,7 @@ class TransportTests(unittest.TestCase):
         self.addCleanup(fixture.tearDown)
         blank = raw_pr()
         blank.pop("body")
-        blank["html_url"] = "https://forge.example/acme/tool/pull/41"
+        blank["html_url"] = "https://forge.example/acme/tool/pull/7"
         fake = FakeGitHub()
         fake.raw[blank["number"]] = blank
         calls = []
@@ -661,7 +661,7 @@ class OperationRouteTests(unittest.TestCase):
                 return SimpleNamespace(returncode=0, stdout="--attach" if attach_create or args[1] == "edit" else "", stderr="")
             if args[0] == "api":
                 endpoint = args[3]
-                value = {"login": "attachment-writer"} if endpoint == "user" else {"sha": "head-sha", "html_url": "https://github.com/acme/tool/commit/head-sha"}
+                value = {"login": "builder[bot]"} if endpoint == "user" else {"sha": "head-sha", "html_url": "https://github.com/acme/tool/commit/head-sha"}
                 return SimpleNamespace(returncode=0, stdout=json.dumps(value), stderr="")
             result = fake.run(args, cwd)
             if args[1] == "create" and "--attach" in args:
@@ -686,7 +686,7 @@ class OperationRouteTests(unittest.TestCase):
         self.assertIn("user-attachments/assets/fixture", fake.raw[99]["body"])
         state = pr.read_json(fixture.bundle / "publication.json")
         attempts = [event["mutation"] for event in state["events"] if "mutation" in event]
-        self.assertEqual([(item["method"], item["actor"]) for item in attempts], [("mcp", "fixture-writer"), ("cli", "attachment-writer")])
+        self.assertEqual([(item["method"], item["actor"]) for item in attempts], [("mcp", "fixture-writer"), ("cli", "builder[bot]")])
         self.assertTrue(all(len(item["requestDigest"]) == 64 for item in attempts))
         self.assertTrue(pr.publish_bundle(fixture.bundle, True, forge)["reused"])
         self.assertEqual(sum(args[:2] == ["pr", "edit"] and "--attach" in args for args, _ in calls), 1)

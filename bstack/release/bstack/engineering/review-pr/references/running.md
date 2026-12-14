@@ -52,7 +52,9 @@ Use `--source` and `--source-repo` to override source settings for a run. For `g
 python3 /absolute/skill-directory/scripts/review.py run --project /path/to/project --pr https://github.com/owner/repo/pull/123 --transport mcp --mcp-profile codex --source local
 ```
 
-Keep this process alive while dispatching bridge requests. The run records its connection and source preferences for continuations and follow-ups. Publication starts from those preferences and accepts current operation overrides. Changing a publication method does not rewrite `result.json`, change its assessment digest or require another model review. Source, model or review-policy changes still require a new assessment. A passing model doctor does not certify GitHub permissions or a complete MCP workflow.
+Keep this process alive while dispatching bridge requests. If the host closes stdin, pass `--bridge-mode file` on both `run` and `publish`. Follow the [Claude Code background steps](../../to-pr/references/host-bridge.md#use-claude-code-in-the-background) to return each tool result.
+
+The run records its connection and source preferences for continuations and follow-ups. Publication starts from those preferences and accepts current operation overrides. Changing a publication method does not rewrite `result.json`, change its assessment digest or require another model review. Source, model or review-policy changes still require a new assessment. A passing model doctor does not certify GitHub permissions or a complete MCP workflow.
 
 When permitted, publication can keep MCP reads and use gh's authenticated APIs for individual writes:
 
@@ -115,6 +117,14 @@ Reviewer processes retain inherited user identity, authentication, proxy, and ce
 
 The roles are separate from autonomous grilling configuration. Changing review roles does not enable automatic routing or grant product/ADR decision authority.
 
+## Link the requirements
+
+Put a closing reference such as `Fixes #42` in the PR description. Repeat the keyword for each issue. The runner recognizes forms of `close`, `fix` and `resolve` followed by `#42`, `owner/repo#42` or the full HTTPS issue URL for this repository. It skips incidental mentions and other repositories. Sidebar links alone don't trigger a lookup. For a committed spec, name its path in the description.
+
+After initial workload admission the controller reads each distinct issue's title and body through the selected `metadata` connection. It follows no links inside the issues. More than ten issues or a failed required read stops the run before models start. Without a closing reference, the review uses the PR and pinned repository evidence without extra issue reads.
+
+Preflight screens the captured issues before the two reviewers and adjudicator see them. An explicit follow-up collects them again. Adding, removing or editing a requirement reopens the full diff even at the same head. Ordinary publication uses the reviewed snapshot. Before publishing a safety warning about an issue, the controller rechecks that issue's text.
+
 ## State and follow-ups
 
 Run from the consumer's project and use its `.bstack/` directory for private review data. Run records include pinned source metadata, diffs, model responses, prior decisions, and publication state. Temporary source trees are removed when the run ends. Records can still contain private source code. Keep `.bstack/` gitignored.
@@ -129,11 +139,11 @@ Unchanged assessments are reused, including saved partial assessments so the sam
 
 Published reviews carry a bounded receipt for publication reconciliation. Another checkout does not use that receipt to skip model work or as its follow-up baseline, even if the GitHub account matches. Another developer's review remains discussion evidence. Receipt hashes are reproducible; they do not prove a model ran. A matching same-account review may still prevent posting the same assessment twice.
 
-An active review uses the discussion, description, checks and related PRs captured at the start. Later comments, approvals and CI results do not interrupt preflight, restart reviewers or trigger another pass when publishing. To consider new feedback, request a follow-up. The runner screens that evidence before it reaches the models.
+An active review uses the discussion, description, linked issues, checks and related PRs captured at the start. Later comments, approvals and CI results do not interrupt preflight, restart reviewers or trigger another pass when publishing. To consider new feedback, request a follow-up. The runner screens that evidence before it reaches the models.
 
 When either branch moves, the runner compares the full PR diff from the merge base to the head. It checks paths, file modes and blob identities, including binary files. An empty commit or an unrelated update on the target branch can leave that diff unchanged. If the head changed but the diff stayed the same, publication can share findings as a comment linked to the reviewed commit. It cannot transfer a vote to an unreviewed commit.
 
-The runner first checks the full pinned diff, PR description, and discussion for instructions aimed at controlling the reviewer. Ordinary hook registrations, scripts, network calls, and archives proceed to source review. Application behavior is not executed by the review models. Direct review-rule overrides in agent files and changed executable files that cannot be read as text still require human inspection. See [reviewer-job security](security.md#safety-preflight-and-publication) for the exact boundary.
+The runner first checks the full pinned diff, PR description, linked issues and discussion for instructions aimed at controlling the reviewer. Ordinary hook registrations, scripts, network calls, and archives proceed to source review. Application behavior is not executed by the review models. Direct review-rule overrides in agent files and changed executable files that cannot be read as text still require human inspection. See [reviewer-job security](security.md#safety-preflight-and-publication) for the exact boundary.
 
 A valid hold retains its explanations privately and prepares a comment with fixed descriptions of the attempted reviewer action and verified source links. Invalid evidence or missing explanations make the check incomplete; they do not produce a security comment or start reviewers. After a pass, reviewers read captured source as data. A preflight pass does not permit executing PR code, and it cannot prove every attack will be detected or every conclusion correct. Explicit model metadata is withheld from the judge; prose may still reveal stylistic clues.
 

@@ -1,7 +1,8 @@
 import hashlib
 import json
 from pathlib import Path
-import re
+
+from accounts import valid_login
 
 
 def digest(value):
@@ -69,11 +70,12 @@ def valid(request):
     directory = Path(saved["directory"])
     result = json.loads((directory / "result.json").read_text())
     journal = json.loads((directory / "publication.json").read_text())
+    actor = journal.get("actor")
     binding = request["binding"]
     connection = result["config"].get("github", {})
     if (result.get("digest") != digest({key: value for key, value in result.items() if key != "digest"})
             or journal.get("result_digest") != result["digest"] or journal.get("run_id") != result["run_id"]
-            or not isinstance(journal.get("actor"), str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", journal["actor"])):
+            or not valid_login(actor)):
         return False
     actions = [item for item in journal["actions"] if item["id"] == saved["action_id"]]
     if len(actions) != 1 or actions[0]["status"] != "sending" or journal["status"] != "sending":
@@ -82,7 +84,7 @@ def valid(request):
     if attempt is None:
         saved_connection = journal.get("connection", connection)
         attempt = {"method": saved_connection.get("transport"), "profile": saved_connection.get("mcp_profile"), "server": saved_connection.get("mcp_server")}
-    elif attempt.get("actor", "").casefold() != journal["actor"].casefold() or attempt.get("target") != result["snapshot"]["target"]:
+    elif attempt.get("actor", "").casefold() != actor.casefold() or attempt.get("target") != result["snapshot"]["target"]:
         return False
     if attempt.get("method") != "mcp" or attempt.get("profile") != binding["profile"] or attempt.get("server") != binding["server"]:
         return False

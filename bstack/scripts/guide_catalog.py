@@ -10,11 +10,13 @@ import package
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "shared/skills/bstack-guide/assets/overview.html"
 DATA = re.compile(r'(<script id="catalog-data" type="application/json">)(.*?)(</script>)', re.S)
+PROMPT_SKILLS = ("reframe", "sharpen")
 
 SKILL_WHY = {
     "architect": "Settle risky interfaces and ownership before code locks in the wrong shape.",
     "arena": "Compare real alternatives when one attempt would be too easy to accept.",
     "automate-me": "Turn repeated working preferences into a small, reusable rule or skill.",
+    "benchmark-checklist": "Catch speedups caused by skipped work, fast failures or mismatched settings.",
     "blast-radius": "Find effects outside the diff before a change ships.",
     "bro": "Get the last answer in language you would use with another developer.",
     "bstack-auto": "Choose whether ordinary engineering requests enter Poteto Mode automatically.",
@@ -40,9 +42,11 @@ SKILL_WHY = {
     "research": "Answer a bounded question from evidence before a decision depends on it.",
     "recall": "Recover relevant work from project-scoped agent sessions and check what still holds.",
     "reflect": "Find recurring workflow lessons without turning one mistake into a permanent rule.",
+    "reframe": "Find the words for a problem you can describe but can't yet name.",
     "resolve-pr": "Judge review feedback before replying or changing code.",
     "review-pr": "Challenge a PR independently and filter out weak findings.",
     "bstack-setup": "Check or adjust the package and host bindings in this project.",
+    "sharpen": "Make the result checkable without expanding the task.",
     "show-me-your-work": "Leave a compact decision trail for work someone must audit later.",
     "swarm": "Cover independent work in parallel and return one usable report.",
     "tdd": "Use a failing behavioral test when it is a useful way to drive the change.",
@@ -91,7 +95,7 @@ PLAYBOOKS = {
     "authoring-a-skill": ("Write or revise an agent skill with a clear trigger and checkable result.", "Use when the deliverable is a skill, not application code."),
     "autonomous-run": ("Drive one authorized task to a completion condition without repeated prompting.", "Use for an unattended, bounded run."),
     "bug-fix": ("Reproduce a defect, find its cause, fix it, and verify the behavior.", "Use for a reported bug with code changes in scope."),
-    "eval": ("Measure whether a prompt, skill, or workflow change improves agent behavior.", "Use before promoting a change based on model behavior."),
+    "eval": ("Compare behavior on the same tasks and models against an unchanged baseline.", "Check for unintended routing and contaminated runs before adopting a change."),
     "feature": ("Shape and implement a new behavior through design, code review, and proof.", "Use for a clear feature request in engineering scope."),
     "hillclimb": ("Iterate on one measurable target with evidence after each attempt.", "Use for sustained improvement of a metric."),
     "investigation": ("Answer a read-only code or system question from evidence.", "Use when the answer is the deliverable."),
@@ -106,7 +110,17 @@ PLAYBOOKS = {
     "visual-parity": ("Match an existing UI against a captured visual baseline.", "Use when the task is equivalence, not new design."),
 }
 
+PLAYBOOK_RELATED = {
+    "hillclimb": ["benchmark-checklist"],
+    "opening-a-pr": ["to-pr"],
+    "perf-issue": ["benchmark-checklist"],
+    "prototype": ["prototype"],
+}
+
 RELATED = {
+    "benchmark-checklist": ["perf-issue", "hillclimb"],
+    "reframe": ["sharpen"],
+    "sharpen": ["reframe"],
     "automate-me": ["reflect", "recall"],
     "recall": ["reflect", "handoff"],
     "reflect": ["automate-me", "recall"],
@@ -144,6 +158,8 @@ def description(data):
 
 
 def area(path, name):
+    if name in PROMPT_SKILLS:
+        return "Prompt writing"
     if name in ("to-pr", "review-pr", "resolve-pr", "configure-pr"):
         return "PR work"
     if path.startswith("sdlc/"):
@@ -170,6 +186,7 @@ def catalog():
         items.append({"name": name, "kind": "skill", "area": area(path, name),
                       "what": description(files[path]), "why": SKILL_WHY[name],
                       "loading": "Always available for prose" if name == "unslop" else
+                                 "Invoke explicitly to rewrite the prompt without running it" if name in PROMPT_SKILLS else
                                  "Available from ordinary requests; you can also invoke it directly" if manifest["public_skills"][name]["implicit"] else
                                  "Invoke directly; a selected workflow may read it when relevant",
                       "related": RELATED.get(name, [])})
@@ -182,8 +199,7 @@ def catalog():
         items.append({"name": name, "kind": "playbook", "area": "Engineering playbooks",
                       "what": what, "why": why,
                       "loading": "Selected by Poteto Mode for a matching task; no direct slash command",
-                      "related": ["to-pr"] if name == "opening-a-pr" else
-                                 ["prototype"] if name == "prototype" else []})
+                      "related": PLAYBOOK_RELATED.get(name, [])})
     for name, what, why in (
         ("bstack-router", "Apply BStack's policy over selected PStack and SDLC workflows.", "Keep routing and host behavior consistent."),
         ("setup-pstack", "Compatibility name for bstack-setup.", "Keep older references working without a second setup process."),

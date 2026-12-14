@@ -11,6 +11,12 @@ disable-model-invocation: false
 
 Review the current session or the sessions the user names. Use the [session reader](../../shared/session_history.py) only when that history is available and in scope. For Amp, confirm the thread belongs to the selected project before passing `--allow-unverified-amp`. An in-context conversation summary is a valid narrower source when a transcript is unavailable. Keep raw transcripts out of the resulting skill and repository.
 
-Separate evidence-backed recurring lessons from one-off mistakes. For each accepted candidate, ask whether an existing check, script, project instruction, or skill should change. Prefer a structural check when prose repeatedly fails. Multiple independent reviewers are useful when the host can actually provide them; inherit the host's supported agents and model choices rather than assuming Cursor `Task` or fixed model names. Say when the review used one model or incomplete history.
+Group mistakes by cause. Call a pattern recurring only when you can cite two distinct incidents. A review comment and the commit that fixes it count once. Rank findings by impact and frequency. Keep serious one-offs visible.
 
-Show proposed edits and rejected ideas. If the user already authorized the project change, make the smallest edit, validate it, and report what changed. Use the installed memory policy for any personal-memory proposal and get approval for its exact content. Do not file external tickets automatically.
+Before proposing another check, read the project's check commands, hooks and CI jobs. For the affected change, did the check exist, run, cover that path and fail the build on error? Check logs when available. Distinguish a missing check from one that was skipped, broken or ignored. Flag unknowns.
+
+Prefer removing the cause or making the invalid state impossible. Repair existing checks before adding a lint rule or behavioral test. Reserve written guidance for judgment calls or hard-to-find information.
+
+Show the proposed change and why you ruled out alternatives. Only implement within existing authorization. To prove a check, replay a real past mistake in isolation. Show how it slipped through before, then run the revised check on the same mistake and on a valid case. Confirm the expected failure and clean pass. Report local and CI evidence separately and name any unverified steps.
+
+For independent reviews, use the host's supported agents and model choices. Say when the review used one model or incomplete history. Use the installed memory policy for any personal-memory proposal and get approval for its exact content. Do not file external tickets automatically.

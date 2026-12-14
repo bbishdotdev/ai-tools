@@ -23,11 +23,11 @@ Record what the driver needs: runtime, startup command, environment variables, t
 
 Create `.agents/skills/verify-<app>/SKILL.md` with valid `name` and `description` frontmatter. Use these short sections with commands and expected results from this repo, not placeholders:
 
-- **Launch:** start an isolated instance; say how to stop only what this run started.
-- **Doctor:** a read-only check of the instance, build, data location, and access needed for the drive.
-- **Drive:** exact user actions or requests, using stable UI labels, CLI prompts, or public endpoints.
-- **Evidence:** capture both the action and its visible result. Check persisted or external effects from a second view when relevant. Name a private, disposable artifact location.
-- **Cleanup:** remove test state and stop the run's instance while retaining the proof artifacts.
+- **Launch** starts an isolated instance. For stateful apps, start with a new, empty data directory or disposable database. Include required migrations and seed commands. Never clear existing data to simulate first use.
+- **Doctor** checks the instance, build, data location and access without writing. Verify the schema and required fixtures through a read the app depends on. A health check can pass while initialization is still running.
+- **Drive** gives exact user actions or requests using stable UI labels, CLI prompts or public endpoints.
+- **Evidence** captures both the action and its visible result. Check persisted or external effects from a second view when relevant. Name a private artifact location outside the scratch data.
+- **Cleanup** removes only the run's test state and stops the instance it started.
 
 When the user path runs through a desktop app, editor panel, or interactive terminal that no headless driver reaches, build that part with the [computer-use kit](computer-use/README.md): a harness, a shared probe set, one script per surface, and a handoff for a computer-use agent, graded by code.
 
@@ -48,6 +48,8 @@ The first command previews the links for hosts selected in `.bstack/config.json`
 
 ## 4. Prove the verifier
 
-Follow the generated skill once: launch, doctor, drive one mapped feature, save evidence, and clean up. Check that the evidence survives cleanup and that no test process or data was left behind. If the app cannot run, report the precise blocker and leave the generated skill marked as unverified. Do not claim a draft skill works.
+Follow the generated instructions from a clean start. Launch, check readiness, drive one mapped feature and save evidence. If a fixture is missing, record the failed prerequisite in that feature's `Gotchas`. Keep the original acceptance condition. Clean up only this run's processes and data after each attempt, including failures. Confirm the proof survives cleanup.
+
+If the app cannot run, name the blocker and mark the skill unverified. When using a substitute environment, list each setup step it handled for you or skipped. Leave those steps unverified until observed on the intended target.
 
 Point the user to `maintain-verification-skill` when they want a full feature-map audit. During ordinary implementation, follow the project verification setting and update or run only the affected feature recipe.

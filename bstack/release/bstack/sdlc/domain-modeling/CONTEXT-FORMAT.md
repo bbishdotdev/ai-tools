@@ -1,6 +1,8 @@
 # Glossary format
 
-Read a root `CONTEXT-MAP.md` first when present; follow it to the context that owns the term. Otherwise use the project's existing `CONTEXT.md`. For new private drafts, follow the location policy in [domain modeling](INSTRUCTIONS.md). Do not create a new bounded context just to split a long glossary.
+Follow the project's documented layout. Check for a root `GLOSSARY-MAP.md` or `CONTEXT-MAP.md` and follow the owning context's link. In a single context, use the existing `GLOSSARY.md` or `CONTEXT.md`. Confirm legacy files actually define domain language. Some hold agent instructions instead.
+
+Preserve existing names and links. If sources disagree about ownership or meaning, surface the conflict to the decision owner before changing terms. For a new published glossary, default to `GLOSSARY.md`. Add a `GLOSSARY-MAP.md` only for distinct contexts. Keep private drafts under the [domain modeling policy](INSTRUCTIONS.md).
 
 ```markdown
 # Ordering

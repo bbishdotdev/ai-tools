@@ -1,10 +1,13 @@
 import argparse
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import select
+import stat
 import sys
 import termios
 import time
@@ -20,20 +23,35 @@ class BridgeError(ValueError):
     pass
 
 
-def atomic_json(path, value):
+def atomic_json(path, value, *, exclusive=False):
     data = (json.dumps(value, ensure_ascii=False) + "\n").encode()
     if len(data) > MAX_BYTES:
         raise BridgeError("Bridge payload exceeds 50 MiB")
     temporary = path.with_name(path.name + ".tmp")
-    with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
-        stream.write(data)
-    os.replace(temporary, path)
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+        if exclusive:
+            os.link(temporary, path)
+        else:
+            os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def read_json(stream):
+    data = stream.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise BridgeError("Bridge payload exceeds 50 MiB")
+    return json.loads(data)
 
 
 def read_payload(path):
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
-        raise BridgeError("Invalid bridge payload file")
-    return json.loads(path.read_text())
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise BridgeError("Invalid bridge payload file")
+        return read_json(stream)
 
 
 def file_digest(path):
@@ -132,9 +150,17 @@ def valid_publication(request):
     return request["tool"] == prefix + suffix and request["arguments"] == expected
 
 
-def pending_tool(project, tool):
+def bridge_root(project):
     root = Path(project).resolve() / ".bstack/publication/bridges"
     if any(path.is_symlink() for path in (root, root.parent, root.parent.parent)):
+        raise BridgeError("Private bridge directories must not be symlinks")
+    return root
+
+
+def pending_tool(project, tool):
+    try:
+        root = bridge_root(project)
+    except BridgeError:
         return False
     for pending in root.glob("*/pending.json"):
         try:
@@ -146,13 +172,12 @@ def pending_tool(project, tool):
     return False
 
 
-
 def active_bridge(directory):
     path = directory / ".alive.lock"
     if path.is_symlink() or not path.is_file():
         return False
     try:
-        with path.open("r") as lock:
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -161,11 +186,23 @@ def active_bridge(directory):
     except OSError:
         return False
 
+
+@contextmanager
+def dispatch_lock(directory, *, wait=False):
+    if directory.is_symlink():
+        raise BridgeError("Invalid bridge directory")
+    descriptor = os.open(directory / ".dispatch.lock", os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, "r+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
 def authorize_pending(project, tool, arguments, call_id, host):
     if not isinstance(call_id, str) or not call_id or not isinstance(arguments, dict):
         return False
-    root = Path(project).resolve() / ".bstack/publication/bridges"
-    if any(path.is_symlink() for path in (root, root.parent, root.parent.parent)) or not root.exists():
+    try:
+        root = bridge_root(project)
+    except BridgeError:
         return False
     matches = []
     for pending in root.glob("*/pending.json"):
@@ -181,12 +218,10 @@ def authorize_pending(project, tool, arguments, call_id, host):
         return False
     pending = matches[0]
     try:
-        if pending.parent.is_symlink() or (pending.parent / ".dispatch.lock").is_symlink():
-            return False
-        with (pending.parent / ".dispatch.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with dispatch_lock(pending.parent):
             request = read_payload(pending)
             if (request.get("reserved") or request.get("expires", 0) <= time.time()
+                    or response_path(pending.parent, request["id"]).exists()
                     or request["tool"] != tool or request["arguments"] != arguments
                     or not active_bridge(pending.parent) or not valid_publication(request)):
                 return False
@@ -197,8 +232,42 @@ def authorize_pending(project, tool, arguments, call_id, host):
         return False
 
 
+def response_path(directory, identity):
+    match = re.fullmatch(r"([0-9a-f]{32})-([1-9][0-9]*)", identity)
+    if not match or match[1] != directory.name:
+        raise BridgeError("Invalid bridge request ID")
+    return directory / f"response-{match[2]}.json"
+
+
+def respond(project, identity, result, call_id=None):
+    if not isinstance(result, dict) or call_id == "":
+        raise BridgeError("Expected a JSON tool result object and a nonempty call ID if supplied")
+    directory = bridge_root(project) / identity.partition("-")[0]
+    response = response_path(directory, identity)
+    with dispatch_lock(directory):
+        request = read_payload(directory / f"request-{identity.partition('-')[2]}.json")
+        if request["id"] != identity or request.get("mode") != "file" or not active_bridge(directory):
+            raise BridgeError("No live file bridge for this request")
+        if request["write"]:
+            pending = read_payload(directory / "pending.json")
+            reserved = pending.pop("reserved")
+            if {**pending, "reserved": None} != request or not intact_identity(request["bundle"]):
+                raise BridgeError("Pending publication changed")
+            if reserved:
+                if call_id is not None and call_id != reserved["call_id"]:
+                    raise BridgeError("Host receipt does not match the reserved native call")
+                call_id = reserved["call_id"]
+        if request["expires"] <= time.time():
+            raise BridgeError("Bridge request expired")
+        atomic_json(response, {"id": identity, "tool": request["tool"], "arguments": request["arguments"],
+                               "call_id": call_id, "result": result}, exclusive=True)
+
+
 class HostBridge:
-    def __init__(self, project, timeout=180, stdin=None, stdout=None):
+    def __init__(self, project, timeout=180, stdin=None, stdout=None, mode="stdio"):
+        if mode not in ("stdio", "file"):
+            raise BridgeError("Expected stdio or file bridge mode")
+        self.mode = mode
         self.stdin, self.stdout = stdin or sys.stdin, stdout or sys.stdout
         self.project = Path(project).resolve()
         self.timeout = timeout
@@ -207,16 +276,15 @@ class HostBridge:
         self.native_writes = 0
         self.workflow_writes = 0
         self.run_id = uuid.uuid4().hex
-        root = Path(project).resolve() / ".bstack/publication/bridges"
-        if any(path.is_symlink() for path in (root, root.parent, root.parent.parent)):
-            raise BridgeError("Private bridge directories must not be symlinks")
+        root = bridge_root(project)
         self.directory = root / self.run_id
         self.directory.mkdir(parents=True, mode=0o700)
         root.chmod(0o700)
+        (self.directory / ".dispatch.lock").touch(mode=0o600, exist_ok=False)
         self.lifetime = os.open(self.directory / ".alive.lock", os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
         fcntl.flock(self.lifetime, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.terminal = None
-        if self.stdin.isatty():
+        if self.mode == "stdio" and self.stdin.isatty():
             self.terminal = termios.tcgetattr(self.stdin.fileno())
             settings = termios.tcgetattr(self.stdin.fileno())
             settings[3] &= ~(termios.ECHO | termios.ICANON)
@@ -235,6 +303,27 @@ class HostBridge:
         self.stdout.write(json.dumps(value) + "\n")
         self.stdout.flush()
 
+    def wait_for_response(self, identity, response_file):
+        deadline = time.monotonic() + self.timeout
+        line = bytearray()
+        while not line.endswith(b"\n"):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise BridgeError("Host bridge timed out; an outstanding write may have succeeded")
+            if self.mode == "file":
+                if response_file.exists():
+                    return
+                time.sleep(min(remaining, 0.05))
+                continue
+            if not select.select([self.stdin], [], [], remaining)[0]:
+                continue
+            byte = os.read(self.stdin.fileno(), 1)
+            if not byte or len(line) >= 4096:
+                raise BridgeError("Host bridge closed or returned an invalid frame")
+            line.extend(byte)
+        if json.loads(line) != {"kind": "response", "id": identity, "file": str(response_file)}:
+            raise BridgeError("Host bridge response does not match the pending request")
+
     def exchange(self, tool, arguments, *, operation, write=False, bundle=None, body_file=None, binding=None, review=None):
         self.sequence += 1
         identity = f"{self.run_id}-{self.sequence}"
@@ -246,29 +335,19 @@ class HostBridge:
                    "body_file": str(Path(body_file).resolve().relative_to(Path(bundle).resolve())) if body_file else None}
         if review and not valid_publication(request):
             raise BridgeError("Review action does not match the intact assessment and sending journal")
-        atomic_json(request_file, request)
-        if write:
-            atomic_json(self.directory / "pending.json", request)
-        self.frame({"kind": "request", "id": identity, "file": str(request_file), "response_file": str(response_file)})
+        if self.mode == "file":
+            request["mode"] = self.mode
         try:
-            deadline = time.monotonic() + self.timeout
-            line = bytearray()
-            while not line.endswith(b"\n"):
-                remaining = deadline - time.monotonic()
-                if remaining <= 0 or not select.select([self.stdin], [], [], remaining)[0]:
-                    raise BridgeError("Host bridge timed out; an outstanding write may have succeeded")
-                byte = os.read(self.stdin.fileno(), 1)
-                if not byte or len(line) >= 4096:
-                    raise BridgeError("Host bridge closed or returned an invalid frame")
-                line.extend(byte)
-            frame = json.loads(line)
-            if frame != {"kind": "response", "id": identity, "file": str(response_file)}:
-                raise BridgeError("Host bridge response does not match the pending request")
-            self.total_bytes += response_file.stat().st_size
+            atomic_json(request_file, request)
+            if write:
+                atomic_json(self.directory / "pending.json", request)
+            self.frame({"kind": "request", "id": identity, "file": str(request_file), "response_file": str(response_file)})
+            self.wait_for_response(identity, response_file)
+            self.total_bytes += response_file.lstat().st_size
             if self.total_bytes > 250 * 1024 * 1024:
                 raise BridgeError("Host bridge exceeded 250 MiB of response data")
             response = read_payload(response_file)
-            if (set(response) != {"id", "tool", "arguments", "call_id", "result"} or response["id"] != identity
+            if (not isinstance(response, dict) or set(response) != {"id", "tool", "arguments", "call_id", "result"} or response["id"] != identity
                     or response["tool"] != tool or response["arguments"] != arguments
                     or response["call_id"] is not None and (not isinstance(response["call_id"], str) or not response["call_id"])):
                 raise BridgeError("Host receipt does not match the dispatched tool and arguments")
@@ -284,9 +363,10 @@ class HostBridge:
                     self.workflow_writes += 1
             return response["result"]
         finally:
-            (self.directory / "pending.json").unlink(missing_ok=True)
-            request_file.unlink(missing_ok=True)
-            response_file.unlink(missing_ok=True)
+            with dispatch_lock(self.directory, wait=True):
+                (self.directory / "pending.json").unlink(missing_ok=True)
+                request_file.unlink(missing_ok=True)
+                response_file.unlink(missing_ok=True)
 
     def finish(self, result):
         result = {**result, "hostBridge": {"nativeVerifiedWrites": self.native_writes,
@@ -297,7 +377,22 @@ class HostBridge:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Validate one prepared host publication call")
+    if sys.argv[1:2] == ["respond"]:
+        parser = argparse.ArgumentParser(prog="bridge.py respond", description="Return one raw JSON tool result to a running file bridge")
+        parser.add_argument("--project", type=Path, required=True)
+        parser.add_argument("--id", required=True)
+        parser.add_argument("--result", type=Path, help="Read the tool result from this file instead of stdin")
+        parser.add_argument("--call-id")
+        args = parser.parse_args(sys.argv[2:])
+        try:
+            result = read_payload(args.result) if args.result else read_json(sys.stdin.buffer)
+            respond(args.project, args.id, result, args.call_id)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            parser.exit(1, f"Cannot deliver host response: {exc}\n")
+        print(json.dumps({"delivered": args.id}))
+        return 0
+    parser = argparse.ArgumentParser(description="Validate one prepared host publication call",
+                                     epilog="Use bridge.py respond --help to answer a file bridge request.")
     parser.add_argument("--project", type=Path, required=True)
     parser.add_argument("--tool", required=True)
     parser.add_argument("--arguments", type=Path, required=True)

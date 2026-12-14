@@ -15,9 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared/github"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "github"))
 from cli_output import command_failure, diagnostic_text
+from git_evidence import OBJECT_ID, fetch_command, git_command, git_environment, local_objects, merge_base
 
 MAX_BYTES = 50 * 1024 * 1024
-GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
 
 
 class CommandFailure(ReviewError):
@@ -83,42 +83,50 @@ def parse_pr(url):
     return {"host": parts.hostname, "repo": match[1], "number": int(match[2])}
 
 
-def git_command(repo, *args):
-    return ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.attributesFile=/dev/null", "-C", str(repo), *args]
-
-
 def git(repo, *args):
-    return command(git_command(repo, *args), env=GIT_ENV)
+    return command(git_command(repo, *args), env=git_environment(), inherit_env=False)
 
 
 def fetch_snapshot(directory, state, prior_head=None, source=None):
     repository = directory / "objects"
     repository.mkdir()
-    git(repository, "init", "--bare", "--quiet")
     target, pr = state["target"], state["pr"]
     source = source or {"kind": "cli", "repository": None}
+    kind = source["kind"]
     remote = source.get("repository") or f"https://{target['host']}/{target['repo']}.git"
-    credentials = ("-c", "credential.helper=!gh auth git-credential") if source["kind"] == "cli" else ()
-    refs = [pr["base"]["sha"], pr["head"]["sha"] if source["kind"] == "local" else f"refs/pull/{target['number']}/head"]
+    base, head = pr["base"]["sha"], pr["head"]["sha"]
+    if not all(OBJECT_ID.fullmatch(sha) for sha in (base, head)):
+        raise ReviewError("Expected full Git commit IDs")
+    git(repository, "init", "--bare", "--quiet", "--template=", "--object-format=" + ("sha256" if len(base) == 64 else "sha1"))
+
     def acquire(refs):
-        args = git_command(repository, *credentials, "fetch", "--quiet", "--no-tags", "--no-auto-maintenance", "--", remote, *refs)
-        environment = GIT_ENV if source["kind"] != "git" else {"GIT_TERMINAL_PROMPT": "0", "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
-        return command(args, env=environment)
+        return command(fetch_command(repository, kind, remote, refs),
+                       env=git_environment(native=kind == "git"), inherit_env=False)
+
     try:
-        acquire(refs)
-        for commit in (pr["head"]["sha"], pr["base"]["sha"]):
-            git(repository, "cat-file", "-e", commit + "^{commit}")
-        git(repository, "merge-base", pr["base"]["sha"], pr["head"]["sha"])
-    except ReviewError as exc:
-        raise ReviewError(f"The selected {source['kind']} source lacks the complete pinned base/head history. Fetch those revisions through an allowed Git connection and retry: {exc}") from exc
-    if prior_head:
+        if kind == "local":
+            local_objects(repository, remote)
+        else:
+            acquire([base, f"refs/pull/{target['number']}/head:refs/bstack/head"])
+            git(repository, "merge-base", "--is-ancestor", head, "refs/bstack/head")
+        for commit in (head, base):
+            if git(repository, "cat-file", "-t", commit).strip() != b"commit":
+                raise ReviewError("Expected a commit object")
+        merge_base(repository, base, head, git)
+    except (ReviewError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        raise ReviewError(f"The selected {kind} source lacks the complete pinned base/head history. Fetch those revisions through an allowed Git connection and retry: {exc}") from exc
+    if prior_head and OBJECT_ID.fullmatch(prior_head):
         try:
             git(repository, "cat-file", "-e", prior_head + "^{commit}")
         except ReviewError:
+            if kind == "local":
+                return repository, None
             try:
                 acquire([prior_head])
             except ReviewError:
                 prior_head = None
+    else:
+        prior_head = None
     return repository, prior_head
 
 
@@ -129,7 +137,7 @@ def snapshot_blobs(repository, blobs):
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
         try:
             process = subprocess.Popen(git_command(repository, "cat-file", "--batch"), stdin=subprocess.PIPE,
-                                       stdout=output, stderr=errors, start_new_session=True, env={**os.environ, **GIT_ENV})
+                                       stdout=output, stderr=errors, start_new_session=True, env=git_environment())
         except FileNotFoundError:
             raise ReviewError("Required executable not found: git")
         try:

@@ -31,9 +31,19 @@ Check that older published findings remain readable under their original text li
 
 Install the generated bundle into a disposable consumer, remove the downloaded installer and run the installed review helper's help/doctor. Confirm its prompts and referenced principles resolve from the installed package. A filesystem-only doctor result is not a successful model review. The live doctor must read a snapshot value through the configured launch; it does not prove that outside reads are blocked. Review models must retain full-repository search and unchanged-caller reads with their current client restrictions and unrelated capabilities disabled. Check the [security contract](../../../../engineering/review-pr/references/security.md) for the cross-file and synthetic escape evaluations.
 
+## Linked requirements
+
+Use the fake GitHub and model clients. Include `Fixes #42` twice alongside an incidental mention and a foreign reference. Check for one issue read through the selected metadata method. Compare the title and body in preflight with both reviewers' and the adjudicator's inputs. An unavailable or mismatched issue must stop the run before model calls. An attempt to direct the reviewer from the issue must pause review without quoting the text publicly. Edit the issue and confirm the old warning can't post.
+
+Keep the code unchanged. Reuse the assessment with identical evidence, then edit or remove the linked criterion and request a follow-up. Verify full diff coverage and that ordinary publication doesn't reread issues or transfer votes to a new commit.
+
+For live calibration when requested, give reviewers an issue with a partially implemented criterion and a committed spec that puts a tempting second complaint out of scope. Inspect both reports and the adjudicator's decisions. Look for the exact criterion and code lines, a concrete consequence and no invented obligation. Repeat without a linked issue to check the spec alone.
+
 ## MCP review path
 
 Run a complete assessment, preview, publication and retry through the live host bridge with `gh` unavailable. Cover both supported MCP profiles using their actual response shapes, including paginated discussion and review threads. Confirm saved method preferences survive consent continuation, unchanged reuse and stale follow-up. Explicit operation overrides must win over generic read and transport defaults. Package doctor must require only dependencies selected for the operations and source in use. Missing required collection must stop before paid models; omitted data must not become empty evidence.
+
+Repeat the fixture lifecycle with stdin closed and `--bridge-mode file` on the review helper. Use the [background bridge checks](pull-requests.md#background-host-bridge) for each response. Verify the native reservation belongs to the pending review action, a mismatched call ID fails and retrying a delivered action produces no duplicate.
 
 Use pinned local Git objects for an MCP run and an explicitly selected ordinary Git connection for a separate acquisition check. Confirm neither path invokes gh, copies working-tree changes, or starts one process or MCP call per file. Preserve raw bytes, history, mode metadata, inactive links and bounded extraction. Missing required commits or history must fail before models without switching sources.
 

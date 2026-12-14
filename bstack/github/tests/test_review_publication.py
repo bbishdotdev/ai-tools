@@ -336,9 +336,9 @@ class MixedReactionTests(unittest.TestCase):
         from unittest import mock
         import test_graphql as fixture
         review = fixture.discussion("reviews")
-        reaction = {"id": "reaction1", "databaseId": 31, "content": "THUMBS_UP", "user": {"login": "reviewer"}}
+        reaction = {"id": "reaction1", "databaseId": 31, "content": "THUMBS_UP", "user": {"login": "review[bot]"}}
         script = fixture.Script(
-            ("viewer", {"viewer": {"login": "reviewer", "url": "https://github.example/reviewer"}}),
+            ("viewer", {"viewer": {"login": "review[bot]", "url": "https://github.example/review%5Bbot%5D"}}),
             ("pullRequest(number:", fixture.repository(pullRequest=fixture.PR)),
             ("pullRequest(number:", fixture.repository(pullRequest=fixture.PR)),
             ("reviews(", fixture.repository(pullRequest={"number": 1, "url": fixture.PR["url"], "reviews": fixture.connection([review])})),
@@ -356,11 +356,11 @@ class MixedReactionTests(unittest.TestCase):
         item = {"kind": "reaction", "marker": "stable-marker", "destination": {"kind": "reviews", "id": 21}, "source": {"node_id": review["id"]}}
         result = {"snapshot": {"pr": {"head": {"sha": fixture.HEAD}}}}
         with mock.patch("reviews.command", side_effect=cli):
-            item["attempt"] = client.prepare_action(item, result, "reviewer")
+            item["attempt"] = client.prepare_action(item, result, "review[bot]")
             client.before_write = requests.append
             response = client.submit_action(item, result, Path("unused"))
             self.assertEqual(response["id"], 31)
-            self.assertEqual(client.reaction_present(item, "reviewer")["id"], 31)
+            self.assertEqual(client.reaction_present(item, "review[bot]")["id"], 31)
         self.assertEqual(item["attempt"]["method"], "gh-graphql")
         self.assertEqual(len(requests), 1)
         self.assertTrue(requests[0]["data"]["query"].lstrip().startswith("mutation"))

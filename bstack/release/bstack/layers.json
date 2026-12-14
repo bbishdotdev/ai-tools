@@ -4,6 +4,7 @@
   "policy": "shared/router/WORKFLOW.md",
   "replacements": {
     "automate-me": "engineering/automate-me/INSTRUCTIONS.md",
+    "benchmark-checklist": "engineering/benchmark-checklist/INSTRUCTIONS.md",
     "bstack-guide": "shared/bstack-guide/INSTRUCTIONS.md",
     "configure-pr": "shared/configure-pr/INSTRUCTIONS.md",
     "create-verification-skill": "engineering/create-verification-skill/INSTRUCTIONS.md",
@@ -18,11 +19,13 @@
     "prototype": "engineering/prototype/INSTRUCTIONS.md",
     "recall": "engineering/recall/INSTRUCTIONS.md",
     "reflect": "engineering/reflect/INSTRUCTIONS.md",
+    "reframe": "shared/reframe/INSTRUCTIONS.md",
     "research": "engineering/research/INSTRUCTIONS.md",
     "resolve-pr": "engineering/resolve-pr/INSTRUCTIONS.md",
     "review-pr": "engineering/review-pr/INSTRUCTIONS.md",
     "setup-matt-pocock-skills": "shared/bstack-setup/INSTRUCTIONS.md",
     "setup-pstack": "shared/bstack-setup/INSTRUCTIONS.md",
+    "sharpen": "shared/sharpen/INSTRUCTIONS.md",
     "to-pr": "engineering/to-pr/INSTRUCTIONS.md",
     "to-questionnaire": "sdlc/to-questionnaire/INSTRUCTIONS.md",
     "to-spec": "sdlc/to-spec/INSTRUCTIONS.md",
@@ -522,6 +525,10 @@
         {
           "path": "skills/teach/SKILL.md",
           "sha256": "bd286e5a6290673be2cd28aef7af2ec7f1fb138e6bce156ea657368c7e7fc8a4"
+        },
+        {
+          "path": "skills/interrogate/SKILL.md",
+          "sha256": "2867910309e81411123ae4edca68ffca5795e66521d3f3bc0876f6213b542fb9"
         }
       ]
     },
@@ -553,6 +560,28 @@
         {
           "path": "skills/interrogate/references/code-quality-review.md",
           "sha256": "623d3d8122d075c303b562783b471a732992e84166b318f85ab6d6c118b13304"
+        }
+      ]
+    },
+    {
+      "id": "recall",
+      "kind": "whole-skill-override",
+      "source": "pstack",
+      "upstream_files": [
+        {
+          "path": "skills/recall/SKILL.md",
+          "sha256": "d265b0e5b6dc5b89c0407f3387d24462c988e1990a37d5359735137908128c5a"
+        }
+      ]
+    },
+    {
+      "id": "reflect",
+      "kind": "whole-skill-override",
+      "source": "pstack",
+      "upstream_files": [
+        {
+          "path": "skills/reflect/SKILL.md",
+          "sha256": "6a4d4ccaace9ce88c3e268fcbedf3cfd40e527162a5e5aad6de8edbaf5e2b83f"
         }
       ]
     }

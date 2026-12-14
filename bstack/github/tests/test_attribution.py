@@ -54,7 +54,7 @@ class AttributionTests(unittest.TestCase):
                 payload["tool_name"] = "Shell"
             return "fixture-selected"
         if host == "claude":
-            path = self.jsonl(self.root / "claude.jsonl", [{"type": "assistant", "sessionId": "session", "cwd": str(self.root),
+            path = self.jsonl(self.root / "claude.jsonl", [{"type": "assistant", "sessionId": "session", "cwd": payload["cwd"],
                 "message": {"model": "fixture-response", "content": [{"type": "tool_use", "id": "call"}]}}])
             payload["transcript_path"] = str(path)
         elif host == "grok":
@@ -109,6 +109,22 @@ class AttributionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         bundle = json.loads((self.root / "versioned/bundle.json").read_text())
         self.assertEqual(bundle["authorModel"], "selected-versioned-runtime")
+
+    def test_relative_helper_must_match_this_checkout_and_run_in_the_reported_directory(self):
+        command = self.command("relative").replace(str(guard.HELPER), "github/pr.py")
+        payload = self.payload("claude", command)
+        self.evidence("claude", payload)
+        self.assertIsNone(guard.attributed_input("claude", payload, command))
+        payload["cwd"] = str(ROOT)
+        self.evidence("claude", payload)
+        override = {**payload, "tool_input": {**payload["tool_input"], "workdir": str(self.root)}}
+        self.assertIsNone(guard.attributed_input("claude", override, command))
+        self.assertEqual(helper_positions("cd elsewhere && " + command, guard.HELPER, ROOT), [])
+        response = guard.attributed_input("claude", payload, command)
+        rewritten = response["hookSpecificOutput"]["updatedInput"]["command"]
+        result = subprocess.run(["/bin/bash", "-c", rewritten], cwd=ROOT, text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads((self.root / "relative/bundle.json").read_text())["authorModel"], "fixture-response")
 
     def test_compound_command_preserves_shell_state_and_does_not_export_attribution(self):
         command = f"cd {shlex.quote(str(self.root))} && {self.command('compound')} ; pwd > cwd.txt\nprintenv BSTACK_PR_TOOL_CONTEXT > context.txt"

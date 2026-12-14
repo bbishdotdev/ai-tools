@@ -234,6 +234,9 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
             if assessment["large"] and admission is None and not reuse_candidate:
                 return consent_required(project, pr_url, config, fresh, output, assessment)
             state = github.state(pr)
+            requirements = github.requirements(pr)
+            if requirements:
+                state["requirements"] = requirements
             checks = github.checks(state["pr"]["head"]["sha"])
             core_policy_id, prompts = policy()
             accepted_policy, policy_error = project_policy(github, state["pr"]["base"]["sha"])
@@ -257,6 +260,8 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 if previous:
                     if previous["snapshot"]["pr"]["base"] != state["pr"]["base"]:
                         scope["reason"] = "The target base changed"
+                    elif previous["snapshot"].get("requirements", []) != requirements:
+                        scope["reason"] = "The linked issue requirements changed"
                     elif not prior_head or not is_ancestor(repository, prior_head, head):
                         scope["reason"] = "The previous head is unavailable or history was rewritten"
                     else:
@@ -545,6 +550,8 @@ def main():
         command_parser.add_argument("--mcp-profile", choices=("github", "codex"))
         command_parser.add_argument("--mcp-server")
         command_parser.add_argument("--bridge-timeout", type=int)
+    for command_parser in (run_parser, publish_parser):
+        command_parser.add_argument("--bridge-mode", choices=("stdio", "file"), default="stdio")
     for command_parser in (doctor_parser, run_parser):
         command_parser.add_argument("--source", choices=("local", "git", "cli"))
         command_parser.add_argument("--source-repo")
@@ -561,7 +568,7 @@ def main():
             config = configuration(project, args.config, vars(args))
         connection = connection_settings(settings_overrides(config.get("github"), vars(args)))
         if args.command != "doctor" and Routes.from_settings(connection).needs_bridge(REVIEW_OPERATIONS if args.command == "publish" else REVIEW_READS):
-            bridge = HostBridge(project, connection["bridge_timeout"])
+            bridge = HostBridge(project, connection["bridge_timeout"], mode=args.bridge_mode)
         if args.command == "doctor":
             result = doctor(config, project, args.live)
         elif args.command == "run":

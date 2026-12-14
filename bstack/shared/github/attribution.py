@@ -37,9 +37,9 @@ class Attribution:
         if self.model is not None:
             return None
         if self.reason == "no_host_context":
-            return ("No model information reached prepare. Use a literal absolute helper path, confirm BStack's "
+            return ("No model information reached prepare. Use the literal absolute helper path in this checkout, confirm BStack's "
                     "attribution hook is installed, enabled and trusted in your current host, then retry there. "
-                    "Use a fresh session with the same host and model if needed. If identity remains unavailable, "
+                    "Start a fresh session after an upgrade with the same host and model. If identity remains unavailable, "
                     "report it; do not delegate preparation or switch models to obtain attribution.")
         if self.reason in ("model_not_exposed", "vscode_model_not_exposed_during_tool_call"):
             return (f"The host did not expose its model for this tool call ({self.reason}). "
@@ -162,7 +162,9 @@ def helper_positions(command, helper, cwd):
             continue
         path = Path(group[1][0])
         if not path.is_absolute():
-            continue
+            if len(groups) != 1 or not cwd or not Path(cwd).is_absolute():
+                continue
+            path = Path(cwd) / path
         if path.resolve() != Path(helper).resolve() or group[2][0] != "prepare":
             continue
         if any(value == "--host-context" or value.startswith("--host-context=") for value, _, _ in group):

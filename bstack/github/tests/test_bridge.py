@@ -72,6 +72,36 @@ class BridgeTests(unittest.TestCase):
             child.stdin.close()
             child.stdout.close()
 
+    def test_file_bridge_delivers_each_raw_result_once_with_closed_stdin(self):
+        with tempfile.TemporaryDirectory() as root:
+            code = "\n".join(["from bridge import HostBridge", f"bridge = HostBridge({root!r}, timeout=4, mode='file')", "try:",
+                               " values = [bridge.exchange('read', {'page': page}, operation='read') for page in (1, 2)]",
+                               " bridge.finish({'values': values})", "finally:", " bridge.close()"])
+            child = subprocess.Popen([sys.executable, "-B", "-c", code], cwd=BRIDGE, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+            self.addCleanup(child.stdout.close)
+            self.addCleanup(lambda: child.kill() if child.poll() is None else None)
+            command = [sys.executable, "-B", str(BRIDGE / "bridge.py"), "respond", "--project", root, "--id"]
+            first = self.line(child.stdout.fileno())
+            raw = Path(root) / "tool.json"
+            raw.write_text('{"structuredContent": {"page": 1}}')
+            alias = raw.with_suffix(".link")
+            alias.symlink_to(raw)
+            rejected = subprocess.run([*command, first["id"], "--result", str(alias)], capture_output=True, timeout=3)
+            self.assertNotEqual(rejected.returncode, 0)
+            subprocess.run([*command, first["id"], "--result", str(raw)], check=True, capture_output=True, timeout=3)
+            second = self.line(child.stdout.fileno())
+            self.assertFalse(Path(first["file"]).exists())
+            self.assertFalse(Path(first["response_file"]).exists())
+            reply = b'{"isError":true,"content":[{"type":"text","text":"missing page"}]}'
+            stale = subprocess.run([*command, first["id"]], input=reply, capture_output=True, timeout=3)
+            self.assertNotEqual(stale.returncode, 0)
+            subprocess.run([*command, second["id"], "--call-id", "read-page"], input=reply, check=True, capture_output=True, timeout=3)
+            result = self.line(child.stdout.fileno())
+            self.assertEqual(child.wait(timeout=5), 0)
+            self.assertEqual(json.loads(Path(result["file"]).read_text())["values"],
+                             [{"structuredContent": {"page": 1}}, {"isError": True, "content": [{"type": "text", "text": "missing page"}]}])
+            self.assertFalse(Path(second["response_file"]).exists())
+
 
 if __name__ == "__main__":
     unittest.main()

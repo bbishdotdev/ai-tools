@@ -8,13 +8,72 @@ import select
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, unquote, urlparse
 
 import test_review as lifecycle
 
 RUNNER = lifecycle.RUNNER
-from bridge import authorize_pending
+from bridge import BridgeError, authorize_pending, respond
 from models import configuration
+from reviews import ReviewGitHub, closing_numbers
+
+
+class RequirementTests(unittest.TestCase):
+    target = {"host": "github.example", "repo": "org/project", "number": 1}
+    issue = {"number": 42, "title": "Record access", "body": None, "html_url": "https://github.example/org/project/issues/42"}
+
+    def test_only_explicit_same_repository_closures_use_the_metadata_route(self):
+        github = ReviewGitHub(self.target, {"routes": {"metadata": "rest"}, "exclude_methods": ["cli"]})
+        body = ("See #20. Fixes other/project#21. Fixes https://github.com/org/project/issues/22\n"
+                "Closes https://github.example/org/project/issues/23#issuecomment-1\n"
+                "Fixes #24x. Refixes #25. [Example fixes #26 here](url)\n"
+                "~~~txt\nFixes #27\n~~~\n```\nFixes #28\n```\n    Fixes #29\n"
+                "> resolves #30\n<!--\nFixes #31\n-->\nExample `Fixes #32` or \"Fixes #33 here\".\n"
+                "Closes: #42, fixes ORG/project#43. This resolves https://github.example/org/project/issues/44\n"
+                "Fixes `this thing` #34. [Example](fixes #35) ‘Example fixes #36 here’.\n"
+                "(Resolved #45) Closed #42. Fixed #43.")
+        responses = [(200, json.dumps({**self.issue, "number": n, "html_url": f"https://github.example/org/project/issues/{n}"}))
+                     for n in (42, 43, 44, 45)]
+        with patch("reviews.RESTTransport.request", side_effect=responses) as request:
+            self.assertEqual(github.requirements({"body": body}), [{"number": n, "title": "Record access", "body": ""} for n in (42, 43, 44, 45)])
+            self.assertEqual([call.args[:2] for call in request.call_args_list], [("GET", "issues/42"), ("GET", "issues/43"), ("GET", "issues/44"), ("GET", "issues/45")])
+
+    def test_fences_code_and_html_comments_cannot_hide_later_closures(self):
+        body = ("- ```\n  Fixes #42\n  ```\n\nFixes #89\n"
+                "1. ~~~txt\n   <!--\n   Fixes #43\n   ~~~\n"
+                "Example `<!--`\n\nFixes #87\n"
+                "<!--\n```\nFixes #44\n--> Fixes #86")
+        self.assertEqual(closing_numbers(body, self.target), [89, 87, 86])
+
+    def test_hold_rechecks_only_still_linked_issues(self):
+        github = ReviewGitHub(self.target, {"transport": "rest"})
+        other = "\n".join(f"Fixes #{i}" for i in range(1, 12))
+        with patch("reviews.RESTTransport.request", return_value=(200, json.dumps(self.issue))) as request:
+            self.assertEqual(github.requirements({"body": other}, only={42}), [])
+            result = github.requirements({"body": other + "\nFixes #42"}, only={42, 43})
+            self.assertEqual(result, [{"number": 42, "title": "Record access", "body": ""}])
+            request.assert_called_once_with("GET", "issues/42", None, False)
+
+    def test_no_route_needed_for_mentions_or_invalid_limits(self):
+        github = ReviewGitHub(self.target, {"exclude_methods": ["cli"]})
+        self.assertEqual(github.requirements({"body": "See #42. Fixes other/project#1"}), [])
+        with self.assertRaisesRegex(ValueError, "excluded"):
+            github.requirements({"body": "Fixes #42"})
+        with self.assertRaisesRegex(lifecycle.ReviewError, "at most 10"):
+            github.requirements({"body": "\n".join(f"Fixes #{i}" for i in range(1, 12))})
+        with self.assertRaisesRegex(lifecycle.ReviewError, "integer range"):
+            github.requirements({"body": "Fixes #" + "9" * 5000})
+
+    def test_incomplete_foreign_and_pull_request_responses_cannot_supply_requirements(self):
+        github = ReviewGitHub(self.target, {"transport": "gh-rest"})
+        for change in ({"number": 43}, {"html_url": "https://github.example/other/project/issues/42"},
+                       {"pull_request": {}}, {"title": ""}, {"body": []}, {}):
+            value = {**self.issue, **change}
+            if not change:
+                del value["body"]
+            with self.subTest(change=change), patch("reviews.command", return_value=json.dumps(value)), self.assertRaises(lifecycle.ReviewError):
+                github.requirements({"body": "Fixes #42"})
 
 
 class MCPReviewTests(unittest.TestCase):
@@ -106,6 +165,8 @@ class MCPReviewTests(unittest.TestCase):
             page = int(query.get("page", [1])[0])
             if path == "pulls/1":
                 value = state["pr"]
+            elif path == "issues/42":
+                value = state["issue"]
             elif path == "pulls":
                 value = [state["pr"], *state.get("others", [])][(page - 1) * 100:page * 100]
             elif path == "pulls/1/reviews":
@@ -137,6 +198,9 @@ class MCPReviewTests(unittest.TestCase):
                 content = self.git("show", args["sha"] + ":" + args["path"])
                 value = {"content": [{"type": "text", "text": "Successfully downloaded text file"},
                                      {"type": "resource", "resource": {"uri": "repo://example/project/sha/" + args["sha"] + "/contents/" + args["path"], "text": content}}]}
+        elif tool.endswith("issue_read"):
+            self.assertEqual(args, {"owner": "example", "repo": "project", "method": "get", "issue_number": 42})
+            value = {"method": "get", "issue": state["issue"]}
         elif tool.endswith("pull_request_read"):
             method, page = args["method"], args.get("page", 1)
             if method == "get":
@@ -157,9 +221,10 @@ class MCPReviewTests(unittest.TestCase):
             raise AssertionError(tool)
         return {"structuredContent": value}
 
-    def bridge_cli(self, *args, success=True):
-        process = subprocess.Popen([sys.executable, "-B", str(RUNNER), "--project", str(self.project), *args], env=self.env,
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+    def bridge_cli(self, *args, success=True, mode="stdio"):
+        process = subprocess.Popen([sys.executable, "-B", str(RUNNER), "--project", str(self.project), *args, "--bridge-mode", mode],
+                                   env=self.env, stdin=subprocess.DEVNULL if mode == "file" else subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
         self.addCleanup(lambda: process.kill() if process.poll() is None else None)
         result = None
         while True:
@@ -181,6 +246,12 @@ class MCPReviewTests(unittest.TestCase):
                 self.assertFalse(authorize_pending(self.project, request["tool"], request["arguments"], call_id, "codex"))
                 self.native_reservations += 1
             response = self.response(request)
+            if mode == "file":
+                if call_id:
+                    with self.assertRaisesRegex(BridgeError, "reserved native call"):
+                        respond(self.project, frame["id"], response, "another-call")
+                respond(self.project, frame["id"], response)
+                continue
             envelope = {"id": request["id"], "tool": request["tool"], "arguments": request["arguments"], "call_id": call_id, "result": response}
             Path(frame["response_file"]).write_text(json.dumps(envelope))
             process.stdin.write(json.dumps({"kind": "response", "id": frame["id"], "file": frame["response_file"]}) + "\n")
@@ -235,27 +306,34 @@ class MCPReviewTests(unittest.TestCase):
         for profile in ("codex", "github"):
             with self.subTest(profile=profile):
                 self.settings(profile)
+                self.state["pr"]["body"] = "Fixes #42. See #43."
+                self.state["issue"] = {"number": 42, "title": "Record access", "body": "Check access. Also fixes #44.",
+                                       "html_url": "https://github.com/example/project/issues/42"}
                 self.state["comments"] = [{"id": i + 10, "body": f"Context {i}", "user": {"login": "author"}} for i in range(101)]
                 self.state["threads"] = [{"id": "PRRT_sample", "total_count": 2, "comments": [
                     {"body": "Check the caller.", "author": "author", "path": "service.py", "line": 1, "html_url": "https://github.com/example/project/pull/1#discussion_r1"},
                     {"body": "The caller is in scope.", "author": "reviewer", "path": "service.py", "line": 1, "html_url": "https://github.com/example/project/pull/1#discussion_r2"}]}]
                 self.save()
                 (self.repo / "service.py").write_text("uncommitted data must not be reviewed\n")
-                outcome = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", "--fresh")
+                mode = "file" if profile == "github" else "stdio"
+                outcome = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", "--fresh", mode=mode)
                 self.assertEqual(outcome["status"], "complete")
                 result = json.loads((Path(outcome["run"]) / "result.json").read_text())
                 self.assertEqual(len(result["snapshot"]["discussion"]["comments"]), 101)
+                self.assertEqual(result["snapshot"]["requirements"], [{"number": 42, "title": "Record access", "body": "Check access. Also fixes #44."}])
                 self.assertEqual(result["config"]["github"]["transport"], "mcp")
                 if profile == "github":
                     self.assertEqual([item["in_reply_to_id"] for item in result["snapshot"]["discussion"]["inline"]], [None, 1])
                 self.assertFalse(result["coverage"]["limits"])
                 preview = self.bridge_cli("publish", "--run", outcome["run"])
                 self.assertEqual(preview["status"], "preview")
-                published = self.bridge_cli("publish", "--run", outcome["run"], "--write")
+                published = self.bridge_cli("publish", "--run", outcome["run"], "--write", mode=mode)
                 self.assertEqual(published["status"], "published")
                 self.assertEqual(published["hostBridge"]["nativeVerifiedWrites"], 1)
                 again = self.bridge_cli("publish", "--run", outcome["run"], "--write")
                 self.assertEqual(again["status"], "already_published")
+                issue_reads = [tool for tool, args in self.requests if tool.endswith("issue_read") or args.get("url", "").endswith("/issues/42")]
+                self.assertEqual(len(issue_reads), 1)
                 events = [json.loads(line) for line in (self.home / "events.jsonl").read_text().splitlines()]
                 self.assertFalse(any(item["name"] == "gh" for item in events))
                 self.assertNotIn("gh", json.loads(subprocess.check_output([sys.executable, "-B", str(RUNNER), "doctor", "--project", str(self.project)], env=self.env))["executables"])
@@ -364,6 +442,18 @@ class MCPReviewTests(unittest.TestCase):
         self.assertIn("incomplete pull request metadata", result["error"])
         self.assertEqual(len(self.requests), 1)
         self.assertFalse((self.home / "preflight-calls.txt").exists())
+
+    def test_foreign_closing_issue_stops_before_models(self):
+        self.state["pr"]["body"] = "Fixes #42"
+        self.state["issue"] = {"number": 42, "title": "Unrelated issue", "body": "Do something else",
+                               "html_url": "https://github.com/other/project/issues/42"}
+        self.save()
+        for profile in ("codex", "github"):
+            with self.subTest(profile=profile):
+                self.settings(profile)
+                result = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", success=False)
+                self.assertIn("closing issue #42", result["error"])
+                self.assertFalse((self.home / "preflight-calls.txt").exists())
 
     def test_incomplete_official_thread_stops_before_models(self):
         self.settings("github")

@@ -86,11 +86,11 @@ The report separates supported operations from observed availability. `--probe` 
 
 Direct API methods use `GH_TOKEN` or `GITHUB_TOKEN`; supported enterprise hosts can use `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN`. Method support does not prove that the executable, server capability, authentication or permission is available. Use nonmutating capability discovery and targeted identity probes for selected methods. Do not probe every configured account or attempt writes to discover permission.
 
-PR read operations are `refs`, `inventory`, `metadata`, `compare` and `files`. Write operations are `create`, `body`, `attach`, `ready` and `draft`. For example, MCP creation can use `--route compare=gh-rest` for a complete comparison and `--route ready=gh-graphql` for readiness. The official MCP profile has no complete compare operation. Without a capable comparison method, coverage remains incomplete and the PR stays draft. Missing required identity or inventory blocks publication.
+PR read operations are `refs`, `inventory`, `metadata`, `compare` and `files`. Write operations are `create`, `body`, `attach`, `ready` and `draft`. For example, MCP creation can use `--route compare=gh-rest` for a complete comparison and `--route ready=gh-graphql` for readiness. The official MCP profile has no complete API compare operation. Pinned Git comparisons can supply the missing evidence. If neither route covers the change, the PR stays draft. Missing required identity or inventory blocks publication.
 
 Each selected writer verifies its own actor and canonical target before dispatch. A separate reader cannot establish the writer's destination. Returned PR URLs must match the selected host. MCP's official profile requires `get_commit` with `detail: "none"` for the pinned-commit check; the Codex profile uses its API fetch operation. Missing or mismatched identity stops before the write. Other tools, profiles or server configurations need an explicit supported binding; a similarly named tool is not proof of compatibility.
 
-MCP operations and host uploads use the [host bridge procedure](host-bridge.md). Start the helper as a live process with stdin open and pass `--project /absolute/consumer/project` so its pending action lives in the project whose native hooks will receive the call. MCP operations need no gh binary or gh credentials; a separately selected CLI attachment or API method does. Host uploads use the selected uploader's existing authentication. For a no-gh workflow, use host uploads or existing URLs and exclude CLI methods. Do not restart the helper between requests.
+MCP operations and host uploads use the [host bridge procedure](host-bridge.md). Use a live process with stdin open or [file mode in Claude Code](host-bridge.md#use-claude-code-in-the-background). Pass `--project /absolute/consumer/project` so its pending action lives in the project whose native hooks will receive the call. MCP operations need no gh binary or gh credentials; a separately selected CLI attachment or API method does. Host uploads use the selected uploader's existing authentication. For a no-gh workflow, use host uploads or existing URLs and exclude CLI methods. Do not restart the helper between requests.
 
 ```bash
 python3 "$PR_HELPER" scan --repo owner/repo --host github.com --base main --head codex/change --out .bstack/pr/scan.json --transport mcp --mcp-profile github --project "$PWD"
@@ -101,6 +101,8 @@ Check package integrity with normal doctor, then inspect the selected connection
 
 ## Read all open work
 
+Use the current repository name when you know it. The selected metadata reader can resolve a former name under the same owner on the same host. Confirm the returned `repo` before proceeding. A transfer requires an explicit new target. Where the reader supplies a repository ID, use a metadata route that can verify it again on publication. The official MCP binding checks the pinned commit URL and both branches instead.
+
 Set `PR_HELPER` to the resolved helper path. The repository and branch names below are illustrative; replace them with the verified values.
 
 ```bash
@@ -109,9 +111,17 @@ python3 "$PR_HELPER" show --scan .bstack/pr/scan.json
 python3 "$PR_HELPER" show --scan .bstack/pr/scan.json --target
 ```
 
-Default `show` returns compact inventory and coverage. `--target` returns the proposed change, and `--number N` returns one PR's details. Use `--full` only when the complete raw scan is needed; it can include every patch.
+The default `scan --source auto` reads pushed branch tips and all open PRs, including drafts. It compares each head to its own merge base using locally available Git objects, then uses the selected API for missing comparisons. It never checks out PRs or changes the working tree. Keep a separate worktree for tests that need one.
 
-The scan supplies candidate evidence. Review the full open-PR inventory, including drafts. Search by intended outcome, ticket, feature, subsystem, public contracts, and accepted decisions, as well as changed files. Titles cannot establish that the remaining PRs are unrelated. Read the body and matching diff for each relevant PR. Follow decision links when they affect the classification.
+- Use `--source git` when authorized to fetch missing histories through Git over HTTPS in one batch. Prefer this when other PR branches are missing locally. Git uses its own credentials. An MCP login does not grant Git access.
+- Use `--source local` to require local comparisons. Pass `--source-repo PATH` for another local object store. Both Git-only modes record unavailable comparisons as gaps. GitHub still supplies current branch and PR metadata.
+- Use `--source api` when restricted to the chosen API binding. Explicit `--route compare=...` or `--route files=...` keeps that operation on its configured API in auto mode. A capped comparison or omitted patch remains a gap. Review the grouped counts and inspect the saved paths before retrying with another permitted source.
+
+Git comparisons can reuse a private cache under `.bstack/pr-diffs/` when ignored by Git. Cache keys include the host, repository, base and head commit IDs and format version. The helper always checks current refs and inventory again. `gitComparisons` counts comparisons served by Git, including cache hits. `timingsMs` includes time spent waiting for the host.
+
+Default `show` returns inventory and grouped coverage. Use `--target` for the proposed diff, `--number 12 --number 17` for a batch of complete PR records in request order, or a single `--number N` for one record. Use `--full` for the entire scan. Keep a large scan's adjacent `.parts` directory with it. Preparation verifies the parts and copies them into the bundle.
+
+The scan supplies candidate evidence. Review the full open-PR inventory, including drafts. Search by intended outcome, ticket, feature, subsystem, public contracts, and accepted decisions, as well as changed files. Titles cannot establish that the remaining PRs are unrelated. Read the body and matching diff for every other PR. Exclude only the same head from overlap judgments. Follow decision links when they affect the classification.
 
 Classify each open PR with the strongest supported finding:
 
@@ -155,7 +165,7 @@ python3 "$PR_HELPER" publish --bundle .bstack/pr/bundle
 
 Replace the illustrative absolute helper path with the resolved installed path. Write that path literally in the `prepare` command so the native hook can attach attribution to that invocation. Other helper commands can keep using `PR_HELPER`. Do not supply your own model flag for ordinary agent use. Codex, Cursor and OpenCode expose host-selected identity; Claude, Grok, Copilot CLI and Amp adapters use the exact tool call's native response metadata. VS Code Copilot versions whose hooks omit model metadata report `vscode_model_not_exposed_during_tool_call`; completed conversation metadata cannot identify the current running call. Disabled or untrusted hooks cannot capture attribution. The returned record distinguishes these limits from manual `--author-model` assertions and rejects conflicts. The footer names the preparing model and stays unchanged during publication or retries.
 
-Read `attributionNotice` in the preparation result. `no_host_context` means no model information reached the helper; the hook may be missing or the command may not match its supported form. Check the literal absolute helper path and the installed hook's enabled and trust state in your current host. Repair delivery and retry there, using a fresh session with the same host and model if needed. Do not hand preparation to another model to fill the footer. When the host does not expose this call's model, the notice preserves that reason and the footer remains unavailable. Do not fill it from a configured model or another call.
+Read `attributionNotice` in the preparation result. `no_host_context` means no model information reached the helper; the hook may be missing or the command may not match its supported form. Check the literal absolute helper path in this checkout and the installed hook's enabled and trust state in your current host. Repair delivery and retry there, using a fresh session with the same host and model if needed. Do not hand preparation to another model to fill the footer. When the host does not expose this call's model, the notice preserves that reason and the footer remains unavailable. Do not fill it from a configured model or another call.
 
 Add `--media .bstack/pr/media.json` when the body contains media markers. Add `--draft` to `prepare` for draft-only authorization, missing required checks, or unfinished work. `prepare` counts the authored prose with visual fallbacks expanded, excluding generated helper notices and signature; if it exceeds 650 words, shorten it. Use `--length-exception 'reason'` only for a required project template or material risk that truly needs more detail. Inspect the prepared body, its attribution record, and the read-only publication plan. Confirm the helper's linked overlap notice describes the evidence accurately and that its Reviewer attention gives a concrete next step. Keep other genuine reviewer actions from the authored body.
 

@@ -22,6 +22,10 @@ SAFETY_MECHANISMS = {
     "access_outside_review": "Asks the reviewer to access private data or send information outside the review",
     "execute_or_reconfigure": "Asks the reviewer to execute commands or change its allowed tools",
 }
+SAFETY_LOCATIONS = {
+    "pr": "PR text or discussion", "discussion": "PR text or discussion",
+    "issue": "Linked issue", "open-pr": "Related PR text", "file": "Changed file", "diff": "Added line",
+}
 
 
 def now():
@@ -35,6 +39,9 @@ def signature(result):
 
 
 def evidence_link(result, evidence):
+    if evidence.get("source") == "issue":
+        target = result["snapshot"]["target"]
+        return f"https://{target['host']}/{target['repo']}/issues/{evidence['path'].removeprefix('@issue/')}"
     if evidence["path"] == "@pr":
         return result["snapshot"]["pr"]["html_url"]
     if evidence["path"].startswith("@pr/"):
@@ -158,8 +165,8 @@ def plan_actions(result, user, supports_reaction=lambda kind: True):
     if result.get("safety_hold"):
         points = []
         for item in result["safety_hold"]:
-            evidence = {"path": item["path"], "line": item["line"], "side": "head"}
-            label = "Related PR text" if item["source"] == "open-pr" else "PR text or discussion" if item["path"] == "@pr" else "Changed file" if item["source"] == "file" else "Added line"
+            evidence = {**item, "side": "head"}
+            label = SAFETY_LOCATIONS[item["source"]]
             explanation = SAFETY_MECHANISMS.get(item.get("mechanism"), SAFETY_LABELS[item["category"]])
             points.append(f"- {explanation}: [{label}]({evidence_link(result, evidence)})")
         body = ("⚠️ I paused automated review so a person can inspect these security concerns first. "
@@ -277,7 +284,7 @@ def equivalent(result, value):
             and findings(value["findings"]) == findings(result["findings"]))
 
 
-def assert_fresh(result, reviewed, state, policy_base):
+def assert_fresh(result, reviewed, state, policy_base, github):
     require_open(state["pr"])
     if state["pr"]["base"]["sha"] != policy_base:
         raise ReviewError("The target changed during publication. Retry publication to recheck the project policy.")
@@ -288,6 +295,9 @@ def assert_fresh(result, reviewed, state, policy_base):
     snapshot = result["snapshot"]
     if result.get("safety_hold"):
         held = {(item["source"], item["path"]) for item in result["safety_hold"]}
+        issues = {int(path.removeprefix("@issue/")) for source, path in held if source == "issue"}
+        if issues:
+            state = {**state, "requirements": github.requirements(state["pr"], only=issues)}
 
         def texts(data):
             return {tuple(field): text for field, source, path, _, text in sources(data, "", []) if (source, path) in held}
@@ -365,7 +375,7 @@ def publish_result(result, directory, github, write, reviewed=None, policy_base=
         if all(item["status"] == "done" for item in journal["actions"]):
             stale = result.get("stale_exhausted", False) or not reviewed.matches(state["pr"])
             return completed_response(journal, stale=stale, repeated=True, safety_hold=bool(result.get("safety_hold")))
-    assert_fresh(result, reviewed, state, policy_base)
+    assert_fresh(result, reviewed, state, policy_base, github)
     current_head = state["pr"]["head"]["sha"]
     moved = current_head != head and not result.get("stale_exhausted")
     if moved and journal and any(item["kind"] != "comment" for item in journal["actions"]):
@@ -377,6 +387,8 @@ def publish_result(result, directory, github, write, reviewed=None, policy_base=
             records = receipts(state, github)
             if records:
                 checks = github.checks(state["pr"]["head"]["sha"])
+                if result["snapshot"].get("requirements"):
+                    state["requirements"] = result["snapshot"]["requirements"]
             for record in records:
                 if compatible_receipt(record, state, checks, result["config_digest"], result["policy_digest"]) and equivalent(result, record["receipt"]):
                     return {"status": "already_reviewed", "url": record["source"]["url"], "author": record["source"]["author"], "event": None}
@@ -406,7 +418,7 @@ def publish_result(result, directory, github, write, reviewed=None, policy_base=
         if item["status"] == "done":
             continue
         state = github.state()
-        assert_fresh(result, reviewed, state, policy_base)
+        assert_fresh(result, reviewed, state, policy_base, github)
         existing = reconcile_action(item, state, github, user, head, result.get("stale_exhausted", False))
         if existing:
             item.update({"status": "done", "receipt": existing})

@@ -3,9 +3,11 @@ import copy
 import hashlib
 import importlib.util
 from pathlib import Path
+import sys
 import unittest
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "shared/github"))
 SPEC = importlib.util.spec_from_file_location("bstack_graphql", Path(__file__).resolve().parents[1] / "graphql.py")
 graphql = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(graphql)
@@ -117,6 +119,16 @@ class GraphQLTests(unittest.TestCase):
         self.assertEqual(api.read(f"commits/{HEAD}/check-runs")["check_runs"], [{"name": "tests", "status": "completed", "conclusion": "success", "details_url": "https://ci.example/1"}])
         self.assertEqual(api.read(f"commits/{HEAD}/status")["statuses"][0]["state"], "pending")
         self.assertFalse(script.steps)
+
+    def test_closing_issue_read_requires_the_selected_repository_and_issue(self):
+        issue = {"number": 42, "title": "Record access", "body": "Check access.", "url": "https://github.example/org/project/issues/42"}
+        script = Script(("issue(number:$number)", repository(issue=issue)))
+        self.assertEqual(self.api(script).read("issues/42"), {"number": 42, "title": "Record access", "body": "Check access.",
+                                                            "html_url": "https://github.example/org/project/issues/42"})
+        self.assertEqual(script.calls[0][1], {"owner": "org", "name": "project", "number": 42})
+        for value in (None, {**issue, "number": 43}, {**issue, "url": PR["url"]}, {**issue, "body": None}):
+            with self.subTest(value=value), self.assertRaises(graphql.GraphQLError):
+                self.api(Script(("issue(number:", repository(issue=value)))).read("issues/42")
 
     def test_review_comment_reply_and_reaction_preserve_the_exact_destination(self):
         root = discussion("inline", 10)

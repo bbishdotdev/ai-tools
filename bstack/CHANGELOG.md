@@ -8,6 +8,7 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.1.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.1.0) | 2026-12-14 | [Faster PR scans, clearer prompts and paired evaluations](release-notes/4.1.0.md) |
 | [4.0.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.0.1) | 2026-12-12 | [Keep reviews running when discussion or CI changes](release-notes/4.0.1.md) |
 | [4.0.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.0.0) | 2026-12-11 | [Shared repository setup and publication routes](release-notes/4.0.0.md) |
 | [3.5.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v3.5.1) | 2026-11-23 | [Codex reviewer restrictions restored](release-notes/3.5.1.md) |

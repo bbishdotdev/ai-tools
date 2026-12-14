@@ -2,7 +2,9 @@ import base64
 import hashlib
 import json
 import re
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
+
+from accounts import rejected_value, valid_login
 
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -251,10 +253,10 @@ class GraphQLAPI:
     def actor(self):
         value = self._call("query{viewer{login url}}", {}).get("viewer")
         value = object_value(value, "authenticated account")
-        login = text_value(value.get("login"), "authenticated account login")
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", login):
-            incomplete("GraphQL returned an invalid authenticated account")
-        self._canonical_url(value.get("url"), f"/{login}")
+        login = value.get("login")
+        if not valid_login(login):
+            incomplete("GraphQL returned an invalid authenticated account. " + rejected_value("login", login))
+        self._canonical_url(value.get("url"), "/" + quote(login, safe=""))
         return login
 
     def _checks(self, sha):
@@ -302,20 +304,34 @@ class GraphQLAPI:
             incomplete("GraphQL policy content does not match its Git blob identity")
         return {"type": "file", "path": path, "sha": oid, "encoding": "base64", "content": base64.b64encode(data).decode()}
 
+    def _branch_tip(self, ref, branch):
+        ref = object_value(ref, "branch ref")
+        target = object_value(ref.get("target"), "branch target")
+        if ref.get("prefix") != "refs/heads/" or ref.get("name") != branch or target.get("__typename") != "Commit":
+            raise GraphQLError("github_target_changed", "GraphQL returned a different branch. " + rejected_value("branch", ref.get("name")))
+        return commit_id(target.get("oid"))
+
+    def target_refs(self, base, head):
+        fields = "base:ref(qualifiedName:$base){name prefix target{__typename oid}} head:ref(qualifiedName:$head){name prefix target{__typename oid}}"
+        refs = self._repo_query(fields, {"base": "refs/heads/" + base, "head": "refs/heads/" + head}, ",$base:String!,$head:String!")
+        return {"base": self._branch_tip(refs.get("base"), base), "head": self._branch_tip(refs.get("head"), head)}
+
     def read(self, suffix, pages=False, global_path=False):
         parsed = urlparse(suffix)
         path, params = parsed.path, parse_qs(parsed.query)
         if global_path:
+            if path == f"repos/{self.repo}":
+                query = "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){" + REPOSITORY + "}}"
+                data = self._call(query, {"owner": self.owner, "name": self.name})
+                value = object_value(data.get("repository"), "repository")
+                return {"node_id": value.get("id"), "full_name": value.get("nameWithOwner"), "html_url": value.get("url")}
             if path == "user":
                 return {"login": self.actor()}
             raise GraphQLError("unsupported_capability", f"GraphQL has no binding for global {path}")
         if path.startswith("git/ref/heads/"):
             branch = unquote(path[len("git/ref/heads/"):])
             value = self._repo_query("ref(qualifiedName:$ref){name prefix target{__typename oid}}", {"ref": "refs/heads/" + branch}, ",$ref:String!").get("ref")
-            value = object_value(value, "branch ref")
-            if value.get("prefix") != "refs/heads/" or value.get("name") != branch or (value.get("target") or {}).get("__typename") != "Commit":
-                raise GraphQLError("github_target_changed", "GraphQL returned a different branch")
-            return {"ref": "refs/heads/" + branch, "object": {"sha": commit_id(value["target"].get("oid"))}}
+            return {"ref": "refs/heads/" + branch, "object": {"sha": self._branch_tip(value, branch)}}
         if path == "pulls":
             state = params.get("state", ["open"])[0]
             states = {"open": ["OPEN"], "closed": ["CLOSED", "MERGED"], "all": ["OPEN", "CLOSED", "MERGED"]}.get(state)
@@ -350,6 +366,17 @@ class GraphQLAPI:
                             "additions": row["additions"], "deletions": row["deletions"], "changes": row["additions"] + row["deletions"]}
                 collected = self._pr_pages(number, "files", "path changeType additions deletions", file_value, lambda row: row.get("path"))
             return collected if pages else [row for page in collected for row in page]
+        match = re.fullmatch(r"issues/([1-9][0-9]*)", path)
+        if match:
+            number = int(match[1])
+            value = self._repo_query("issue(number:$number){number title body url}", {"number": number}, ",$number:Int!")
+            issue = object_value(value.get("issue"), "issue")
+            if type(issue.get("number")) is not int or issue["number"] != number:
+                raise GraphQLError("github_target_changed", "GraphQL returned a different issue")
+            if not isinstance(issue.get("body"), str):
+                incomplete("GraphQL omitted issue body")
+            return {"number": number, "title": text_value(issue.get("title"), "issue title"), "body": issue["body"],
+                    "html_url": self._canonical_url(issue.get("url"), f"/{self.repo}/issues/{number}")}
         match = re.fullmatch(r"issues/([1-9][0-9]*)/comments", path)
         if match:
             number = int(match[1])

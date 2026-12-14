@@ -2,6 +2,10 @@
 
 Each visual should answer one reviewer question: what changed, or how does this part work? Place it beside the explanation it supports. Use as many as distinct questions need, but do not illustrate the same idea twice. Choose the format from the change: show actual UI or output with a real screenshot, compare observed states side by side, or explain hidden behavior with generated art, an annotated data view, an authored diagram, a sequence, or an ERD. Do not make every PR a process flow. When generating an explanation, try Codex CLI first if this project permits Codex to see its code. A CLI being installed does not grant that permission; from another host, check the user's or project's existing provider choice. If Codex is not allowed, start with the current agent's image tool. Only a truly small change, at most two files and 30 changed lines, may omit a visual entirely.
 
+Draw a Mermaid or SVG diagram directly when the point depends on precise states, edges, or labels. Check the rendered diagram against the diff. Use the real application for screenshots. Both paths skip the illustration steps below.
+
+## When an illustration helps
+
 Write a short brief in the consumer's gitignored `.bstack/pr/visual-brief.md`. Include the actual base and changed paths, the old and new behavior, the few relationships the reader needs, and any terms or states that must be exact. Say what the visual must **not** imply. Keep the brief grounded in code; a generated image is explanation, never evidence that a test passed. Give Codex this concrete job in the brief:
 
 ```text

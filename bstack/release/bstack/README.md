@@ -2,7 +2,7 @@
 
 ![bstack works with Claude Code, Codex, Cursor, OpenCode, and GitHub Copilot in their CLIs and desktop apps, and with Grok and Amp in their CLIs](assets/supported-tools.svg)
 
-bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.0.1. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
+bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.1.0. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
 
 It builds on [Lauren "poteto" Tan's PStack](https://github.com/cursor/plugins/tree/main/pstack) and [Matt Pocock's skills](https://github.com/mattpocock/skills). Some workflows reuse their work directly and others adapt it. [Attribution](ATTRIBUTION.md) records what comes from where.
 
@@ -11,8 +11,10 @@ It builds on [Lauren "poteto" Tan's PStack](https://github.com/cursor/plugins/tr
 ![Plan, build, and review with connected handoffs, architecture decisions, shared memory, and a local workspace](assets/workflow.svg)
 
 - **Plan.** `grill-me` and `wayfinder` question a plan until the unknowns are settled. `to-spec` and `to-tickets` turn accepted scope into work. A local workspace app holds the maps, decisions, specs, and Kanban tickets, with no external tracker.
+- **Rewrite a prompt.** Use `reframe` to name the problem in a rough description. Use `sharpen` to add a method and a way to verify the result. Request either or both explicitly. They stop at the rewrite, even in auto mode.
 - **Build.** `poteto-mode` picks an engineering workflow for the task: bug fix, feature, investigation, or performance work. `how` and `why` explain existing code, `architect` and `prototype` compare designs, and `implement` builds approved work. A project verifier can drive the real app to check the result.
-- **Review.** `to-pr` writes a short visual PR briefing and checks open PRs for overlap. `review-pr` runs two independent model reviewers and an adjudicator. `resolve-pr` works through feedback on your own PR. A committed project policy sets what needs a human.
+- **Measure.** Use `benchmark-checklist` to check whether a speedup holds for the same completed work. Ask for an Eval to compare agent behavior against an unchanged version on the same tasks.
+- **Review.** `to-pr` checks [local changes](engineering/to-pr/references/local-review.md), writes a short visual PR briefing and checks open PRs for overlap. `review-pr` runs two independent model reviewers and an adjudicator. `resolve-pr` works through feedback on your own PR. A committed project policy sets what needs a human.
 - **Keep context.** Handoffs carry work between sessions, the ADR process records the few decisions worth keeping, and optional shared memory follows you across tools.
 
 Setup also adds a seven-rule [baseline](shared/references/baseline-agents.md) to the project's agent instructions. Each skill loads only what its task needs; the collection is not inserted into every prompt.
@@ -87,7 +89,7 @@ A skills.sh distributor uses the separate `install-bstack` transport skill, whos
 
 Start where the work is. Ask "How do I use bstack?" or invoke `bstack-guide` for a short walkthrough. Its [offline visual guide](shared/bstack-guide/assets/overview.html) has a searchable catalog, Cmd/Ctrl+K palette, and manual-versus-auto routing explainer. Use `how` or `why` to understand code, `bro` to restate the last answer plainly, `poteto-mode` to select an engineering workflow, `grill-me` or `wayfinder` to explore a plan, `prototype` to compare designs, `to-spec` and `to-tickets` to organize accepted work, and `implement` when the request is ready to build. The PR entries are `to-pr`, `review-pr`, and `resolve-pr`. No full sequence is required.
 
-Some workflows need more than the host running your chat. [review-pr](engineering/review-pr/INSTRUCTIONS.md), for example, currently calls authenticated GitHub, Codex, and Claude Code CLIs for its model-backed run. Installing bstack does not sign in to those services. Reviewers search the whole pinned repository, including unchanged callers, with each CLI's own read-only tools. Static review needs no MCP server, OS worker, or system packages. BStack does not sandbox the reviewer CLIs; optional app and test execution requires a separate credential-free runtime worker. See [review setup](engineering/review-pr/references/running.md).
+Some workflows need more than the host running your chat. [review-pr](engineering/review-pr/INSTRUCTIONS.md), for example, needs an authenticated GitHub connection and the configured model CLIs. Installing bstack does not sign in to those services. Reviewers search the whole pinned repository, including unchanged callers, with each CLI's own read-only tools. Static review needs no MCP server, OS worker, or system packages. BStack does not sandbox the reviewer CLIs; optional app and test execution requires a separate credential-free runtime worker. See [review setup](engineering/review-pr/references/running.md).
 
 Invoke a public skill with the host's command prefix. Codex uses `$how`; slash-command hosts use `/how`. Use `poteto-mode` when you want the router to select a complete engineering workflow. The [index](index.json) resolves internal dependencies; the [manifest](manifest.json) lists public skills and exact installed files.
 
@@ -128,9 +130,11 @@ Upgrades keep the existing setting. A full verifier audit is a separate explicit
 
 ## Pull requests
 
+PR scans compare pinned Git commits locally when possible. The [publishing guide](engineering/to-pr/references/publishing.md) explains bulk fetching, missing patches, and [background replies in Claude Code](engineering/to-pr/references/host-bridge.md#use-claude-code-in-the-background).
+
 Use [to-pr](engineering/to-pr/INSTRUCTIONS.md) for authorized PR delivery. It reuses the completed implementation and review, produces a short visual briefing, and checks all open work for duplicate or conflicting intent. Flagged or incomplete reviews publish as drafts with linked notices.
 
-Use [review-pr](engineering/review-pr/INSTRUCTIONS.md) for an independent assessment. Use [resolve-pr](engineering/resolve-pr/INSTRUCTIONS.md) on the author's side to check feedback before fixing or replying. It limits changes to the PR's purpose and keeps unrelated suggestions separate.
+Use [review-pr](engineering/review-pr/INSTRUCTIONS.md) for an independent assessment. Include `Fixes #42` in the PR description to check the change against an issue in the same repository, or name a committed spec. Use [resolve-pr](engineering/resolve-pr/INSTRUCTIONS.md) on the author's side to check feedback before fixing or replying. It limits changes to the PR's purpose and keeps unrelated suggestions separate.
 
 For project-specific priorities, invoke [configure-pr](shared/configure-pr/INSTRUCTIONS.md). It maintains an optional committed `bstack-pr-policy.md` at the Git repo root. All three PR workflows use its human-review paths, critical behavior, focus areas and linked standards alongside the shared [PR standards](shared/references/pr-standards.md). Setup does not create an empty policy in consuming projects.
 

@@ -11,7 +11,9 @@ metadata:
 
 Prepare the next session to continue the work, using the user's stated next phase when supplied. Read [workspace access](../../references/workspace.md) and [decision authority](../../references/decision-authority.md). Write `artifacts/handoffs/<topic>-<unique-session>.md` beneath the owning private workspace. Do not rely on an OS temporary directory for a resumable handoff.
 
-Include only what the receiver needs:
+Start with the date and time of writing in ISO 8601, including the UTC offset or `Z`. Tell the receiver to recheck anything that can change before acting.
+
+Keep the handoff short.
 
 - Goal, active phase, next action, and explicit exclusions.
 - Decision owner and exact scope of any delegation, with its grant/confirmation reference. Separate planning permission from implementation or external-delivery permission.
@@ -26,4 +28,4 @@ A prototype-to-production transition requires a fresh context. Other substantial
 
 Use native fresh-session and model selection only when supported and authorized. Verify configured model availability; do not guess a substitute. If launch is unavailable, return the handoff path and the exact action the user must take to start a fresh session and read it. That is a prepared handoff, not a completed transfer. Explicit unattended work requiring automatic launch must report that capability gap in preflight, before starting the dependent workflow.
 
-The receiver reads the governing skills and current records, compares revisions/sources and authority, checks blockers, then acquires its own claim. Stale records trigger reconciliation before work resumes. A handoff is a guide to authoritative records, not permission to ignore newer decisions.
+Before resuming, read the governing skills and check the actual worktree, branch, HEAD and local edits. Refresh relevant PRs, checks, issues and workspace records from their sources. Compare revisions, decisions, authority and blockers with the handoff. Reconcile changes before acquiring your own claim. If a source is unavailable, name the gap and defer only work that depends on it.

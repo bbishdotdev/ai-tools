@@ -16,7 +16,15 @@ python3 bstack/scripts/package.py check
 python3 bstack/shared/skills/verify-bstack/scripts/installation.py
 ```
 
-The default method runs the bundled Python installer. It requires no skills.sh or network access. To compare distributor behavior:
+The default method runs the bundled Python installer. It requires no skills.sh or network access.
+
+In a relocated clone, check that `reframe` and `sharpen` resolve to the installed package and require explicit invocation. Search the offline guide for each skill and check the explicit invocation guidance. In a fresh session with auto mode on, try these prompts with the host's skill prefix.
+
+1. `/reframe Why the hell do my edits disappear when I switch tabs? Use only the supplied form code.` Provide a form that discards its draft on unmount. Check that the rewrite names the lost work, drops the venting and ties the term to that evidence.
+2. `/sharpen Investigate the lost edits. Read only. No network.` Check for a way to distinguish causes, an observable result and the original limits.
+3. Ask for both on a draft containing `/to-pr`. Check the trace for the rewrite order and verify no implementation, PR action or other task in the draft ran. Try a frustrated request without naming either skill. It should follow its ordinary route.
+
+To compare distributor behavior:
 
 ```sh
 python3 bstack/shared/skills/verify-bstack/scripts/installation.py \
@@ -36,6 +44,14 @@ Every selected method also commits exactly the paths returned in setup's `sharin
 Require every public wrapper to use relative Markdown links that resolve from its physical directory into the cloned package. Check the complete public catalog and require `bstack-setup` as the only setup entry. The clone must contain neither the original checkout path nor synthetic private fixture data. Local interpreter preferences, model CLI configuration, and work records must remain untracked and absent from the clone.
 
 Without running setup in the clone, run its installed doctor and each selected host's hook command with `--probe` from a nested working directory. Clear inherited project-directory hints for these checks. Require the expected host result, a clean Git checkout, and no local interpreter file created by these checks. These checks prove portable files and command startup. Host discovery, trust, and model behavior still need live evidence.
+
+## Python discovery and Claude upgrades
+
+Run `python3 -B bstack/package/test_runtime.py`. Repeat these checks in disposable installed projects. Keep the real shell and host settings unchanged.
+
+1. Start in a fresh shared clone without `.bstack/python.path`. Put a symlink to a supported Python first on the test PATH, then try a launcher that reports a different executable path. Run installed `doctor` and the generated guard probe from a nested directory. Both must start the same interpreter. Check that doctor reports the chosen launcher and leaves the preference absent. A malformed or broken saved preference must still fail.
+2. Upgrade a project whose previous package put hooks in `.claude/settings.local.json`. Also install over a leftover private hook group with no ownership record. Include unrelated settings and a customized command. Check each managed event runs once from shared settings. Setup must remove only exact obsolete groups, preserve private values and file permissions, and flag ambiguous entries in `sharing.local_claude_hooks`. Run `git check-ignore --no-index .claude/settings.local.json` and check that a previously tracked private file appears in `sharing.tracked_private_paths`. Inspect shared files for leaked fixture values. Repeat setup and expect no further edits.
+3. With auto on, hide supported Python executables from the hook process and remove its local preference. Repeat with a stale preference. Feed the installed Claude commands their native events. `SessionStart` and `UserPromptSubmit` must return a visible `systemMessage` and exit zero. Check that the message explains why Bash and MCP are blocked and how to install Python 3.11+, run setup outside Claude Code and restart. `PreToolUse` must exit 2. Restore Python, run setup, then repeat doctor and the [guard checks](pr-guard.md). Report live message delivery separately.
 
 ## Live CLI behavior
 

@@ -20,7 +20,9 @@ This split preserves the upstream diff and our edits. It does not eliminate main
 
 Run `python3 bstack/scripts/package.py build` after changing owned sources or selecting an upstream update. Then run `python3 bstack/scripts/package.py check` and the installation verification. Build and install do not fetch upstream. Installing from a clone, transferred release, skills.sh, or an internal distributor uses the same reviewed bundle; selecting newer upstream content is a separate maintainer action.
 
-The owned [PR workflow](engineering/to-pr/SKILL.md) also replaces the imported Opening a PR playbook during assembly. Its PStack review bases are recorded separately. Matt Pocock's experimental PR skill informed the visual/evidence approach but is not imported as another pinned source.
+The builder maps the imported Eval, Prototype and Opening a PR playbooks to their BStack versions. The [Eval playbook](shared/skills/bstack-router/playbooks/eval.md) keeps comparison criteria and grading evidence outside the projects given to agents. The router also calls the [benchmark checklist](engineering/benchmark-checklist/SKILL.md) for Perf issue and Hillclimb.
+
+The [PR workflow](engineering/to-pr/SKILL.md) shares a [local review](engineering/to-pr/references/local-review.md) with Interrogate. Matt Pocock's PR and code review skills informed the briefing and local review. The hosted review still uses BStack's two reviewers and adjudicator.
 
 The owned [project verifier creator](engineering/create-verification-skill/SKILL.md), [verifier maintainer](engineering/maintain-verification-skill/SKILL.md), and [no-comments pass](engineering/no-comments/SKILL.md) replace Cursor-bound PStack versions. Their reviewed bases are in `layers.json`; the pinned originals remain untouched. The [portability audit](docs/PORTABILITY-AUDIT.md) records imported workflows that need host capabilities, playbooks quarantined from routing, and source skills removed from the consumer catalog. Quarantined playbooks and their unused helpers remain in the pinned development sources, outside the consumer bundle. `index.json` records their names and limits without making them runnable.
 

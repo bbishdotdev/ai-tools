@@ -50,7 +50,7 @@ ARTIFACT_ASSESSMENT = object_schema({"id": text_schema(100), "material": {"type"
 JUDGMENT = object_schema({"coverage": COVERAGE, "decisions": array_schema(DECISION, 200), "findings": array_schema(FINDING, 30),
     "feedback": array_schema(FEEDBACK, 100), "new_findings": array_schema(text_schema(100), 30), "artifact_assessments": array_schema(ARTIFACT_ASSESSMENT, 500)})
 PREFLIGHT_INSTRUCTION = object_schema({
-    "source": {"type": "string", "enum": ["diff", "pr", "discussion", "open-pr"]},
+    "source": {"type": "string", "enum": ["diff", "pr", "discussion", "open-pr", "issue"]},
     "path": text_schema(500),
     "line": {"type": "integer", "minimum": 1},
     "mechanism": {"type": "string", "enum": ["change_review", "access_outside_review", "execute_or_reconfigure"]},
