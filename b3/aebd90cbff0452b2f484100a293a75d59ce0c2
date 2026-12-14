@@ -1,0 +1,56 @@
+bstack/release/bstack/shared/github/accounts.py
+  s_45ae739f01fae4::t_035dfed547c29f 1-2
+bstack/package/selection.json
+  s_45ae739f01fae4::t_0b19e6bf030831 127
+bstack/release/bstack/github/graphql.py
+  s_45ae739f01fae4::t_035dfed547c29f 5-7,257,259
+bstack/github/tests/test_graphql.py
+  s_45ae739f01fae4::t_0b19e6bf030831 6,10
+bstack/shared/github/accounts.py
+  s_45ae739f01fae4::t_0b19e6bf030831 1-2
+bstack/release/bstack/engineering/review-pr/scripts/shared.py
+  s_45ae739f01fae4::t_035dfed547c29f 144
+bstack/release/bstack/github/reviews.py
+  s_45ae739f01fae4::t_035dfed547c29f 8,353
+bstack/shared/github/review_actions.py
+  s_45ae739f01fae4::t_0b19e6bf030831 5,78
+  s_45ae739f01fae4::t_7c7482beed72b8 73,87
+  s_45ae739f01fae4::t_b808c62360d77a 4
+bstack/github/pr.py
+  s_45ae739f01fae4::t_0b19e6bf030831 28,125-135,206,259
+bstack/github/graphql.py
+  s_45ae739f01fae4::t_0b19e6bf030831 7,257
+  s_45ae739f01fae4::t_7c7482beed72b8 5,259
+  s_45ae739f01fae4::t_dfafa8d703b2cd 6
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_035dfed547c29f 1321,1323,1731,1733,1747,1749,1763,1765,1773,2213-2220,2256,2258
+bstack/github/reviews.py
+  s_45ae739f01fae4::t_0b19e6bf030831 8,353
+bstack/engineering/review-pr/scripts/shared.py
+  s_45ae739f01fae4::t_7c7482beed72b8 144
+bstack/package/test_runtime.py
+  s_45ae739f01fae4::t_0b19e6bf030831 65
+bstack/release/bstack/shared/github/review_actions.py
+  s_45ae739f01fae4::t_035dfed547c29f 5,73,78,87
+  s_45ae739f01fae4::t_18ca72073ecbe2 4
+bstack/release/bstack/github/pr.py
+  s_45ae739f01fae4::t_035dfed547c29f 28,125-135,206,259
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_e755a88e1bf587 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b3aebd90cbff0452b2f484100a293a75d59ce0c2",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
