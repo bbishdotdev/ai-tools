@@ -914,7 +914,21 @@ class PRTests(unittest.TestCase):
         self.assertEqual(body.count("## Reviewer attention"), 1)
         self.assertIn("Authored note.", body)
         self.assertIn("<summary>Scan coverage (40 gaps)</summary>", body)
-        self.assertIn("20 more coverage gaps", body)
+        self.assertIn("40 files without a patch", body)
+        self.assertNotIn("binary-39", body)
+        self.assertIn("binary-39", self.scan_path.read_text())
+        self.assertTrue(pr.read_json(self.bundle / "bundle.json")["retainDraft"])
+
+    def test_rejected_login_names_the_field_and_redacts_sensitive_content(self):
+        client = mock.Mock()
+        for value, fragment in [(None, "missing"), (" ", "blank"), ("sample\n", "sample"), ({"token": "hidden"}, "dict")]:
+            client.read.return_value = {"login": value}
+            with self.assertRaises(pr.Error) as rejected:
+                pr.authenticated_login(client)
+            self.assertEqual(rejected.exception.code, "writer_identity_unavailable")
+            self.assertIn("login", str(rejected.exception))
+            self.assertIn(fragment, str(rejected.exception))
+            self.assertNotIn("hidden", str(rejected.exception))
 
     def test_api_pagination_and_branch_encoding(self):
         gh = pr.GitHub("acme/tool")
