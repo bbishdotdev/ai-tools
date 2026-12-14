@@ -4,7 +4,7 @@ import json
 import re
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from accounts import valid_login
+from accounts import rejected_value, valid_login
 
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -253,9 +253,9 @@ class GraphQLAPI:
     def actor(self):
         value = self._call("query{viewer{login url}}", {}).get("viewer")
         value = object_value(value, "authenticated account")
-        login = text_value(value.get("login"), "authenticated account login")
+        login = value.get("login")
         if not valid_login(login):
-            incomplete("GraphQL returned an invalid authenticated account")
+            incomplete("GraphQL returned an invalid authenticated account. " + rejected_value("login", login))
         self._canonical_url(value.get("url"), "/" + quote(login, safe=""))
         return login
 

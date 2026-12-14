@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import test_review as lifecycle
 
 RUNNER = lifecycle.RUNNER
-from bridge import authorize_pending
+from bridge import BridgeError, authorize_pending, respond
 from models import configuration
 from reviews import ReviewGitHub, closing_numbers
 
@@ -221,9 +221,10 @@ class MCPReviewTests(unittest.TestCase):
             raise AssertionError(tool)
         return {"structuredContent": value}
 
-    def bridge_cli(self, *args, success=True):
-        process = subprocess.Popen([sys.executable, "-B", str(RUNNER), "--project", str(self.project), *args], env=self.env,
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+    def bridge_cli(self, *args, success=True, mode="stdio"):
+        process = subprocess.Popen([sys.executable, "-B", str(RUNNER), "--project", str(self.project), *args, "--bridge-mode", mode],
+                                   env=self.env, stdin=subprocess.DEVNULL if mode == "file" else subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
         self.addCleanup(lambda: process.kill() if process.poll() is None else None)
         result = None
         while True:
@@ -245,6 +246,12 @@ class MCPReviewTests(unittest.TestCase):
                 self.assertFalse(authorize_pending(self.project, request["tool"], request["arguments"], call_id, "codex"))
                 self.native_reservations += 1
             response = self.response(request)
+            if mode == "file":
+                if call_id:
+                    with self.assertRaisesRegex(BridgeError, "reserved native call"):
+                        respond(self.project, frame["id"], response, "another-call")
+                respond(self.project, frame["id"], response)
+                continue
             envelope = {"id": request["id"], "tool": request["tool"], "arguments": request["arguments"], "call_id": call_id, "result": response}
             Path(frame["response_file"]).write_text(json.dumps(envelope))
             process.stdin.write(json.dumps({"kind": "response", "id": frame["id"], "file": frame["response_file"]}) + "\n")
@@ -308,7 +315,8 @@ class MCPReviewTests(unittest.TestCase):
                     {"body": "The caller is in scope.", "author": "reviewer", "path": "service.py", "line": 1, "html_url": "https://github.com/example/project/pull/1#discussion_r2"}]}]
                 self.save()
                 (self.repo / "service.py").write_text("uncommitted data must not be reviewed\n")
-                outcome = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", "--fresh")
+                mode = "file" if profile == "github" else "stdio"
+                outcome = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", "--fresh", mode=mode)
                 self.assertEqual(outcome["status"], "complete")
                 result = json.loads((Path(outcome["run"]) / "result.json").read_text())
                 self.assertEqual(len(result["snapshot"]["discussion"]["comments"]), 101)
@@ -319,7 +327,7 @@ class MCPReviewTests(unittest.TestCase):
                 self.assertFalse(result["coverage"]["limits"])
                 preview = self.bridge_cli("publish", "--run", outcome["run"])
                 self.assertEqual(preview["status"], "preview")
-                published = self.bridge_cli("publish", "--run", outcome["run"], "--write")
+                published = self.bridge_cli("publish", "--run", outcome["run"], "--write", mode=mode)
                 self.assertEqual(published["status"], "published")
                 self.assertEqual(published["hostBridge"]["nativeVerifiedWrites"], 1)
                 again = self.bridge_cli("publish", "--run", outcome["run"], "--write")

@@ -2,14 +2,38 @@
 
 The PR and review helpers keep their calls alive while the host invokes MCP tools or uploads an asset. There is one outstanding request. The bridge has no daemon, saved replay queue, provider credentials, or automatic route fallback.
 
-Start the helper through a host process tool that keeps stdin open. A PTY is supported. Pass the consumer's absolute `--project` path, even when the helper itself lives in another checkout. The bridge disables terminal echo and canonical input while active and restores them on exit. `--bridge-timeout` bounds each response wait, defaults to 180 seconds, and accepts 1–1800 seconds. A timed-out write can still have reached GitHub; preserve the publication state.
+Pass the consumer's absolute `--project` path, even when the helper itself lives in another checkout. The default `--bridge-mode stdio` needs open stdin. It supports a PTY and restores terminal settings on exit. Use `--bridge-mode file` when the host closes stdin.
+
+`--bridge-timeout` bounds each response wait. It defaults to 180 seconds and accepts 1 to 1800 seconds. A timed-out write can still have reached GitHub. Preserve the publication state and reconcile the same bundle or run before another attempt.
+
+## Use Claude Code in the background
+
+From the consumer project, start one command with the Bash tool's `run_in_background` option. These examples assume the official GitHub MCP server and a local installation. Substitute the actual repository, branch or PR.
+
+```sh
+python3 .bstack/package/github/pr.py scan --project "$PWD" --repo owner/repo --base main --head feature/change --out .bstack/pr/scan.json --transport mcp --bridge-mode file
+```
+
+```sh
+python3 .bstack/package/engineering/review-pr/scripts/review.py run --project "$PWD" --pr https://github.com/owner/repo/pull/123 --transport mcp --source local --bridge-mode file
+```
+
+Read the background task's output file as it grows. For each new `request` frame, open its `file` and call the indicated tool once as described below. Keep the helper running. Use a separate Bash call to return the raw tool result as JSON. Replace `RUN-SEQUENCE` with the exact frame ID and point `--result` at the private file containing that result.
+
+```sh
+python3 .bstack/package/shared/github/bridge.py respond --project "$PWD" --id RUN-SEQUENCE --result /private/tool-result.json
+```
+
+Omit `--result` to pipe JSON through stdin. Pass `--call-id` when the host exposes the actual call ID. Otherwise the helper uses the native reservation if present. It writes the envelope privately and signals the waiting process. Delete any temporary raw result you saved. A `delivered` response confirms local delivery only. Continue until the helper prints a `result` frame, then read its file.
+
+For an authorized publication, pass `--bridge-mode file` again on `publish` or PR `refresh`. Keep the selected routes and the usual `--write` gate.
 
 ## Handle one request
 
 1. Read the short stdout frame. Its `file` points to a private JSON request under the consumer's `.bstack/publication/bridges/` directory. Read that file without printing the full body or raw responses into logs.
 2. For an MCP request, discover the exact named tool and check its actual schema. A `verify_writer` request is a required read through the selected writer connection, even when other reads use a separate transport. Preserve its pinned commit and return the actual commit metadata. The supported profiles use the official GitHub MCP tools or the Codex GitHub connector. Invoke that exact tool with the complete `arguments` object unchanged. Never strip fields, substitute another tool, or send the request through another route after a denial. Let ordinary host approval run.
-3. Save the actual tool result to the specified `response_file` in a private JSON envelope. Preserve the provider's result object, including `isError`, `structuredContent` and text content. Do not synthesize a successful receipt from a guessed PR URL.
-4. Send only the response control frame to the still-running helper's stdin. Continue until the helper emits a `result` frame, then read its file and report that result.
+3. Preserve the provider's result object, including `isError`, `structuredContent` and text content. Do not synthesize a successful receipt from a guessed PR URL.
+4. In file mode use `respond` above. In stdio mode save the result to `response_file` in the private envelope below and send only the control frame to stdin. Continue until the helper emits a `result` frame, then read its file and report that result.
 
 A request frame has this shape:
 
@@ -17,7 +41,7 @@ A request frame has this shape:
 {"kind":"request","id":"RUN-SEQUENCE","file":"/private/request-1.json","response_file":"/private/response-1.json"}
 ```
 
-The response file must contain exactly these keys. Copy `id`, `tool` and `arguments` from the request. Use the actual native tool-call ID when exposed; otherwise use `null`, never an invented ID.
+For manual stdio responses, copy `id`, `tool` and `arguments` from the request. Use the actual native tool-call ID when exposed, otherwise use `null`. The envelope requires exactly these keys.
 
 ```json
 {"id":"RUN-SEQUENCE","tool":"mcp__github__create_pull_request","arguments":{},"call_id":null,"result":{}}

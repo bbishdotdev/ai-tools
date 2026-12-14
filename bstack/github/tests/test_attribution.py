@@ -54,7 +54,7 @@ class AttributionTests(unittest.TestCase):
                 payload["tool_name"] = "Shell"
             return "fixture-selected"
         if host == "claude":
-            path = self.jsonl(self.root / "claude.jsonl", [{"type": "assistant", "sessionId": "session", "cwd": str(self.root),
+            path = self.jsonl(self.root / "claude.jsonl", [{"type": "assistant", "sessionId": "session", "cwd": payload["cwd"],
                 "message": {"model": "fixture-response", "content": [{"type": "tool_use", "id": "call"}]}}])
             payload["transcript_path"] = str(path)
         elif host == "grok":
@@ -116,6 +116,7 @@ class AttributionTests(unittest.TestCase):
         self.evidence("claude", payload)
         self.assertIsNone(guard.attributed_input("claude", payload, command))
         payload["cwd"] = str(ROOT)
+        self.evidence("claude", payload)
         self.assertEqual(helper_positions("cd elsewhere && " + command, guard.HELPER, ROOT), [])
         response = guard.attributed_input("claude", payload, command)
         rewritten = response["hookSpecificOutput"]["updatedInput"]["command"]

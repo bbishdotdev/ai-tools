@@ -52,7 +52,9 @@ Use `--source` and `--source-repo` to override source settings for a run. For `g
 python3 /absolute/skill-directory/scripts/review.py run --project /path/to/project --pr https://github.com/owner/repo/pull/123 --transport mcp --mcp-profile codex --source local
 ```
 
-Keep this process alive while dispatching bridge requests. The run records its connection and source preferences for continuations and follow-ups. Publication starts from those preferences and accepts current operation overrides. Changing a publication method does not rewrite `result.json`, change its assessment digest or require another model review. Source, model or review-policy changes still require a new assessment. A passing model doctor does not certify GitHub permissions or a complete MCP workflow.
+Keep this process alive while dispatching bridge requests. If the host closes stdin, pass `--bridge-mode file` on both `run` and `publish`. Follow the [Claude Code background steps](../../to-pr/references/host-bridge.md#use-claude-code-in-the-background) to return each tool result.
+
+The run records its connection and source preferences for continuations and follow-ups. Publication starts from those preferences and accepts current operation overrides. Changing a publication method does not rewrite `result.json`, change its assessment digest or require another model review. Source, model or review-policy changes still require a new assessment. A passing model doctor does not certify GitHub permissions or a complete MCP workflow.
 
 When permitted, publication can keep MCP reads and use gh's authenticated APIs for individual writes:
 

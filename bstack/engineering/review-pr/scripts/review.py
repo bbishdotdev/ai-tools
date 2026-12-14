@@ -550,6 +550,8 @@ def main():
         command_parser.add_argument("--mcp-profile", choices=("github", "codex"))
         command_parser.add_argument("--mcp-server")
         command_parser.add_argument("--bridge-timeout", type=int)
+    for command_parser in (run_parser, publish_parser):
+        command_parser.add_argument("--bridge-mode", choices=("stdio", "file"), default="stdio")
     for command_parser in (doctor_parser, run_parser):
         command_parser.add_argument("--source", choices=("local", "git", "cli"))
         command_parser.add_argument("--source-repo")
@@ -566,7 +568,7 @@ def main():
             config = configuration(project, args.config, vars(args))
         connection = connection_settings(settings_overrides(config.get("github"), vars(args)))
         if args.command != "doctor" and Routes.from_settings(connection).needs_bridge(REVIEW_OPERATIONS if args.command == "publish" else REVIEW_READS):
-            bridge = HostBridge(project, connection["bridge_timeout"])
+            bridge = HostBridge(project, connection["bridge_timeout"], mode=args.bridge_mode)
         if args.command == "doctor":
             result = doctor(config, project, args.live)
         elif args.command == "run":

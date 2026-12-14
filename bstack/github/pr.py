@@ -25,7 +25,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/github"))
-from accounts import valid_login
+from accounts import rejected_value, valid_login
 from attribution import resolve as resolve_attribution
 from cli_output import command_failure
 from bridge import BridgeError, HostBridge
@@ -129,16 +129,16 @@ def authenticated_login(client):
         account = client.read("user", global_path=True)
         login = account.get("login") if isinstance(account, dict) else None
     if not valid_login(login):
-        fail("writer_identity_unavailable", "The selected writer did not identify its authenticated GitHub account")
+        fail("writer_identity_unavailable", "The selected writer did not identify its authenticated GitHub account. " + rejected_value("login", login))
     return login
 
 
 class GitHub:
     def __init__(self, repo, host="github.com", transport="cli", read_transport=None, profile="github", server="github", bridge=None, routes=None, exclude_methods=()):
         if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
-            fail("validation", "--repo must be owner/repo")
+            fail("validation", "--repo must be owner/repo. " + rejected_value("--repo", repo))
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", host):
-            fail("validation", "Invalid GitHub host")
+            fail("validation", "Invalid GitHub host. " + rejected_value("--host", host))
         self.repo, self.host, self.bridge = repo, host, bridge
         settings = settings_overrides({"transport": transport, "mcp_profile": profile, "mcp_server": server,
                                        "routes": routes or {}, "exclude_methods": exclude_methods}, {"read_transport": read_transport})
@@ -314,8 +314,8 @@ def same_head(pr, scan):
 
 def files_coverage(files, issues, label):
     for item in files:
-        if "patch" not in item:
-            issues.append(f"{label}: patch unavailable for {item.get('filename', 'unknown file')} (binary or omitted)")
+        if not isinstance(item.get("patch"), str):
+            issues.append(f"{label}: patch unavailable for {item.get('filename', 'unknown file')}")
         elif item.get("changes", 0) and patch_changes(item["patch"]) < item["changes"]:
             issues.append(f"{label}: patch may be truncated for {item.get('filename', 'unknown file')}")
 
@@ -395,9 +395,25 @@ def validate_scan(scan):
     return scan
 
 
+def coverage_notes(issues):
+    grouped = {}
+    notes = []
+    for issue in issues:
+        match = re.match(r"^(Target|PR #\d+): patch (unavailable|may be truncated) for ", issue)
+        if match:
+            key = match.groups()
+            grouped[key] = grouped.get(key, 0) + 1
+        else:
+            notes.append(issue)
+    for (label, reason), count in grouped.items():
+        kind = "without a patch" if reason == "unavailable" else "with possibly truncated patches"
+        notes.append(f"{label}: {count} file{'s' if count != 1 else ''} {kind}")
+    return notes
+
+
 def scan_summary(scan, path=None):
     return {"status": "scanned", "scanId": scan["scanId"], "path": str(Path(path).resolve()) if path else None,
-            "target": scan["target"], "coverage": scan["coverage"],
+            "target": scan["target"], "coverage": {**scan["coverage"], "issues": coverage_notes(scan["coverage"]["issues"])},
             "pullRequests": [{"number": pr["number"], "url": pr["url"], "title": pr["title"],
                               "sameHead": same_head(pr, scan)} for pr in scan["openPrs"]]}
 
@@ -437,9 +453,10 @@ def review_notices(scan, review, assessment):
         details.append("Missing semantic review: " + ", ".join(f"[#{number}]({prs[number]['url']})" for number in assessment["missing"]) + ".")
     issues = scan["coverage"]["issues"]
     if issues:
-        coverage = "\n".join("- " + issue for issue in issues[:20])
-        if len(issues) > 20:
-            coverage += f"\n- {len(issues) - 20} more coverage gaps are recorded in the saved scan."
+        notes = coverage_notes(issues)
+        coverage = "\n".join("- " + issue for issue in notes[:20])
+        if len(notes) > 20:
+            coverage += f"\n- {len(notes) - 20} more coverage notes are recorded in the saved scan."
         details.append(f"<details>\n<summary>Scan coverage ({len(issues)} gaps)</summary>\n\n{coverage}\n\n</details>")
     for row in review["reviews"]:
         if row["disposition"] in WARNINGS:
@@ -1260,6 +1277,7 @@ def main(argv=None):
             command.add_argument("--mcp-server", default="github")
             command.add_argument("--project", type=Path, default=Path.cwd())
             command.add_argument("--bridge-timeout", type=int, default=180)
+            command.add_argument("--bridge-mode", choices=("stdio", "file"), default="stdio")
         for command in (publish, refresh):
             command.add_argument("--media-method", choices=("auto", "cli", "existing", "host", "fallback"), default="auto")
             command.add_argument("--media-bindings", type=Path)
@@ -1274,7 +1292,7 @@ def main(argv=None):
             routes = Routes.from_settings(connection)
             operations = {"refs", "inventory", "metadata", "compare", "files"} if args.command == "scan" else READS | WRITES
             if active and (args.command != "capabilities" or args.probe) and (routes.needs_bridge(operations) or getattr(args, "media_method", None) == "host"):
-                bridge = HostBridge(args.project, args.bridge_timeout)
+                bridge = HostBridge(args.project, args.bridge_timeout, mode=args.bridge_mode)
             target = {"repo": args.repo, "host": args.host} if args.command in {"scan", "capabilities"} else load_bundle(args.bundle.resolve())[0]
             if active:
                 gh = GitHub(target["repo"], target["host"], args.transport, None,
