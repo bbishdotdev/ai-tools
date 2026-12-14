@@ -1,0 +1,25 @@
+bstack/github/tests/test_attribution.py
+  s_45ae739f01fae4::t_601c9bd2b23f06 120-121
+bstack/shared/github/pr_guard.py
+  s_45ae739f01fae4::t_601c9bd2b23f06 126-127
+bstack/package/test_runtime.py
+  s_45ae739f01fae4::t_b4eff5c78d5299 416-420,423
+bstack/package/runtime.py
+  s_45ae739f01fae4::t_b4eff5c78d5299 979
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d2622132934681abd14a7d4ed5b4ffcecd13ba62",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
