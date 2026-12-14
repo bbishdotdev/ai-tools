@@ -86,6 +86,53 @@ def pr_metadata(raw, target=None):
     return value
 
 
+def closing_prose(body):
+    fence = None
+    comment = False
+    for line in body.splitlines():
+        if fence:
+            marker = line.strip()
+            if marker.startswith(fence) and not marker.strip(fence[0]):
+                fence = None
+            continue
+        if comment:
+            _, end, line = line.partition("-->")
+            if not end:
+                continue
+            comment = False
+        if line.startswith(("    ", "\t")) or line.lstrip().startswith(">"):
+            continue
+        opening = re.match(r"^ {0,3}(?:(?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})", line)
+        if opening:
+            fence = opening[1]
+            continue
+        prose = re.sub(r"""<!--.*?-->|`+[^`]*`+|"[^"]*"|(?<!\w)'[^']*'|“[^“”]*”|‘[^‘’]*’|\[[^\[\]]*\](?:\([^()]*\))?""", "...", line)
+        prose, start, _ = prose.partition("<!--")
+        comment = bool(start)
+        yield prose
+
+
+def closing_numbers(body, target, only=None):
+    repo = re.escape(target["repo"])
+    prefix = re.escape(f"https://{target['host']}/{target['repo']}/issues/")
+    closing = re.compile(r"(?:^|[\s(])(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?):?[ \t]+"
+                         rf"(?:(?:{repo})?#|{prefix})([1-9][0-9]*)(?=\s|$|[.,:;!?)](?:\s|$))", re.I | re.ASCII)
+    numbers = []
+    allowed = None if only is None else {str(number) for number in only}
+    for prose in closing_prose(body):
+        for match in closing.finditer(prose):
+            if allowed is not None and match[1] not in allowed:
+                continue
+            if len(match[1]) > 10 or int(match[1]) > 2147483647:
+                raise ReviewError("Closing issue number exceeds the GitHub integer range")
+            number = int(match[1])
+            if number not in numbers:
+                numbers.append(number)
+                if len(numbers) > 10:
+                    raise ReviewError("Review supports at most 10 distinct closing issues")
+    return numbers
+
+
 def discussion_item(item):
     if not isinstance(item, dict) or type(item.get("id")) is not int or not isinstance(item.get("body", ""), str):
         raise ReviewError("GitHub returned an incomplete discussion entry")
@@ -271,6 +318,30 @@ class ReviewGitHub:
             return selected.metadata()
         raw = self._read_pr("get") if self.official else self._api(f"pulls/{self.target['number']}")
         return pr_metadata(raw, self.target)
+
+    def requirements(self, pr, only=None):
+        numbers = closing_numbers(pr["body"], self.target, only)
+        if not numbers:
+            return []
+        selected = self.for_operation("metadata")
+        return [selected._issue(number) for number in numbers]
+
+    def _issue(self, number):
+        if self.official:
+            value = self._mcp("issue_read", {"method": "get", "owner": self.owner, "repo": self.repo, "issue_number": number})
+            if isinstance(value, dict) and value.get("method") == "get":
+                value = value.get("issue")
+        else:
+            value = self._api(f"issues/{number}")
+        expected = f"https://{self.target['host']}/{self.target['repo']}/issues/{number}"
+        if (not isinstance(value, dict) or "pull_request" in value or type(value.get("number")) is not int or value["number"] != number
+                or not isinstance(value.get("html_url"), str) or value["html_url"].lower() != expected.lower()):
+            raise ReviewError(f"GitHub did not return closing issue #{number} from the selected repository")
+        title, body = value.get("title"), value.get("body")
+        if (not isinstance(title, str) or not title.strip() or ("body" not in value and not self.official)
+                or body is not None and not isinstance(body, str)):
+            raise ReviewError(f"GitHub returned incomplete content for closing issue #{number}")
+        return {"number": number, "title": title, "body": body or ""}
 
     def actor(self):
         selected = self.for_operation("actor")

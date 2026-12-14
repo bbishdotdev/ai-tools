@@ -350,6 +350,17 @@ class GraphQLAPI:
                             "additions": row["additions"], "deletions": row["deletions"], "changes": row["additions"] + row["deletions"]}
                 collected = self._pr_pages(number, "files", "path changeType additions deletions", file_value, lambda row: row.get("path"))
             return collected if pages else [row for page in collected for row in page]
+        match = re.fullmatch(r"issues/([1-9][0-9]*)", path)
+        if match:
+            number = int(match[1])
+            value = self._repo_query("issue(number:$number){number title body url}", {"number": number}, ",$number:Int!")
+            issue = object_value(value.get("issue"), "issue")
+            if type(issue.get("number")) is not int or issue["number"] != number:
+                raise GraphQLError("github_target_changed", "GraphQL returned a different issue")
+            if not isinstance(issue.get("body"), str):
+                incomplete("GraphQL omitted issue body")
+            return {"number": number, "title": text_value(issue.get("title"), "issue title"), "body": issue["body"],
+                    "html_url": self._canonical_url(issue.get("url"), f"/{self.repo}/issues/{number}")}
         match = re.fullmatch(r"issues/([1-9][0-9]*)/comments", path)
         if match:
             number = int(match[1])

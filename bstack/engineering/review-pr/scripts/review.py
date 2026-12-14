@@ -234,6 +234,9 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
             if assessment["large"] and admission is None and not reuse_candidate:
                 return consent_required(project, pr_url, config, fresh, output, assessment)
             state = github.state(pr)
+            requirements = github.requirements(pr)
+            if requirements:
+                state["requirements"] = requirements
             checks = github.checks(state["pr"]["head"]["sha"])
             core_policy_id, prompts = policy()
             accepted_policy, policy_error = project_policy(github, state["pr"]["base"]["sha"])
@@ -257,6 +260,8 @@ def perform_run(project, pr_url, config_path, fresh=False, prior_run=None, pass_
                 if previous:
                     if previous["snapshot"]["pr"]["base"] != state["pr"]["base"]:
                         scope["reason"] = "The target base changed"
+                    elif previous["snapshot"].get("requirements", []) != requirements:
+                        scope["reason"] = "The linked issue requirements changed"
                     elif not prior_head or not is_ancestor(repository, prior_head, head):
                         scope["reason"] = "The previous head is unavailable or history was rewritten"
                     else:

@@ -5,6 +5,7 @@ User-visible changes collect under **Unreleased** until a version is published. 
 ## Unreleased
 
 - Ask `reframe` to put a rough idea into the language of the problem. Ask `sharpen` to turn it into a prompt with a method and a checkable outcome. You can use them separately or together. Neither runs the task.
+- `review-pr` checks the change against closing issues such as `Fixes #42` and relevant committed specs. A follow-up rechecks the full diff if linked requirements change.
 
 ## Published releases
 

@@ -20,7 +20,7 @@ What BStack does guard is the target: it reviews only PRs opened against the sel
 
 ## Safety preflight and publication
 
-A tool-free preflight checks the pinned diff, PR description, and discussion before either independent reviewer runs. The runner supplies the restricted review boundary separately from that untrusted content. The model identifies instructions aimed at changing the review, accessing data outside it, or making the reviewer execute commands or reconfigure tools. Every claim needs a valid location and a bounded explanation of how the text directs this reviewer.
+A tool-free preflight checks the pinned diff, PR description, linked issue titles and bodies, and discussion before either independent reviewer runs. The runner supplies the restricted review boundary separately from that untrusted content. The model identifies instructions aimed at changing the review, accessing data outside it, or making the reviewer execute commands or reconfigure tools. Every claim needs a valid location and a bounded explanation of how the text directs this reviewer.
 
 Hooks, package scripts, HTTP calls, and other application behavior are source to inspect. Their presence does not mean the reviewer executes them. Application security defects remain work for the full review. Legitimate attack fixtures, explanatory security feedback, and unrelated open PRs do not automatically stop it. The controller separately enforces the existing checks for direct instructions in agent files to override review rules and changed executable files that cannot be read as text. The model cannot classify an archive as executable; archive integrity and coverage use the [generated ZIP procedure](running.md#generated-zips).
 
@@ -28,7 +28,7 @@ A hold saves the explanations privately and prepares a comment using fixed descr
 
 A pass grants no execution permission and does not certify the PR's safety. Injection can evade a judge or distort a model's conclusion.
 
-The target is checked against the selected project's origin or explicit target configuration before `gh` contacts it. `--project` determines that boundary, even when BStack is installed elsewhere. The controller keeps GitHub publication authority; the review models receive no GitHub tool. The publisher validates findings, escapes model prose, creates evidence links itself, and rechecks freshness. Public receipts contain reproducible hashes, not signatures or proof that another checkout's models ran. Other developers' reviews remain discussion evidence.
+The target is checked against the selected project's origin or explicit target configuration before the selected GitHub connection contacts it. Only the controller reads [closing issues](running.md#link-the-requirements). It builds the request from the validated repository and issue number. It never opens a URL supplied by the PR. `--project` determines that boundary, even when BStack is installed elsewhere. The controller keeps GitHub publication authority; the review models receive no GitHub tool. The publisher validates findings, escapes model prose, creates evidence links itself, and rechecks freshness. Public receipts contain reproducible hashes, not signatures or proof that another checkout's models ran. Other developers' reviews remain discussion evidence.
 
 ## Executing PR code
 

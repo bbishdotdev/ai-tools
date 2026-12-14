@@ -654,7 +654,19 @@
           "path": "skills/interrogate/references/code-quality-review.md",
           "sha256": "623d3d8122d075c303b562783b471a732992e84166b318f85ab6d6c118b13304"
         }
-      ]
+      ],
+      "origin": {
+        "source_repository": "https://github.com/mattpocock/skills",
+        "source_commit": "665a2d04a818b88e57e5f535f958794134857c25",
+        "source_path": "skills/engineering/code-review",
+        "reason": "Adapted the requirements and standards checks for the existing review-pr reviewers and adjudicator.",
+        "files": [
+          {
+            "path": "SKILL.md",
+            "sha256": "a3f74e069e9f8fc81fd11471dd16f4002f81bd7abb84c4879a4461b5f17bba81"
+          }
+        ]
+      }
     }
   ]
 }

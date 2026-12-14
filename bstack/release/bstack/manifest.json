@@ -21,9 +21,9 @@
     {
       "mode": 420,
       "path": "ATTRIBUTION.md",
-      "sha256": "e62ad414cb129116e29092d1820e84de3f6274aa28886213e61d298e767358ee",
+      "sha256": "b376697bb9689db17bb5b2991f9d1f4857af952189b3c73ceb49684df353cf9e",
       "source": "bstack/ATTRIBUTION.md",
-      "source_sha256": "02c46bcbe8d38033c8257182c671c35f70ca2c6b59734fbb83da1bcde164f765",
+      "source_sha256": "ec8572cc9e0a9b7f2c1f735f1065d6b6a39fde03a490d68c699353710e993f51",
       "transforms": [
         "render-canonical-attribution-links"
       ]
@@ -39,9 +39,9 @@
     {
       "mode": 420,
       "path": "README.md",
-      "sha256": "1e520fd545325f05a11e3d6d6e2ea0de32e752e61a8828f82f9bf35e352a15b0",
+      "sha256": "20d1a15418df7a9a9b6c18dd3cda4ce0c29d8ae0a333b3cc403bdb6d36035db7",
       "source": "bstack/package/templates/README.md",
-      "source_sha256": "068e3390ece9929cd1d9260e4b89b476b6bf677e38600af8a70c6ce197cdb8cb",
+      "source_sha256": "c68eeba0e9acc4f754efea6e09d239e3eab677de2bb7120efde661bcda572160",
       "transforms": [
         "render-release-template"
       ]
@@ -49,9 +49,9 @@
     {
       "mode": 420,
       "path": "SECURITY.md",
-      "sha256": "484fa8ef17252644a9f27cbcf51f28cd46637ea97f5d43ab73144926aaa28731",
+      "sha256": "d103cf7adc6e401907af98c8b913c128237ea761b727b37e6a9cef3f864f0fe1",
       "source": "bstack/SECURITY.md",
-      "source_sha256": "484fa8ef17252644a9f27cbcf51f28cd46637ea97f5d43ab73144926aaa28731",
+      "source_sha256": "d103cf7adc6e401907af98c8b913c128237ea761b727b37e6a9cef3f864f0fe1",
       "transforms": []
     },
     {
@@ -1153,9 +1153,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/INSTRUCTIONS.md",
-      "sha256": "49816c7051f93a3b374222448b98f9c583ed8fc2075613d805ce849f9e5adfe6",
+      "sha256": "43ca0be2cb6935a22582b1181428b6f8b8ebbf9f8215f9aa383733648dd17fe4",
       "source": "bstack/engineering/review-pr/SKILL.md",
-      "source_sha256": "a3ef989124f548a0cae9ceb8c7c07ac49892eb2196d3cd3b1f3a12fba09d261b",
+      "source_sha256": "d8564519a9144dc26c2876f4efeb67e13ab1a03f54bae883677e27e3902397d5",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1175,25 +1175,25 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/references/adjudicator.md",
-      "sha256": "eaec29cb1b82a4fcd869ff6600255e7778e95ab76bdc173227509205ecc94d7d",
+      "sha256": "9bc84fa2ba587ad54673f0944e982eca0b81c62f434f822f73c1b5cab5d4b6c9",
       "source": "bstack/engineering/review-pr/references/adjudicator.md",
-      "source_sha256": "eaec29cb1b82a4fcd869ff6600255e7778e95ab76bdc173227509205ecc94d7d",
+      "source_sha256": "9bc84fa2ba587ad54673f0944e982eca0b81c62f434f822f73c1b5cab5d4b6c9",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/review-pr/references/reviewer.md",
-      "sha256": "d47891e5bf10138704a4c7d14c4d03a8bdcf3ed418f49df7e0476762b1edd127",
+      "sha256": "c0e4c3d7f02e60bfe74d1efe2839519f11a74ac14ba8b69b22b02d1f3c9a46a4",
       "source": "bstack/engineering/review-pr/references/reviewer.md",
-      "source_sha256": "d47891e5bf10138704a4c7d14c4d03a8bdcf3ed418f49df7e0476762b1edd127",
+      "source_sha256": "c0e4c3d7f02e60bfe74d1efe2839519f11a74ac14ba8b69b22b02d1f3c9a46a4",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/review-pr/references/rubric.md",
-      "sha256": "d1d029ee2af176b02d0bc2398240d1fdee1754a75642ad72540435b8bd6ca978",
+      "sha256": "252e945aea130259774341bb8462b805ce1b91b26644ded3b1fc37127ddd380e",
       "source": "bstack/engineering/review-pr/references/rubric.md",
-      "source_sha256": "69cf9de7e07b4f4ee9b5b51b9f8c943df331e7b93e401a47579bd7166488e0bc",
+      "source_sha256": "a3aa15dd1babca497a9e870826af09243b447104994be0b63e8d9d24b4cba82e",
       "transforms": [
         "rewrite-local-markdown-links"
       ]
@@ -1201,17 +1201,17 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/references/running.md",
-      "sha256": "c99ec93f84ea71388d80ddf0f2483471a8a6e8162fb7f8c8f033142b709712b9",
+      "sha256": "293b5b181e465a74dd6f03c0aa3744e1d6859d1fb550677bd65c092a096ed633",
       "source": "bstack/engineering/review-pr/references/running.md",
-      "source_sha256": "c99ec93f84ea71388d80ddf0f2483471a8a6e8162fb7f8c8f033142b709712b9",
+      "source_sha256": "293b5b181e465a74dd6f03c0aa3744e1d6859d1fb550677bd65c092a096ed633",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/review-pr/references/security.md",
-      "sha256": "387fbe694016a7e9fd3e6e8afc3cd80af5430f666ff0f181e985ffbdbe5cb886",
+      "sha256": "7f792a4ce07a5403af5ab2d1fed40c006151747c5026bd0f03c44793fdaf0f1f",
       "source": "bstack/engineering/review-pr/references/security.md",
-      "source_sha256": "387fbe694016a7e9fd3e6e8afc3cd80af5430f666ff0f181e985ffbdbe5cb886",
+      "source_sha256": "7f792a4ce07a5403af5ab2d1fed40c006151747c5026bd0f03c44793fdaf0f1f",
       "transforms": []
     },
     {
@@ -1233,9 +1233,9 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/contracts.py",
-      "sha256": "623f1aedbd09fba9a1aeb1bcbfc3df188306da0e4d62fc20a71ac8a552a39a09",
+      "sha256": "5dea4e08273693598e2621b156c985649d4c222fa5ce9fa909e38d7d45384a04",
       "source": "bstack/engineering/review-pr/scripts/contracts.py",
-      "source_sha256": "623f1aedbd09fba9a1aeb1bcbfc3df188306da0e4d62fc20a71ac8a552a39a09",
+      "source_sha256": "5dea4e08273693598e2621b156c985649d4c222fa5ce9fa909e38d7d45384a04",
       "transforms": []
     },
     {
@@ -1257,25 +1257,25 @@
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/preflight.py",
-      "sha256": "cc634567ac769ba136131b4f8973d6bbb6ace1ce557249a78c8ff001df7b7151",
+      "sha256": "52196975c75bfb8aef307cbd3dcf347f9f6a27c0dcb43b4691148b9630289bf8",
       "source": "bstack/engineering/review-pr/scripts/preflight.py",
-      "source_sha256": "cc634567ac769ba136131b4f8973d6bbb6ace1ce557249a78c8ff001df7b7151",
+      "source_sha256": "52196975c75bfb8aef307cbd3dcf347f9f6a27c0dcb43b4691148b9630289bf8",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/publication.py",
-      "sha256": "2549be1be81387c5cf5a8c3e8c64046fd759c09c6ad4eee90211a13070b6f865",
+      "sha256": "811e6538fc1505dfb216e3139a381261e58fb9f122619de802439da419a0cc24",
       "source": "bstack/engineering/review-pr/scripts/publication.py",
-      "source_sha256": "2549be1be81387c5cf5a8c3e8c64046fd759c09c6ad4eee90211a13070b6f865",
+      "source_sha256": "811e6538fc1505dfb216e3139a381261e58fb9f122619de802439da419a0cc24",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "engineering/review-pr/scripts/review.py",
-      "sha256": "22bc79bb51f452edda194d3a5a057318db6e0a45e325555dc359d2f83957f256",
+      "sha256": "dff2412aaeda29d60bc164e285b7bfbf707fa65658b438812c55d75d70522354",
       "source": "bstack/engineering/review-pr/scripts/review.py",
-      "source_sha256": "22bc79bb51f452edda194d3a5a057318db6e0a45e325555dc359d2f83957f256",
+      "source_sha256": "dff2412aaeda29d60bc164e285b7bfbf707fa65658b438812c55d75d70522354",
       "transforms": []
     },
     {
@@ -1707,9 +1707,9 @@
     {
       "mode": 420,
       "path": "github/graphql.py",
-      "sha256": "deeda65471c39ccacf2659cc4a92ec6a25b01b40edd9ce44e0734430342e2a59",
+      "sha256": "72bb08c298ee7e67ccb740545c246258d623e47bf949b5eedc853afe6c7ffc26",
       "source": "bstack/github/graphql.py",
-      "source_sha256": "deeda65471c39ccacf2659cc4a92ec6a25b01b40edd9ce44e0734430342e2a59",
+      "source_sha256": "72bb08c298ee7e67ccb740545c246258d623e47bf949b5eedc853afe6c7ffc26",
       "transforms": []
     },
     {
@@ -1739,9 +1739,9 @@
     {
       "mode": 420,
       "path": "github/reviews.py",
-      "sha256": "a95c5c77db697067a3f2722af4b2f6edeed6a5a6101f639833f5f8b5e792674d",
+      "sha256": "022a057c094a28464032ca44505e199070977f32706861ad3029279df3fed30f",
       "source": "bstack/github/reviews.py",
-      "source_sha256": "a95c5c77db697067a3f2722af4b2f6edeed6a5a6101f639833f5f8b5e792674d",
+      "source_sha256": "022a057c094a28464032ca44505e199070977f32706861ad3029279df3fed30f",
       "transforms": []
     },
     {
@@ -1759,7 +1759,7 @@
       "path": "layers.json",
       "sha256": "fd155eb53a91c5d0a848455f5fa2c5e6d0125619fca328ab82215e40f1d6f98e",
       "source": "bstack/layers.json",
-      "source_sha256": "2f330a43f097940f5f84073ee4bbd6454f49300585222ec386884ac65de1853f",
+      "source_sha256": "800365f4756a123cd217aa974dc3f19427f0fdaceb52fe40220a9ba858e718f8",
       "transforms": [
         "emit-portable-runtime-layer-summary"
       ]
