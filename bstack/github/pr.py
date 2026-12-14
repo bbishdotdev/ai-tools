@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+from time import perf_counter
 import uuid
 from urllib.parse import quote
 
@@ -25,6 +26,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/github"))
+import git_evidence
 from accounts import rejected_value, valid_login
 from attribution import resolve as resolve_attribution
 from cli_output import command_failure
@@ -135,7 +137,7 @@ def authenticated_login(client):
 
 class GitHub:
     def __init__(self, repo, host="github.com", transport="cli", read_transport=None, profile="github", server="github", bridge=None, routes=None, exclude_methods=()):
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or set(repo.split("/")) & {".", ".."}:
             fail("validation", "--repo must be owner/repo. " + rejected_value("--repo", repo))
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", host):
             fail("validation", "Invalid GitHub host. " + rejected_value("--host", host))
@@ -274,9 +276,14 @@ class GitHub:
                 or any(not isinstance(value[role], dict) or any(not isinstance(value[role].get(key), str)
                        or not value[role][key] for key in ("ref", "sha")) for role in ("head", "base"))):
             fail("github_read_failed", "Publication requires complete PR body, revision, draft and timestamp metadata")
-        from urllib.parse import urlparse
-        if urlparse(value.get("html_url", "")).hostname != self.host:
-            fail("wrong_host", "The selected connection returned a PR from a different GitHub host")
+        base = value["base"].get("repo")
+        actual = base.get("full_name") if isinstance(base, dict) else None
+        if not isinstance(actual, str) or actual.casefold() != self.repo.casefold():
+            fail("target_changed", "PR base repository differs from the selected repository. " + rejected_value("base", actual))
+        expected = f"https://{self.host}/{self.repo}/pull/{value['number']}"
+        url = value.get("html_url")
+        if not isinstance(url, str) or url.rstrip("/").casefold() != expected.casefold():
+            fail("wrong_host", f"The PR URL does not match {expected}")
         return metadata(value)
 
     def pulls(self):
@@ -284,16 +291,42 @@ class GitHub:
         if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
             fail("github_read_failed", "Expected paginated open pull requests")
         prs = [self.checked_metadata(pr) for page in pages for pr in page]
+        if any(pr["state"] != "open" for pr in prs):
+            fail("github_read_failed", "Open PR inventory included closed work. Rescan before publication")
         if len({pr["number"] for pr in prs}) != len(prs):
             fail("github_read_failed", "Open PR pagination changed during the read; scan again")
         return prs
 
+    def resolve_repository(self, base, head):
+        from forge import repository_identity
+        client = self.selected_client("metadata")
+        initial = self.target(base, head) if isinstance(client, MCPTransport) and client.profile == "github" else None
+        identity = repository_identity(client, self.host, self.repo, initial["head"]["sha"] if initial else None)
+        if identity["repo"] != self.repo:
+            self.repo = identity["repo"]
+            self.clients.clear()
+            self.writer = self.client(self.routes.default)
+            self.reader = self.client(self.routes.overrides.get("read", self.routes.default))
+            if initial:
+                canonical = self.target(base, head)
+                if any(initial[role]["sha"] != canonical[role]["sha"] for role in initial):
+                    fail("target_changed", "The old and current repository names resolved to different branches")
+                initial = canonical
+        return identity, initial
+
     def target(self, base, head):
+        client = self.selected_client("refs")
+        if isinstance(client, GraphQLTransport) or isinstance(client, MCPTransport) and client.profile == "github":
+            try:
+                refs = client.target_refs(base, head)
+            except TransportError as exc:
+                fail(exc.code, str(exc))
+            return {role: {"repo": self.repo, "ref": name, "sha": refs[role]} for role, name in (("base", base), ("head", head))}
         result = {}
         for role, ref in (("base", base), ("head", head)):
             value = self.api("git/ref/heads/" + quote(ref, safe=""))
             if not isinstance(value, dict) or value.get("ref") != "refs/heads/" + ref:
-                fail("unsupported_target", "Target must be a pushed branch in the selected repository")
+                fail("unsupported_target", "Target must be a pushed branch in the selected repository. " + rejected_value(role, ref))
             result[role] = {"repo": self.repo, "ref": ref, "sha": value["object"]["sha"]}
         return result
 
@@ -325,35 +358,82 @@ def patch_changes(patch):
     return sum(line.startswith(("+", "-")) for line in patch.splitlines())
 
 
-def scan_repository(gh, base, head, out):
+def verify_repository(gh, scan):
+    if scan.get("repositoryId"):
+        from forge import repository_identity
+        identity = repository_identity(gh.selected_client("metadata"), gh.host, gh.repo, scan["target"]["head"]["sha"])
+        if identity["id"] != scan["repositoryId"] or identity["repo"].casefold() != scan["repo"].casefold():
+            fail("target_changed", "Repository identity changed or cannot be confirmed. Rescan with the current name")
+
+
+def git_comparisons(gh, project, first, source, repository):
+    if source == "api":
+        return {}
+    overrides = gh.routes.overrides if isinstance(gh, GitHub) else {}
+    if source != "auto" and any(op in overrides for op in ("compare", "files")):
+        fail("validation", "Use either explicit comparison routes or a Git-only source")
+    pins = {}
+    if "compare" not in overrides:
+        pins["target"] = (first["target"]["base"]["sha"], first["target"]["head"]["sha"])
+    if "files" not in overrides:
+        for pr in first["openPrs"]:
+            pins[pr["number"]] = (pr["base"]["sha"], pr["head"]["sha"])
+    return git_evidence.collect(project, gh.host, gh.repo, pins, source, repository)
+
+
+def scan_repository(gh, base, head, out, project=None, source="auto", repository=None):
     if ":" in head or ":" in base or head == base:
         fail("unsupported_target", "Use distinct pushed same-repository branch names; fork targets are unsupported")
     if Path(out).exists():
         fail("output_exists", "Scan output already exists; choose a new path")
-    first = snapshot(gh, base, head)
+    start = perf_counter()
+    requested = gh.repo
+    identity, initial = gh.resolve_repository(base, head) if project is not None and isinstance(gh, GitHub) else ({}, None)
+    first = {"target": initial or gh.target(base, head), "openPrs": gh.pulls()}
+    inventory = perf_counter()
+    comparisons = git_comparisons(gh, project or Path.cwd(), first, source, repository)
+    collected = perf_counter()
     issues = []
     report = {"version": VERSION, "createdAt": now(), "repo": gh.repo, "host": gh.host,
               "base": base, "head": head, **first, "comparison": {}, "pullRequests": []}
-    try:
-        comparison = gh.api("compare/" + first["target"]["base"]["sha"] + "..." +
-                            first["target"]["head"]["sha"] + "?per_page=100", pages=True)
-        if not isinstance(comparison, list) or not comparison:
-            fail("github_read_failed", "Comparison pages are missing")
-        report["comparison"] = dict(comparison[0])
-        report["comparison"]["commits"] = [commit for page in comparison for commit in page.get("commits", [])]
-        files = report["comparison"].get("files", [])
-        if len(files) >= 300:
-            issues.append("Target comparison reaches GitHub's 300-file limit; additional files may be omitted")
-        if len(report["comparison"]["commits"]) < report["comparison"].get("total_commits", 0):
-            issues.append("Target comparison commit list is incomplete")
-        files_coverage(files, issues, "Target")
-    except Error as exc:
-        issues.append("Target comparison unavailable: " + str(exc))
-    if len(first["openPrs"]) > MAX_PRS:
-        issues.append(f"Only the first {MAX_PRS} open PRs have detailed patches; all metadata was saved")
-    for pr in first["openPrs"][:MAX_PRS]:
+    if identity.get("id"):
+        report["repositoryId"] = identity["id"]
+    if gh.repo != requested:
+        report["requestedRepo"] = requested
+    if "target" in comparisons:
+        report["comparison"] = comparisons["target"]
+    else:
+        try:
+            if source in ("local", "git"):
+                fail("missing_objects", "Could not verify the pinned Git commits and merge base")
+            comparison = gh.api("compare/" + first["target"]["base"]["sha"] + "..." +
+                                first["target"]["head"]["sha"] + "?per_page=100", pages=True)
+            if not isinstance(comparison, list) or not comparison:
+                fail("github_read_failed", "Comparison pages are missing")
+            report["comparison"] = dict(comparison[0])
+            report["comparison"]["commits"] = [commit for page in comparison for commit in page.get("commits", [])]
+            files = report["comparison"].get("files")
+            if not isinstance(files, list):
+                fail("github_read_failed", "Target files are missing")
+            if len(files) >= 300:
+                issues.append("Target comparison reaches GitHub's 300-file limit; additional files may be omitted")
+            if len(report["comparison"]["commits"]) < report["comparison"].get("total_commits", 0):
+                issues.append("Target comparison commit list is incomplete")
+            files_coverage(files, issues, "Target")
+        except Error as exc:
+            issues.append("Target comparison unavailable: " + str(exc))
+    for index, pr in enumerate(first["openPrs"]):
         detail = dict(pr)
         detail["sameHead"] = same_head(pr, report)
+        if pr["number"] in comparisons:
+            evidence = comparisons[pr["number"]]
+            detail.update(evidence, changedFiles=len(evidence["files"]))
+            report["pullRequests"].append(detail)
+            continue
+        if source in ("local", "git") or index >= MAX_PRS:
+            reason = "the pinned Git diff is unavailable" if source in ("local", "git") else "API detail limit reached"
+            issues.append(f"PR #{pr['number']}: {reason}")
+            continue
         try:
             raw = gh.api(f"pulls/{pr['number']}")
             if metadata(raw) != pr:
@@ -372,6 +452,7 @@ def scan_repository(gh, base, head, out):
             detail["files"] = detail.get("files", [])
             issues.append(f"PR #{pr['number']} details unavailable: {exc}")
         report["pullRequests"].append(detail)
+    compared = perf_counter()
     try:
         last = snapshot(gh, base, head)
         if last != first:
@@ -381,10 +462,91 @@ def scan_repository(gh, base, head, out):
     report["openPrFingerprint"] = fingerprint(first["openPrs"])
     report["coverage"] = {"complete": not issues, "issues": issues, "openPrs": len(first["openPrs"]),
                           "detailedPrs": len(report["pullRequests"])}
+    save_scan(report, Path(out))
+    result = scan_summary(report, out)
+    result["gitComparisons"] = len(comparisons)
+    result["timingsMs"] = {"inventory": elapsed(start, inventory), "git": elapsed(inventory, collected),
+                           "apiDiffs": elapsed(collected, compared), "checkAndSave": elapsed(compared)}
+    return result
+
+
+def elapsed(start, end=None):
+    return round(((end or perf_counter()) - start) * 1000, 1)
+
+
+def part_path(path, checksum):
+    if not isinstance(checksum, str) or not re.fullmatch("[a-f0-9]{64}", checksum):
+        fail("invalid_scan", "Invalid scan evidence identifier")
+    return path.with_name(path.name + ".parts") / checksum
+
+
+def write_block(path, block):
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
+        stream.write(block)
+
+
+def needs_parts(report):
+    size = len(canonical({**report, "comparison": {}, "pullRequests": []}).encode()) + 100
+    for _, record in scan_records(report):
+        size += len(canonical(record).encode()) + 1
+        if size > MAX_BYTES:
+            return True
+    return False
+
+
+def save_scan(report, path):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if needs_parts(report):
+        parts = {}
+        path.with_name(path.name + ".parts").mkdir(mode=0o700)
+        for key, record in scan_records(report):
+            evidence = {name: record.pop(name) for name in ("files", "commits") if name in record}
+            if not evidence:
+                continue
+            data = canonical(evidence).encode()
+            parts[key] = []
+            for offset in range(0, len(data), MAX_BYTES):
+                block = data[offset:offset + MAX_BYTES]
+                checksum = hashlib.sha256(block).hexdigest()
+                file = part_path(path, checksum)
+                if not file.exists():
+                    write_block(file, block)
+                parts[key].append(checksum)
+        report["parts"] = parts
     report["scanId"] = digest(report)
-    Path(out).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    write_json(out, report, exclusive=True)
-    return scan_summary(report, out)
+    data = canonical(report)
+    if len(data.encode()) > MAX_BYTES:
+        fail("response_too_large", "Scan metadata alone exceeds 50 MiB")
+    write_file(path, data, exclusive=True)
+
+
+def scan_records(scan):
+    yield "target", scan["comparison"]
+    for pr in scan["pullRequests"]:
+        yield str(pr["number"]), pr
+
+
+def restore_parts(scan, path, keys=None, destination=None):
+    for key, record in scan_records(scan):
+        if keys is not None and key not in keys:
+            continue
+        blocks = []
+        for checksum in scan.get("parts", {}).get(key, []):
+            file = part_path(path, checksum)
+            if file.is_symlink() or file.parent.is_symlink() or not file.is_file() or file.stat().st_size > MAX_BYTES:
+                fail("invalid_scan", "Saved scan evidence is missing or invalid. Rescan before publishing")
+            block = file.read_bytes()
+            if hashlib.sha256(block).hexdigest() != checksum:
+                fail("invalid_scan", "Saved scan evidence changed. Rescan before publishing")
+            if destination:
+                target = part_path(destination, checksum)
+                target.parent.mkdir(exist_ok=True, mode=0o700)
+                if not target.exists():
+                    write_block(target, block)
+            else:
+                blocks.append(block)
+        if blocks:
+            record.update(json.loads(b"".join(blocks)))
 
 
 def validate_scan(scan):
@@ -413,6 +575,7 @@ def coverage_notes(issues):
 
 def scan_summary(scan, path=None):
     return {"status": "scanned", "scanId": scan["scanId"], "path": str(Path(path).resolve()) if path else None,
+            "repo": scan["repo"], "requestedRepo": scan.get("requestedRepo", scan["repo"]),
             "target": scan["target"], "coverage": {**scan["coverage"], "issues": coverage_notes(scan["coverage"]["issues"])},
             "pullRequests": [{"number": pr["number"], "url": pr["url"], "title": pr["title"],
                               "sameHead": same_head(pr, scan)} for pr in scan["openPrs"]]}
@@ -550,7 +713,9 @@ def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=Non
     except ValueError as error:
         fail("invalid_model", str(error))
     signature = model_signature(attribution.model, attribution.evidence)
-    validate_visual(scan, body)
+    visual_scan = {**scan, "comparison": dict(scan["comparison"])}
+    restore_parts(visual_scan, Path(scan_path), {"target"})
+    validate_visual(visual_scan, body)
     media = read_json(media_path) if media_path else []
     if not isinstance(media, list):
         fail("invalid_media", "Media must be an array")
@@ -625,7 +790,8 @@ def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=Non
         target = directory / item["file"]
         shutil.copyfile(source, target)
         os.chmod(target, 0o600)
-    write_json(directory / "scan.json", scan, True)
+    restore_parts(scan, Path(scan_path), destination=directory / "scan.json")
+    write_file(directory / "scan.json", canonical(scan), exclusive=True)
     write_json(directory / "review.json", review, True)
     write_file(directory / "body.source.md", body, True)
     write_file(directory / "body.fallback.md", fallback_body, True)
@@ -655,6 +821,11 @@ def load_bundle(directory):
         if file.resolve().is_relative_to(directory) is False or not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != expected:
             fail("invalid_bundle", "Bundle files changed or are missing; prepare a new bundle")
     scan = validate_scan(read_json(directory / "scan.json"))
+    for checksums in scan.get("parts", {}).values():
+        for checksum in checksums:
+            name = str(part_path(Path("scan.json"), checksum))
+            if bundle["files"].get(name) != checksum:
+                fail("invalid_bundle", "Bundled evidence differs from the saved comparison")
     review = read_json(directory / "review.json")
     assessment = review_scan(scan, review)
     expected_draft = bundle["requestedDraft"] or bool(assessment["findings"]) or not assessment["complete"]
@@ -932,6 +1103,19 @@ def mutation(gh, operation, fields, directory, state, stage):
     return result
 
 
+def created_pr(gh, bundle, state, result):
+    prefix = f"https://{bundle['host']}/{bundle['repo']}/pull/"
+    receipt = re.fullmatch(re.escape(prefix) + r"([1-9][0-9]*)", (result.output or "").strip(), re.I)
+    if result.ok and receipt:
+        try:
+            candidate = gh.pr(int(receipt[1]))
+        except Error:
+            candidate = None
+        if candidate and candidate["number"] == int(receipt[1]) and candidate["state"] == "open" and owned(candidate, bundle):
+            return candidate
+    return reconcile(gh, bundle, state)
+
+
 def reconcile(gh, bundle, state):
     if state.get("pr"):
         pr = gh.pr(state["pr"]["number"])
@@ -990,6 +1174,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
     gh = gh or GitHub(bundle["repo"], bundle["host"])
     with publication_locks(directory):
         bundle, scan, state = load_bundle(directory)
+        verify_repository(gh, scan)
         body_path = publication_body(directory, state)
         pr = reconcile(gh, bundle, state) if state["attempted"] else None
         rejected_create = (state.get("lastMutation", {}).get("stage") == "creating" and
@@ -1028,7 +1213,8 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
         if not fresh:
             return {"status": "review_stale", "pr": pr["url"] if pr else None,
                     "message": "Target SHAs or open PR metadata changed; rescan and review before publication"}
-        if pr:
+        media = read_json(directory / "media.json")
+        if pr and media:
             if media_method in {"host", "existing"} and not state.get("mediaDone"):
                 gh.verify_writer(scan["target"], "body")
             prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, actual_body=pr["body"], gh=gh)
@@ -1048,17 +1234,17 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
             if existing:
                 return {"status": "existing_pr", "pullRequests": [{"number": item["number"], "url": item["url"]} for item in existing],
                         "message": "Same-head PR already exists; no body or readiness changes authorized"}
-            gh.verify_writer(scan["target"], "create")
-            prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, gh=gh)
-            body_path = publication_body(directory, state)
-            fresh, current = freshness(gh, scan)
-            if not fresh:
-                return {"status": "review_stale", "pr": None,
-                        "message": "Review evidence changed while resolving media; rescan before publication"}
-            if any(same_head(item, scan) for item in current["openPrs"]):
-                fail("existing_pr", "A same-head PR appeared while resolving media; no creation authorized")
+            if media:
+                gh.verify_writer(scan["target"], "create")
+                prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, gh=gh)
+                body_path = publication_body(directory, state)
+                fresh, current = freshness(gh, scan)
+                if not fresh:
+                    return {"status": "review_stale", "pr": None,
+                            "message": "Review evidence changed while resolving media; rescan before publication"}
+                if any(same_head(item, scan) for item in current["openPrs"]):
+                    fail("existing_pr", "A same-head PR appeared while resolving media; no creation authorized")
             fields = {"base": bundle["base"], "head": bundle["head"], "title": bundle["title"], "body_file": body_path}
-            media = read_json(directory / "media.json")
             if media and not state.get("mediaDone") and media_method in {"auto", "cli"} and gh.supports("create_attachments"):
                 if state.get("mediaAttempted"):
                     fail("upload_uncertain", "Reconcile the previous attachment attempt before creating or uploading again")
@@ -1066,21 +1252,15 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
                 state["mediaAttempted"] = True
                 save_state(directory, state)
             result = mutation(gh, "create", fields, directory, state, "creating")
-            pr = reconcile(gh, bundle, state)
-            if pr is None:
-                # The create URL may be visible before the open-PR listing catches up.
-                match = re.search(r"https://[^\s]+/pull/(\d+)\b", result.output or "")
-                if match:
-                    candidate = gh.pr(int(match[1]))
-                    if owned(candidate, bundle):
-                        pr = candidate
+            pr = created_pr(gh, bundle, state, result)
             if pr is None:
                 event(directory, state, "creation_uncertain", status="uncertain_creation")
                 fail("uncertain_creation", "Creation could not be reconciled. The attempt is saved; retries will only recover, never create again")
-            event(directory, state, "created", pr={"number": pr["number"], "url": pr["url"]}, lastBodyHash=digest(pr["body"]))
+            expected_hash = None if fields.get("attachments") else digest(body_path.read_text())
+            event(directory, state, "created", pr={"number": pr["number"], "url": pr["url"]}, lastBodyHash=expected_hash)
             if fields.get("attachments"):
                 if generated_media_body(pr["body"], directory, state):
-                    state.update(mediaDone=True, mediaResult="attached")
+                    state.update(mediaDone=True, mediaResult="attached", lastBodyHash=digest(pr["body"]))
                     save_state(directory, state)
                 else:
                     fail("upload_incomplete", "The draft exists, but its attachment delivery is incomplete or uncertain; reconcile saved URLs before retrying", pr=pr["url"])
@@ -1155,6 +1335,7 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
     gh = gh or GitHub(bundle["repo"], bundle["host"])
     with publication_locks(previous, directory):
         bundle, scan, state = load_bundle(directory)
+        verify_repository(gh, scan)
         old_bundle, _, old_state = load_bundle(previous)
         body_path = publication_body(directory, state)
         if not old_state.get("pr"):
@@ -1179,14 +1360,15 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
         if observed == "current":
             state.update(pr={"number": number, "url": actual["url"]}, lastBodyHash=digest(actual["body"]))
             save_state(directory, state)
-        if media_method in {"host", "existing"} and not state.get("mediaDone") and read_json(directory / "media.json"):
-            gh.verify_writer(scan["target"], "body")
-        prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, actual_body=actual["body"], gh=gh)
-        body_path = publication_body(directory, state)
-        fresh, actual, observed = observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number)
-        if not fresh:
-            return {"status": "review_stale", "pr": actual["url"],
-                    "message": "Review evidence changed while resolving media; rescan before refreshing"}
+        if read_json(directory / "media.json"):
+            if media_method in {"host", "existing"} and not state.get("mediaDone"):
+                gh.verify_writer(scan["target"], "body")
+            prepare_media(directory, bundle, state, media_method, media_bindings, media_hosts, bridge, actual_body=actual["body"], gh=gh)
+            body_path = publication_body(directory, state)
+            fresh, actual, observed = observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number)
+            if not fresh:
+                return {"status": "review_stale", "pr": actual["url"],
+                        "message": "Review evidence changed while resolving media; rescan before refreshing"}
         if bundle["retainDraft"] and not actual["draft"]:
             mutation(gh, "draft", {"number": number}, directory, state, "returning_to_draft")
             actual = gh.pr(number)
@@ -1236,6 +1418,7 @@ class Parser(argparse.ArgumentParser):
 
 def main(argv=None):
     bridge = None
+    started = perf_counter()
     try:
         parser = Parser(description=__doc__)
         commands = parser.add_subparsers(dest="command", required=True)
@@ -1245,10 +1428,13 @@ def main(argv=None):
         scan.add_argument("--base", required=True)
         scan.add_argument("--head", required=True)
         scan.add_argument("--out", type=Path, required=True)
+        scan.add_argument("--source", choices=("auto", "git", "local", "api"), default="auto",
+                          help="Prefer available Git objects, allow a Git fetch, require local objects, or use API diffs only")
+        scan.add_argument("--source-repo", type=Path, help="Local Git repository containing the pinned commits")
         show = commands.add_parser("show", help="Read a saved scan or one PR's full details")
         show.add_argument("--scan", type=Path, required=True)
         selection = show.add_mutually_exclusive_group()
-        selection.add_argument("--number", type=int)
+        selection.add_argument("--number", type=int, action="append")
         selection.add_argument("--target", action="store_true")
         selection.add_argument("--full", action="store_true")
         prepare = commands.add_parser("prepare", help="Render a self-contained publication bundle")
@@ -1293,25 +1479,30 @@ def main(argv=None):
             operations = {"refs", "inventory", "metadata", "compare", "files"} if args.command == "scan" else READS | WRITES
             if active and (args.command != "capabilities" or args.probe) and (routes.needs_bridge(operations) or getattr(args, "media_method", None) == "host"):
                 bridge = HostBridge(args.project, args.bridge_timeout, mode=args.bridge_mode)
-            target = {"repo": args.repo, "host": args.host} if args.command in {"scan", "capabilities"} else load_bundle(args.bundle.resolve())[0]
+            target = {"repo": args.repo, "host": args.host} if args.command in {"scan", "capabilities"} else read_json(args.bundle / "bundle.json")
             if active:
                 gh = GitHub(target["repo"], target["host"], args.transport, None,
                             args.mcp_profile, args.mcp_server, bridge, connection.get("routes"), connection.get("exclude_methods", ()))
         if args.command == "capabilities":
             result = gh.capabilities(args.probe)
         elif args.command == "scan":
-            result = scan_repository(gh, args.base, args.head, args.out)
+            result = scan_repository(gh, args.base, args.head, args.out, args.project, args.source, args.source_repo)
         elif args.command == "show":
             value = validate_scan(read_json(args.scan))
+            if args.full or args.target or args.number:
+                restore_parts(value, args.scan, None if args.full else {"target"} if args.target else set(map(str, args.number)))
             if args.full:
                 result = value
             elif args.target:
                 result = {"scanId": value["scanId"], "target": value["target"],
-                          "comparison": value["comparison"], "coverage": value["coverage"]}
+                          "comparison": value["comparison"], "coverage": {**value["coverage"], "issues": coverage_notes(value["coverage"]["issues"])}}
             elif args.number is not None:
-                result = next((pr for pr in value["pullRequests"] if pr["number"] == args.number), None)
-                if result is None:
-                    fail("pr_not_scanned", "PR details are not present in this scan")
+                by_number = {pr["number"]: pr for pr in value["pullRequests"]}
+                missing = sorted(set(args.number) - by_number.keys())
+                if missing:
+                    fail("pr_not_scanned", "PR details are not present in this scan", numbers=missing)
+                selected = [by_number[number] for number in args.number]
+                result = selected[0] if len(selected) == 1 else selected
             else:
                 result = scan_summary(value, args.scan)
         elif args.command == "prepare":
@@ -1321,6 +1512,8 @@ def main(argv=None):
             result = refresh_bundle(args.bundle, args.previous, args.write, gh, args.media_method, args.media_bindings, args.media_host, bridge)
         else:
             result = publish_bundle(args.bundle, args.write, gh, args.media_method, args.media_bindings, args.media_host, bridge)
+        if args.command in ("scan", "prepare", "publish", "refresh"):
+            result.setdefault("timingsMs", {})["total"] = elapsed(started)
         output = {"ok": True, "value": result}
         bridge.finish(output) if bridge else print(canonical(output))
         return 0
@@ -1329,7 +1522,7 @@ def main(argv=None):
         bridge.finish(output) if bridge else print(canonical(output))
         return 1
     except (OSError, KeyError, TypeError, ValueError, TransportError) as exc:
-        output = {"ok": False, "error": {"code": "invalid_input", "message": str(exc)}}
+        output = {"ok": False, "error": {"code": getattr(exc, "code", "invalid_input"), "message": str(exc)}}
         bridge.finish(output) if bridge else print(canonical(output))
         return 1
     finally:

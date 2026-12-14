@@ -207,7 +207,7 @@ class TransportTests(unittest.TestCase):
         self.addCleanup(fixture.tearDown)
         blank = raw_pr()
         blank.pop("body")
-        blank["html_url"] = "https://forge.example/acme/tool/pull/41"
+        blank["html_url"] = "https://forge.example/acme/tool/pull/7"
         fake = FakeGitHub()
         fake.raw[blank["number"]] = blank
         calls = []

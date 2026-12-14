@@ -201,6 +201,51 @@ class PRTests(unittest.TestCase):
         self.assertEqual(saved["comparison"]["files"][0], FILE)
         self.assertEqual(saved["scanId"], pr.validate_scan(saved)["scanId"])
 
+    def test_large_scans_keep_verifiable_patch_data_in_the_bundle(self):
+        gh = FakeGitHub([raw_pr(7), raw_pr(8)])
+        gh.compare_files = [{**FILE, "patch": "@@ -1 +1 @@\n-old\n+" + ("long" * 3000)}]
+        with mock.patch.object(pr, "MAX_BYTES", 6000):
+            self.prepare(gh)
+            scan = pr.read_json(self.scan_path)
+            self.assertGreater(len(scan["parts"]["target"]), 1)
+            first = pr.part_path(self.scan_path, scan["parts"]["target"][0])
+            first.write_bytes(b"changed")
+            with self.assertRaisesRegex(pr.Error, "evidence changed"):
+                pr.prepare_bundle(self.scan_path, self.review_path, "Example", self.body_path, self.root / "other")
+            bundle_scan = self.bundle / "scan.json"
+            saved = pr.load_bundle(self.bundle)[1]
+            pr.restore_parts(saved, bundle_scan)
+            self.assertEqual(saved["comparison"]["files"], gh.compare_files)
+        result = subprocess.run([sys.executable, str(HELPER), "show", "--scan", str(bundle_scan),
+                                 "--number", "8", "--number", "7"], capture_output=True, text=True, check=True)
+        self.assertEqual([(r["number"], r["files"][0]["patch"]) for r in json.loads(result.stdout)["value"]],
+                         [(8, FILE["patch"]), (7, FILE["patch"])])
+        pr.part_path(bundle_scan, scan["parts"]["target"][0]).unlink()
+        with self.assertRaisesRegex(pr.Error, "Bundle files changed"):
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(gh.calls, [])
+
+    def test_local_scan_includes_drafts_and_keeps_missing_objects_incomplete(self):
+        gh = FakeGitHub([raw_pr(7), dict(raw_pr(8), draft=True)])
+        gh.raw[8]["base"]["sha"] = "different-base"
+        def collect(project, host, repo, pins, source, repository):
+            self.assertEqual(pins[8], ("different-base", "other-sha"))
+            self.assertEqual(source, "local")
+            gh.refs["head"]["sha"] = "moved"
+            return {"target": {"files": [FILE] * 301}, 8: {"files": [FILE]}}
+        with mock.patch.object(pr.git_evidence, "collect", side_effect=collect):
+            result = pr.scan_repository(gh, "main", "feature", self.scan_path, self.root, "local")
+        self.assertFalse(result["coverage"]["complete"])
+        self.assertEqual(gh.reads, [])
+        self.assertEqual(result["gitComparisons"], 2)
+        self.assertEqual(len(result["coverage"]["issues"]), 2)
+        self.assertIn("#7", result["coverage"]["issues"][0])
+        self.assertIn("changed during", result["coverage"]["issues"][1])
+        saved = pr.read_json(self.scan_path)
+        self.assertEqual(len(saved["comparison"]["files"]), 301)
+        self.assertTrue(saved["pullRequests"][0]["draft"])
+        self.assertEqual(pr.review_scan(saved, {"version": 1, "scanId": saved["scanId"], "reviews": []})["missing"], [7, 8])
+
     def test_comparison_300_file_cap_is_incomplete(self):
         gh = FakeGitHub()
         gh.compare_files = [FILE] * 300
@@ -703,6 +748,16 @@ class PRTests(unittest.TestCase):
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
 
+    def test_unexpected_create_body_cannot_be_promoted_on_retry(self):
+        gh, _ = self.prepare()
+        gh.after_create = lambda server: server.raw[99].update(body=server.raw[99]["body"] + "Edited")
+        for _ in range(2):
+            with self.assertRaises(pr.Error) as caught:
+                pr.publish_bundle(self.bundle, True, gh)
+            self.assertEqual(caught.exception.code, "body_changed")
+        self.assertEqual(len(self.mutations(gh, "create")), 1)
+        self.assertTrue(gh.raw[99]["draft"])
+
     def test_external_body_edit_never_overwritten(self):
         gh, _ = self.prepare(draft=True)
         pr.publish_bundle(self.bundle, True, gh)
@@ -929,6 +984,20 @@ class PRTests(unittest.TestCase):
             self.assertIn("login", str(rejected.exception))
             self.assertIn(fragment, str(rejected.exception))
             self.assertNotIn("hidden", str(rejected.exception))
+
+    def test_mixed_readers_must_agree_on_the_pr_base_and_url_but_fork_heads_are_valid(self):
+        gh = pr.GitHub("acme/tool")
+        row = raw_pr()
+        row["head"]["repo"]["full_name"] = "contributor/tool"
+        with mock.patch.object(gh, "api", return_value=[[row]]):
+            self.assertEqual(gh.pulls()[0]["head"]["repo"], "contributor/tool")
+            row["base"]["repo"]["full_name"] = "acme/other"
+            with self.assertRaisesRegex(pr.Error, "acme/other"):
+                gh.pulls()
+            row["base"]["repo"]["full_name"] = "acme/tool"
+            row["html_url"] = "https://github.com/acme/other/pull/7"
+            with self.assertRaisesRegex(pr.Error, "URL"):
+                gh.pulls()
 
     def test_api_pagination_and_branch_encoding(self):
         gh = pr.GitHub("acme/tool")
