@@ -1,0 +1,136 @@
+bstack/engineering/reflect/SKILL.md
+  s_45ae739f01fae4::t_7b7fdadc7ba481 13,15-20
+  s_45ae739f01fae4::t_dc96d6c3fd0de8 21
+bstack/release/bstack/shared/handoff/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_4054016c6ad13c 14-16,31
+bstack/shared/skills/bstack-guide/references/routes.md
+  s_45ae739f01fae4::t_9238b39f3d8534 8-10
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_9238b39f3d8534 9-14
+bstack/scripts/package.py
+  s_45ae739f01fae4::t_c6461688565358 338-345,372-373,460
+  s_45ae739f01fae4::t_eaf0dfcf455e0b 461
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_4054016c6ad13c 16-17
+bstack/shared/skills/bstack-router/SKILL.md
+  s_45ae739f01fae4::t_b69e26b00ac111 26-27,58
+  s_45ae739f01fae4::t_ca1779017b015e 59
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_4054016c6ad13c 318,323,347,396,398,402
+bstack/shared/skills/bstack-router/playbooks/eval.md
+  s_45ae739f01fae4::t_b69e26b00ac111 1-25
+bstack/package/selection.json
+  s_45ae739f01fae4::t_c6461688565358 57,77
+bstack/release/bstack/shared/router/WORKFLOW.md
+  s_45ae739f01fae4::t_4054016c6ad13c 26-27,58
+  s_45ae739f01fae4::t_5058cba0946528 59
+bstack/engineering/recall/SKILL.md
+  s_45ae739f01fae4::t_7b7fdadc7ba481 3,11,13,15-16
+  s_45ae739f01fae4::t_dc96d6c3fd0de8 17
+bstack/sdlc/skills/domain-modeling/SKILL.md
+  s_45ae739f01fae4::t_303c93ce6739dc 12,16
+bstack/scripts/guide_catalog.py
+  s_45ae739f01fae4::t_c6461688565358 19,98,113-119,121,202
+bstack/scripts/test_package.py
+  s_45ae739f01fae4::t_c6461688565358 30,38,324-330
+  s_45ae739f01fae4::t_0eccf5d26b0e04 331
+bstack/shared/skills/handoff/SKILL.md
+  s_45ae739f01fae4::t_7b7fdadc7ba481 14-16,31
+bstack/ATTRIBUTION.md
+  s_45ae739f01fae4::t_99da4a403d4d48 15,18-21
+bstack/release/bstack/sdlc/domain-modeling/CONTEXT-FORMAT.md
+  s_45ae739f01fae4::t_4054016c6ad13c 3-5
+bstack/release/bstack/shared/router/playbooks/eval.md
+  s_45ae739f01fae4::t_4054016c6ad13c 1-25
+bstack/UPSTREAM.md
+  s_45ae739f01fae4::t_9238b39f3d8534 23-25
+bstack/engineering/to-pr/SKILL.md
+  s_45ae739f01fae4::t_b69e26b00ac111 20
+bstack/release/bstack/engineering/poteto-mode/WORKFLOW.md
+  s_45ae739f01fae4::t_4054016c6ad13c 132
+bstack/README.md
+  s_45ae739f01fae4::t_6d2c25b1f1479c 92
+  s_45ae739f01fae4::t_9238b39f3d8534 90-91,100
+bstack/release/bstack/engineering/maintain-verification-skill/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_4054016c6ad13c 24
+bstack/release/bstack/engineering/recall/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_4054016c6ad13c 3,12,14,16-18
+bstack/release/bstack/engineering/to-pr/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_4054016c6ad13c 20
+bstack/engineering/benchmark-checklist/agents/openai.yaml
+  s_45ae739f01fae4::t_eaf0dfcf455e0b 1-2
+bstack/release/bstack/layers.json
+  s_45ae739f01fae4::t_4054016c6ad13c 7,528-531,565-586
+bstack/engineering/to-pr/references/local-review.md
+  s_45ae739f01fae4::t_b69e26b00ac111 1-6,8-23
+  s_45ae739f01fae4::t_6d2c25b1f1479c 7
+bstack/release/bstack/engineering/to-pr/references/local-review.md
+  s_45ae739f01fae4::t_4054016c6ad13c 1-6,8-23
+  s_45ae739f01fae4::t_cddaecb5758f1b 7
+bstack/layers.json
+  s_45ae739f01fae4::t_ea96ce977b18ef 182,191-198,278-290,389-401,523-535,666-669,672-684,730-795
+bstack/release/bstack/shared/bstack-guide/references/routes.md
+  s_45ae739f01fae4::t_4054016c6ad13c 8-10
+bstack/release/bstack/index.json
+  s_45ae739f01fae4::t_4054016c6ad13c 12,51
+bstack/release/bstack/engineering/benchmark-checklist/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_cddaecb5758f1b 20
+  s_45ae739f01fae4::t_4054016c6ad13c 1-19,21-26
+bstack/release/bstack/sdlc/domain-modeling/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_4054016c6ad13c 12,16
+bstack/release/bstack/SKILL.md
+  s_45ae739f01fae4::t_4054016c6ad13c 25
+bstack/engineering/create-verification-skill/SKILL.md
+  s_45ae739f01fae4::t_dc96d6c3fd0de8 27-29
+  s_45ae739f01fae4::t_303c93ce6739dc 25-26,50-52
+bstack/engineering/maintain-verification-skill/SKILL.md
+  s_45ae739f01fae4::t_914dc11b086b9f 24
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_9238b39f3d8534 16-17
+bstack/shared/references/workspace.md
+  s_45ae739f01fae4::t_303c93ce6739dc 33-35
+bstack/release/bstack/ATTRIBUTION.md
+  s_45ae739f01fae4::t_4054016c6ad13c 15,18-21
+bstack/release/bstack/engineering/benchmark-checklist/agents/openai.yaml
+  s_45ae739f01fae4::t_4054016c6ad13c 1-2
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_4054016c6ad13c 24,26,42,44,60,109,162,183-190,192,194-204,226,248,270,292,300,302,313,399,421,443,485,507,555,557,559,569,590,609,624,1042,1066,1068,1070,1080,1088,1090,1101,1123,1145,1183,1351,1389,1411,1433,1455,1463,1465,1477,1490-1492,1494,1496-1497,1531,1564,1707,1771,1773,1781,1783,1857,1859,1867,1869,1882,1905,1928,1951,1974,1997,2020,2059,2082,2111,2132,2140,2142,2148,2150,2177,2208,2264,2266,2279,2497,2499-2502,2522,2530,2532,2539-2546,2583,2605,2626,2807-2811,2928
+  s_45ae739f01fae4::t_cddaecb5758f1b 191,193,1493,1495
+bstack/release/bstack/engineering/reflect/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_4054016c6ad13c 14,16-22
+bstack/release/bstack/shared/references/workspace.md
+  s_45ae739f01fae4::t_4054016c6ad13c 33-35
+bstack/sdlc/skills/domain-modeling/CONTEXT-FORMAT.md
+  s_45ae739f01fae4::t_303c93ce6739dc 3-5
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_4054016c6ad13c 318,323,347,396,398,402
+bstack/engineering/benchmark-checklist/SKILL.md
+  s_45ae739f01fae4::t_6d2c25b1f1479c 20
+  s_45ae739f01fae4::t_eaf0dfcf455e0b 1-19,21-26
+bstack/release/bstack/engineering/create-verification-skill/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_4054016c6ad13c 26-30,51-53
+.agents/skills/benchmark-checklist
+  s_45ae739f01fae4::t_c204382cd77155 1
+.claude/skills/benchmark-checklist
+  s_45ae739f01fae4::t_f661eb487350fe 1
+.cursor/skills/benchmark-checklist
+  s_45ae739f01fae4::t_0597934a5e6737 1
+.grok/skills/benchmark-checklist
+  s_45ae739f01fae4::t_8145ec873d0dd8 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5c28006a309f845bce9070f073d363167bc26e5c",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
