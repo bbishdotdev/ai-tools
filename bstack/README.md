@@ -101,6 +101,8 @@ Ask for a [local review](engineering/to-pr/references/local-review.md) before op
 
 Some workflows need more than the host running your chat. For example, [review-pr](engineering/review-pr/SKILL.md) needs an authenticated GitHub connection and the configured model CLIs. Installing bstack does not sign in to those services. The [model doctor](INSTALL.md#check-optional-model-workflows) tests the selected models and supports local wrapper commands. Reviewers search and read the entire pinned repository with each CLI's own read-only tools. No MCP server, extra system packages, or file-read approvals are needed, and BStack does not sandbox the reviewer CLIs. Running the app or tests during review is optional and needs a separate credential-free worker.
 
+`to-pr` reads pinned Git diffs locally when available, including for drafts. It can fetch missing commits in one batch with `scan --source git`. Use `--bridge-mode file` for MCP calls when a background tool closes stdin.
+
 `to-pr` supports selected CLI, direct REST, and MCP publication connections. Image delivery is chosen separately. See the [publication guide](engineering/to-pr/references/publishing.md) for supported operations and recovery.
 
 Full setup shows the current PR review models and effort before asking you to keep or change them. It also offers PR visuals and lets you save grilling models for later while keeping work human-guided. These checks send small model requests; they do not start the workflows. Before Arena or Interrogate starts, your agent explains what it will produce, who will participate, and the extra model usage.

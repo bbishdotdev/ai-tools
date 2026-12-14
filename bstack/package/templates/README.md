@@ -130,6 +130,8 @@ Upgrades keep the existing setting. A full verifier audit is a separate explicit
 
 ## Pull requests
 
+PR scans compare pinned Git commits locally when possible. The [publishing guide](engineering/to-pr/references/publishing.md) explains bulk fetching, missing patches, and [background replies in Claude Code](engineering/to-pr/references/host-bridge.md#use-claude-code-in-the-background).
+
 Use [to-pr](engineering/to-pr/INSTRUCTIONS.md) for authorized PR delivery. It reuses the completed implementation and review, produces a short visual briefing, and checks all open work for duplicate or conflicting intent. Flagged or incomplete reviews publish as drafts with linked notices.
 
 Use [review-pr](engineering/review-pr/INSTRUCTIONS.md) for an independent assessment. Include `Fixes #42` in the PR description to check the change against an issue in the same repository, or name a committed spec. Use [resolve-pr](engineering/resolve-pr/INSTRUCTIONS.md) on the author's side to check feedback before fixing or replying. It limits changes to the PR's purpose and keeps unrelated suggestions separate.

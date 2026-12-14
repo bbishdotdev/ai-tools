@@ -77,10 +77,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.0.1:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.1.0:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v4.0.1' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.1.0' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.
@@ -313,6 +313,12 @@ When automatic routing is enabled for Codex, review its hooks by opening `codex`
 Cursor and Grok's after-tool reminders do not provide first-tool or tool-free prompt injection.
 
 ## Update, migrate, and remove
+
+On a fresh clone, BStack can use Python 3.11+ on PATH. A local `.bstack/python.path` is optional. Doctor compares the interpreter each hook actually starts with the one the launcher selected. A launcher and its executable can have different paths.
+
+When Claude Code cannot start Python, its BStack guard still blocks Bash and MCP calls. Install Python 3.11 or newer in a terminal outside Claude Code. From the repository root, run `python3 .bstack/package/scripts/bstack.py setup`, then restart Claude Code. After an upgrade, start a fresh session in the same checkout so the current hooks capture model attribution.
+
+Setup retires recognized legacy Claude hooks in `.claude/settings.local.json` while keeping personal settings private. Check Doctor's `sharing.local_claude_hooks` for ambiguous entries and `sharing.tracked_private_paths` for files Git already tracks. Review those files before committing.
 
 BStack 4.0 replaces `setup-bstack` with `bstack-setup`. Update saved commands and project guidance to the new name. The installer removes the old entries it owns; it preserves unrelated files in those directories. There is no compatibility alias. Start a fresh agent session after upgrading so its skill list reflects the change.
 
