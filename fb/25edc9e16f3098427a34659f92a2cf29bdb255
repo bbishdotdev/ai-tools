@@ -1,0 +1,108 @@
+bstack/release/bstack/engineering/review-pr/scripts/review.py
+  s_45ae739f01fae4::t_af835425b04a95 237-239,263-264
+bstack/release/bstack/github/reviews.py
+  s_45ae739f01fae4::t_88049650bcad97 89,91-92,98-102,105,109-122,124-125,322-323
+  s_45ae739f01fae4::t_af835425b04a95 90,93-97,103-104,106-108,123,126-135,324-344
+  s_45ae739f01fae4::t_a50a58bd39bc7d 345
+bstack/release/bstack/engineering/review-pr/references/security.md
+  s_45ae739f01fae4::t_af835425b04a95 23,31
+bstack/github/tests/test_review_transports.py
+  s_45ae739f01fae4::t_f2d8ec3ca7d1ce 63-76,168-169,201-203,302-304,315,327-328,438-448
+  s_45ae739f01fae4::t_8d161781e5414e 19,41-56
+  s_45ae739f01fae4::t_4f25b99993b11b 34-40
+  s_45ae739f01fae4::t_aa1ebded69be9e 449
+  s_45ae739f01fae4::t_b53ff4f754ee3a 11,20-33,57-62
+bstack/engineering/review-pr/scripts/contracts.py
+  s_45ae739f01fae4::t_39151b106606a1 53
+bstack/README.md
+  s_45ae739f01fae4::t_a174c78996f259 98-99
+bstack/github/reviews.py
+  s_45ae739f01fae4::t_438a8ae3d0854d 90,93-104,106-108,116-117,119-135,324-344
+  s_45ae739f01fae4::t_4f25b99993b11b 118
+  s_45ae739f01fae4::t_e6ae28359d7219 89,91-92,105,109-115,322-323,345
+bstack/release/bstack/github/graphql.py
+  s_45ae739f01fae4::t_af835425b04a95 353-363
+bstack/engineering/review-pr/references/rubric.md
+  s_45ae739f01fae4::t_59b6909917370a 13-18,20
+  s_45ae739f01fae4::t_51ab7468fb05cd 19
+bstack/release/bstack/engineering/review-pr/references/rubric.md
+  s_45ae739f01fae4::t_af835425b04a95 13-18,20
+  s_45ae739f01fae4::t_88049650bcad97 19
+bstack/release/bstack/engineering/review-pr/references/running.md
+  s_45ae739f01fae4::t_af835425b04a95 118-125,140,144
+bstack/github/tests/test_review.py
+  s_45ae739f01fae4::t_86d93e6e25e205 78-79,786-827,830-832,837-841,1548,1556
+  s_45ae739f01fae4::t_51ab7468fb05cd 828-829,833-836
+bstack/engineering/review-pr/references/adjudicator.md
+  s_45ae739f01fae4::t_59b6909917370a 7-9
+bstack/engineering/review-pr/scripts/review.py
+  s_45ae739f01fae4::t_39151b106606a1 237-239,263-264
+bstack/release/bstack/engineering/review-pr/scripts/preflight.py
+  s_45ae739f01fae4::t_af835425b04a95 23,41-42,45-46,117-119
+bstack/release/bstack/engineering/review-pr/scripts/publication.py
+  s_45ae739f01fae4::t_af835425b04a95 25-28,42-44,168-169,287,378,390-391,421
+  s_45ae739f01fae4::t_88049650bcad97 298-300
+bstack/release/bstack/ATTRIBUTION.md
+  s_45ae739f01fae4::t_af835425b04a95 21
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_af835425b04a95 24,26,42,44,52,54,1156,1158,1178,1180,1186,1188,1204,1206,1212,1214,1236,1238,1260,1262,1276,1278,1710,1712,1762
+  s_45ae739f01fae4::t_88049650bcad97 1194,1196,1268,1270,1742,1744
+bstack/release/bstack/engineering/review-pr/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_af835425b04a95 30-32,42
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_45ae739f01fae4::t_59b6909917370a 34-41
+bstack/github/graphql.py
+  s_45ae739f01fae4::t_438a8ae3d0854d 353-363
+bstack/engineering/review-pr/scripts/preflight.py
+  s_45ae739f01fae4::t_39151b106606a1 23,41-42,45-46,117-119
+bstack/SECURITY.md
+  s_45ae739f01fae4::t_a174c78996f259 29
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_af835425b04a95 91,134
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_a174c78996f259 8
+bstack/release/bstack/engineering/review-pr/scripts/contracts.py
+  s_45ae739f01fae4::t_af835425b04a95 53
+bstack/release/bstack/engineering/review-pr/references/adjudicator.md
+  s_45ae739f01fae4::t_af835425b04a95 7-9
+bstack/engineering/review-pr/scripts/publication.py
+  s_45ae739f01fae4::t_723622dfdf84d0 25-28,42-44,168-169,287,378,390-391,421
+  s_45ae739f01fae4::t_51ab7468fb05cd 298-300
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_a174c78996f259 91,134
+bstack/release/bstack/engineering/review-pr/references/reviewer.md
+  s_45ae739f01fae4::t_af835425b04a95 7-9
+bstack/ATTRIBUTION.md
+  s_45ae739f01fae4::t_a174c78996f259 21
+bstack/engineering/review-pr/references/running.md
+  s_45ae739f01fae4::t_a174c78996f259 140,144
+  s_45ae739f01fae4::t_59b6909917370a 118-125
+bstack/engineering/review-pr/references/security.md
+  s_45ae739f01fae4::t_a174c78996f259 23,31
+bstack/engineering/review-pr/references/reviewer.md
+  s_45ae739f01fae4::t_59b6909917370a 7-9
+bstack/layers.json
+  s_45ae739f01fae4::t_e27147efbb3a0e 657-669
+bstack/engineering/review-pr/SKILL.md
+  s_45ae739f01fae4::t_a174c78996f259 30-32,42
+bstack/release/bstack/SECURITY.md
+  s_45ae739f01fae4::t_af835425b04a95 29
+bstack/github/tests/test_graphql.py
+  s_45ae739f01fae4::t_d28646647d3592 121-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fb25edc9e16f3098427a34659f92a2cf29bdb255",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
