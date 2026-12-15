@@ -4,12 +4,11 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
-- [4.2.0 release candidate](release-notes/4.2.0.md) adds repository reflection, evidence before implementation, instruction removal experiments and prioritized verification gaps.
-
 ## Published releases
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.2.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.0) | 2026-12-15 | [Repository audits, shared CLI wrappers and safer draft recovery](release-notes/4.2.0.md) |
 | [4.1.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.1.0) | 2026-12-14 | [Faster PR scans, clearer prompts and paired evaluations](release-notes/4.1.0.md) |
 | [4.0.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.0.1) | 2026-12-12 | [Keep reviews running when discussion or CI changes](release-notes/4.0.1.md) |
 | [4.0.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.0.0) | 2026-12-11 | [Shared repository setup and publication routes](release-notes/4.0.0.md) |
