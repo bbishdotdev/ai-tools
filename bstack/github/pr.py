@@ -1018,7 +1018,8 @@ def publish_media(gh, directory, bundle, state, actual, method):
 def check_owned_body(pr, bundle, state):
     if not owned(pr, bundle) or pr["state"] != "open":
         fail("ownership_changed", "PR marker, target, or open status changed; no further writes authorized", pr=pr["url"])
-    if state.get("lastBodyHash") and digest(pr["body"]) != state["lastBodyHash"]:
+    expected_hash = state.get("lastBodyHash") or state.get("mediaObservedBodyHash")
+    if (state.get("pr") or expected_hash) and digest(pr["body"]) != expected_hash:
         fail("body_changed", "PR body changed outside this publication; no further writes authorized", pr=pr["url"])
 
 
