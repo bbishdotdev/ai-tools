@@ -58,7 +58,7 @@ metadata:
 
 # Install bstack
 
-This folder is the complete bstack 4.1.0 release. Keep its scripts, workflows, references, manifest, and license notices together. Bundled workflow bodies use `INSTRUCTIONS.md`, so only this installer appears before setup creates the project skills. It needs Python 3.11 or newer; no archive extraction or upstream download is required.
+This folder is the complete bstack 4.2.0 release. Keep its scripts, workflows, references, manifest, and license notices together. Bundled workflow bodies use `INSTRUCTIONS.md`, so only this installer appears before setup creates the project skills. It needs Python 3.11 or newer; no archive extraction or upstream download is required.
 
 The optional `metadata.dependencies` list declares relative paths to bundled public skill instructions for importers that support this extension. An importer may ignore it; it does not execute setup or grant host trust.
 

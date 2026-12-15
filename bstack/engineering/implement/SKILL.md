@@ -19,7 +19,7 @@ Use the [shared request helper](../../shared/references/workspace-requests.md) f
 
 Follow its actual column. Eligible Backlog moves to Ready before In progress; Ready moves to In progress; an In-progress ticket resumes without repeating the transition. Review remains in review unless an authorized correction returns it to In progress with a reason. Done is complete unless explicitly reopened through Backlog with a reason. Use the revision returned by each mutation. A maintenance claim on stale or blocked work cannot bypass readiness. Source review requires reconciling changed decisions and explicit acknowledgement against current identities; do not clear it just to pass a gate. Preserve other actors' claims and scoped work.
 
-When PR delivery is in scope and a before/after would help review, capture the relevant UI, output, or measurement before changing it. Preserve enough context for an honest comparison.
+Use the router's [evidence guidance](../../shared/skills/bstack-router/SKILL.md#visible-execution-and-evidence) before editing. If a before/after would help an authorized PR, capture the UI, output or measurement now and repeat under the same conditions afterward.
 
 Follow the router's matching PStack engineering playbook and its implementation/review separation. Reuse established grounding. Use the accepted prototype as a reference; subject carried-over code to normal review and testing. Record meaningful progress and evidence, renewing a live claim for longer work. Re-read and reconcile if a write conflicts or the claim is revoked.
 

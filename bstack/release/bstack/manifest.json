@@ -39,7 +39,7 @@
     {
       "mode": 420,
       "path": "README.md",
-      "sha256": "7b58a8ca5468fed09c104230fd8a6b7c9ecaa11305b5ba31959f63e086122504",
+      "sha256": "30d6c60eea4a2a801f06a8c30236b65fe7a7189105e342355afea8cbe7f7db49",
       "source": "bstack/package/templates/README.md",
       "source_sha256": "3cb48e96f9cfc931ff196d2e54c28e3df68c67ff2611d7cf8087ee83ba9e2cfc",
       "transforms": [
@@ -57,7 +57,7 @@
     {
       "mode": 420,
       "path": "SKILL.md",
-      "sha256": "9ec440e14e8ef7d55fc1a66a30c52345e3c90fe58ab2e40e8f11d36b15e4a952",
+      "sha256": "dd587491e4900865e02350bf8519ecba542d25ac534111d3b01075a04690dc83",
       "source": "bstack/package/templates/folder-install.md",
       "source_sha256": "9e28e3e14184cfbb043debd7952879e428010192ee925e6cd7c749b031180d72",
       "transforms": [
@@ -468,9 +468,9 @@
     {
       "mode": 420,
       "path": "engineering/implement/INSTRUCTIONS.md",
-      "sha256": "0f7f6d171395dddfd9c0446f818c65e266d304e0c453a9874ff4e50aebcc78cd",
+      "sha256": "85ffb922bc48a614d2f611d26f7d320cbc53d0712c9fcd3896a6d26358f90130",
       "source": "bstack/engineering/implement/SKILL.md",
-      "source_sha256": "9b6d160942f7909110d31598ac7f69ecc81343e7b87dc146f7502744ab0f6aa9",
+      "source_sha256": "ae0255389c915eccb051114a39516b6cb948978536b5dc7eab1007e299720fd1",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -552,9 +552,9 @@
     {
       "mode": 420,
       "path": "engineering/maintain-verification-skill/INSTRUCTIONS.md",
-      "sha256": "f5682f0abd71a8ded7c6bd2892b3293bb1d36b85bb5f106cdd9cd2c66ef1cbae",
+      "sha256": "f99dd14a83feb1ee41d71566aab64ab7affb21d14a10a831f7f3b37445ae017e",
       "source": "bstack/engineering/maintain-verification-skill/SKILL.md",
-      "source_sha256": "47991cb1bafbed1055d33dfb9c9dd301d936224f69d8e19721738d45157dfe28",
+      "source_sha256": "a80d9b87823e4fecdb92856634f2fc64359a364a653b9370a4fcdb2774776fe4",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1085,9 +1085,9 @@
     {
       "mode": 420,
       "path": "engineering/reflect/INSTRUCTIONS.md",
-      "sha256": "05d167f05fc494e32af06e3638c98aaf4ce0d40e5b95255568e66f97e206cb79",
+      "sha256": "892653fb5c6ee97b4cf83b3bc87587e4f19a06f5599d77a3d62e4c7f79788056",
       "source": "bstack/engineering/reflect/SKILL.md",
-      "source_sha256": "5a146a5647f93510b1b22df3b7e63cd8273f495cd049d6d8dac70eb0614c879a",
+      "source_sha256": "bfab7a4a9e37c0671976bafe5c11cc0556349823836943c289234f089924abd1",
       "transforms": [
         "private-workflow-filename",
         "public-skill-invocation-policy"
@@ -1102,6 +1102,14 @@
       "transforms": [
         "public-skill-invocation-policy"
       ]
+    },
+    {
+      "mode": 420,
+      "path": "engineering/reflect/repository.md",
+      "sha256": "50740f99403f38336e2c4ad568a7d0284f0ff6722ac045eb5018a53376ea9362",
+      "source": "bstack/engineering/reflect/repository.md",
+      "source_sha256": "50740f99403f38336e2c4ad568a7d0284f0ff6722ac045eb5018a53376ea9362",
+      "transforms": []
     },
     {
       "mode": 420,
@@ -1778,7 +1786,7 @@
       "path": "index.json",
       "sha256": "1c5d1d86c82258141c0807ec749b9c94efe5b89e96fef5abc5d4b02e183a756c",
       "source": "bstack/package/selection.json",
-      "source_sha256": "63885141903cb0bb5f8971a53cf70272f0dab5406c3a6a01f36c4901255df333",
+      "source_sha256": "a99cb944faaacfcf708ee4f1b52b6d9dc238012f155f16e08d8b85eb654cfb89",
       "transforms": [
         "resolve-selected-workflows-and-overrides"
       ]
@@ -2145,17 +2153,17 @@
     {
       "mode": 420,
       "path": "shared/bstack-guide/assets/overview.html",
-      "sha256": "d1575a8e0c815634659691f69231398405b34bc6ec6ce8ab4f13f002e0cae2b3",
+      "sha256": "d4cdec8e957035286b3a892cd69ca776c31e1ffebeccf076abb4ff8eb990a453",
       "source": "bstack/shared/skills/bstack-guide/assets/overview.html",
-      "source_sha256": "d1575a8e0c815634659691f69231398405b34bc6ec6ce8ab4f13f002e0cae2b3",
+      "source_sha256": "d4cdec8e957035286b3a892cd69ca776c31e1ffebeccf076abb4ff8eb990a453",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "shared/bstack-guide/references/routes.md",
-      "sha256": "ab52a7377ae1251f943718f938a10936ee2e1ce07fc116bb2978a8c9afe6d560",
+      "sha256": "aaa4124c64a41e91f28201f2b1defcdcc12ab0424b602cf1a4b2f6da9db07b0d",
       "source": "bstack/shared/skills/bstack-guide/references/routes.md",
-      "source_sha256": "ab52a7377ae1251f943718f938a10936ee2e1ce07fc116bb2978a8c9afe6d560",
+      "source_sha256": "aaa4124c64a41e91f28201f2b1defcdcc12ab0424b602cf1a4b2f6da9db07b0d",
       "transforms": []
     },
     {
@@ -2543,9 +2551,9 @@
     {
       "mode": 420,
       "path": "shared/router/WORKFLOW.md",
-      "sha256": "8375bfd7b35e7c12b4bdab77c175c923eab941d60e18407fe7319fc41db812cc",
+      "sha256": "7cd0cf8789a579fa216df54d633b88bd8f621ec19ed3b0be6acd59c447e1d0e6",
       "source": "bstack/shared/skills/bstack-router/SKILL.md",
-      "source_sha256": "d6a04dafcab5fecd6d1b892bb503358c63513b22a949105bb30abaf2050032e3",
+      "source_sha256": "7b4671fd1b6ef75dee0b6e080bf27cd8ad756e19d084da4acfe7b5213e32afc9",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -2555,9 +2563,9 @@
     {
       "mode": 420,
       "path": "shared/router/playbooks/eval.md",
-      "sha256": "5f46f00ccd88177ed813f001990e725a2363ceba2eb5b572422aef1e9f98a89f",
+      "sha256": "9f18daa448d61e67aecad59a451eda4dbfdeaab5a189de9b6e9e2577f457242e",
       "source": "bstack/shared/skills/bstack-router/playbooks/eval.md",
-      "source_sha256": "5f46f00ccd88177ed813f001990e725a2363ceba2eb5b572422aef1e9f98a89f",
+      "source_sha256": "9f18daa448d61e67aecad59a451eda4dbfdeaab5a189de9b6e9e2577f457242e",
       "transforms": []
     },
     {
@@ -2946,7 +2954,7 @@
       "path": "engineering/recall/INSTRUCTIONS.md"
     },
     "reflect": {
-      "description": "Review an agent session for recurring workflow lessons and propose focused improvements to existing skills or checks. Use when the user asks to reflect on how the work went.",
+      "description": "Reflect on an agent session and propose workflow improvements. Audit repository history for recurring mistakes only on /reflect repo or a clear request for that audit.",
       "implicit": true,
       "path": "engineering/reflect/INSTRUCTIONS.md"
     },
@@ -3060,5 +3068,5 @@
   "source_repository": "https://github.com/cursor/plugins",
   "source_revision": "e31650eea443aaea1e84cc15d88c13f40080b275",
   "upstream_updates": "reviewed-build-only",
-  "version": "4.1.0"
+  "version": "4.2.0"
 }

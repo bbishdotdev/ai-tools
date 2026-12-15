@@ -88,12 +88,16 @@ You can enter at any point. A bug fix does not need a Wayfinder map, and a plann
 | Build from an approved plan or a clear request | `implement`; automatic routing can also select the engineering workflow for an ordinary prompt |
 | Prepare, review, or respond to a PR | `to-pr`, `review-pr`, or `resolve-pr` |
 | Check a claimed speedup | `benchmark-checklist` checks that both versions completed the same work and reports errors and variation. |
-| Decide whether a skill or router change helps | Ask for an Eval against the unchanged version, using the same tasks and models. |
+| Check whether a rule still helps | Ask for an [Eval](shared/skills/bstack-router/playbooks/eval.md) with and without one instruction. Compare correctness and unnecessary work on the same tasks. |
+| Find recurring mistakes across commits | Run `/reflect repo` on a directory or revision range. It reads Git history, traces examples that predate each failure and proposes a replay without editing the project. |
+| Find user paths the verifier misses | Request a full `maintain-verification-skill` audit. It ranks gaps by risk and checks every mapped path. |
 | Catch up on prior work or improve a repeated agent workflow | `recall` highlights decisions waiting on you. `reflect` investigates repeat mistakes. `automate-me` finds routines worth automating. |
 | Audit stale Git worktrees before reclaiming disk | `worktree-cleanup` |
 | Set this repo's PR review priorities | `configure-pr` |
 
 Invoke a skill with your tool's native prefix, such as `$how` in Codex or `/how` in Claude Code and Cursor. [SDLC entries](sdlc/README.md) and [engineering entries](engineering/README.md) describe the individual workflows. The local [workspace app](workspace/README.md) and agent CLI share planning and ticket records.
+
+For a meaningful change, the agent identifies the user action, expected result and evidence before editing. Existing acceptance criteria or a verification recipe can cover this.
 
 Try `/reframe I lose my edits when I switch tabs` to get the words for the behavior. Then use `/sharpen` on the rewrite to specify how to reproduce the problem and verify a fix. You can request both in one message. Even with auto mode on, the agent waits for an explicit request to use these skills and stops at the rewritten prompt.
 

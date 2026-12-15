@@ -6,6 +6,9 @@ These are examples, not a required sequence. Choose only the steps that help wit
 | --- | --- |
 | Improve a prompt before sending it | Invoke `reframe` to name the problem in precise terms or `sharpen` to specify a method and a check. Ask for both to sharpen the reframed prompt. Neither runs the task. |
 | Decide if a change made an agent more reliable | Ask for an Eval on matched tasks. Include an unrelated request to catch accidental routing. |
+| Find recurring mistakes without a session transcript | Try `/reflect repo` with a path or commit range. The read-only report traces the cause and proposes a replay. |
+| Decide whether to remove a rule | Ask Eval to compare the same tasks with and without that instruction, including a valid exception. |
+| Find gaps in a verifier | Request a full `maintain-verification-skill` audit. It checks the mapped paths and ranks missing checks by risk. |
 | Validate a performance claim | Use `benchmark-checklist` to check work completed, failures and variation. Perf issue and Hillclimb use it when measuring. |
 | Catch up or investigate repeated mistakes | `recall` surfaces decisions waiting on you. `reflect` checks whether existing safeguards ran and how to prove a proposed fix. |
 | Understand existing code | `how` for how it works; `why` for the reason behind behavior; `teach` for a fuller explanation; `bro` only to restate the last answer more plainly. |
