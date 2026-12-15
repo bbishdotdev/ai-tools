@@ -3,64 +3,11 @@ name: bstack
 description: Install or upgrade the bundled bstack collection when the user asks to set up or update bstack in a project.
 metadata:
   package: bstack
-  dependencies:
-    - "./engineering/architect/INSTRUCTIONS.md"
-    - "./engineering/arena/INSTRUCTIONS.md"
-    - "./engineering/blast-radius/INSTRUCTIONS.md"
-    - "./engineering/bro/INSTRUCTIONS.md"
-    - "./engineering/control-cli/INSTRUCTIONS.md"
-    - "./engineering/control-ui/INSTRUCTIONS.md"
-    - "./engineering/deslop/INSTRUCTIONS.md"
-    - "./engineering/figure-it-out/INSTRUCTIONS.md"
-    - "./engineering/how/INSTRUCTIONS.md"
-    - "./engineering/interrogate/INSTRUCTIONS.md"
-    - "./engineering/poteto-mode/INSTRUCTIONS.md"
-    - "./engineering/show-me-your-work/INSTRUCTIONS.md"
-    - "./engineering/swarm/INSTRUCTIONS.md"
-    - "./engineering/tdd/INSTRUCTIONS.md"
-    - "./engineering/teach/INSTRUCTIONS.md"
-    - "./engineering/technical-writing/INSTRUCTIONS.md"
-    - "./engineering/typescript-best-practices/INSTRUCTIONS.md"
-    - "./engineering/why/INSTRUCTIONS.md"
-    - "./engineering/benchmark-checklist/INSTRUCTIONS.md"
-    - "./engineering/no-comments/INSTRUCTIONS.md"
-    - "./engineering/automate-me/INSTRUCTIONS.md"
-    - "./engineering/recall/INSTRUCTIONS.md"
-    - "./engineering/reflect/INSTRUCTIONS.md"
-    - "./engineering/worktree-cleanup/INSTRUCTIONS.md"
-    - "./shared/bstack-guide/INSTRUCTIONS.md"
-    - "./shared/configure-pr/INSTRUCTIONS.md"
-    - "./shared/reframe/INSTRUCTIONS.md"
-    - "./shared/sharpen/INSTRUCTIONS.md"
-    - "./engineering/create-verification-skill/INSTRUCTIONS.md"
-    - "./engineering/maintain-verification-skill/INSTRUCTIONS.md"
-    - "./sdlc/grilling/INSTRUCTIONS.md"
-    - "./sdlc/grill-me/INSTRUCTIONS.md"
-    - "./sdlc/grill-with-docs/INSTRUCTIONS.md"
-    - "./sdlc/domain-modeling/INSTRUCTIONS.md"
-    - "./sdlc/wayfinder/INSTRUCTIONS.md"
-    - "./sdlc/to-spec/INSTRUCTIONS.md"
-    - "./sdlc/to-tickets/INSTRUCTIONS.md"
-    - "./sdlc/triage/INSTRUCTIONS.md"
-    - "./sdlc/to-questionnaire/INSTRUCTIONS.md"
-    - "./shared/handoff/INSTRUCTIONS.md"
-    - "./engineering/research/INSTRUCTIONS.md"
-    - "./engineering/prototype/INSTRUCTIONS.md"
-    - "./engineering/implement/INSTRUCTIONS.md"
-    - "./engineering/to-pr/INSTRUCTIONS.md"
-    - "./engineering/review-pr/INSTRUCTIONS.md"
-    - "./engineering/resolve-pr/INSTRUCTIONS.md"
-    - "./shared/unslop/INSTRUCTIONS.md"
-    - "./shared/bstack-setup/INSTRUCTIONS.md"
-    - "./shared/bstack-auto/INSTRUCTIONS.md"
-    - "./shared/verify-bstack/INSTRUCTIONS.md"
 ---
 
 # Install bstack
 
-This folder is the complete bstack 4.2.0 release. Keep its scripts, workflows, references, manifest, and license notices together. Bundled workflow bodies use `INSTRUCTIONS.md`, so only this installer appears before setup creates the project skills. It needs Python 3.11 or newer; no archive extraction or upstream download is required.
-
-The optional `metadata.dependencies` list declares relative paths to bundled public skill instructions for importers that support this extension. An importer may ignore it; it does not execute setup or grant host trust.
+This folder is the complete bstack 4.2.1 release. Keep its scripts, workflows, references, manifest, and license notices together. Bundled workflow bodies use `INSTRUCTIONS.md`, so only this installer appears before setup creates the project skills. It needs Python 3.11 or newer; no archive extraction or upstream download is required.
 
 Target the Git repository containing the work. Resolve it with `git rev-parse --show-toplevel`, even if this installer lives elsewhere. Resolve [scripts/bstack.py](scripts/bstack.py) relative to this skill folder, choose an available Python 3.11+ interpreter, then run:
 

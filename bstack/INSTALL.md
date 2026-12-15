@@ -18,8 +18,6 @@ The controller requires Python 3.11+ on macOS or Linux. It installs the full col
 
 Copy `bstack/release/bstack/` intact into a repository or skill catalog. Its root `SKILL.md` is named `bstack`, so an importer can expose `/bstack` or `$bstack` as the setup entry. All required package files travel inside that folder. Individual bundled workflows use `INSTRUCTIONS.md`; recursive skill discovery sees only the installer until setup creates the project's public skills.
 
-This route is for distributing the release folder itself, including catalogs that do not import the development repository. Its root frontmatter declares bundled public skills under `metadata.dependencies` as relative paths. Installers that support this extension can use those declarations; other installers can ignore them. The complete folder remains required. Dependency metadata does not run repository setup or grant host trust.
-
 From a target project, a folder-aware distributor can install that one entry:
 
 ```sh
@@ -51,8 +49,6 @@ The `.bstack` ignore policy exposes only the shared installation files and keeps
 
 Claude's portable project hooks use `.claude/settings.json`. Upgrade moves only previously owned hooks from local settings and preserves unrelated entries in both files. Start a fresh session in each checkout; changing worktrees inside an existing Claude session is not covered by the setup check.
 
-A skill distributor controls which entries it registers and whether it runs installation steps. A distributor that ignores the root's dependency metadata and registers only `bstack` still supports the complete `/bstack setup` invocation.
-
 ## With skills.sh
 
 From the project where you want to use bstack, run:
@@ -77,10 +73,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.2.0:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.2.1:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v4.2.0' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.2.1' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.

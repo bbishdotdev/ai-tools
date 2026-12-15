@@ -450,11 +450,6 @@ def assemble(root=ROOT):
         assets[metadata] = generated_asset(
             "policy:\n  allow_implicit_invocation: " + str(implicit).lower() + "\n",
             root=root, transforms=("public-skill-invocation-policy",))
-    installer = assets[ENTRYPOINTS["installer"]]
-    dependencies = "\n".join("    - " + json.dumps("./" + record["path"]) for record in public.values())
-    assets[ENTRYPOINTS["installer"]] = replace(
-        installer, data=installer.data.decode().replace("@DEPENDENCIES@", dependencies).encode(),
-        transforms=(*installer.transforms, "public-skill-dependencies"))
     agents = {Path(agent).stem: mapping[upstream + "/agents/" + agent] for agent in selection["agents"]}
     all_playbooks = {PurePosixPath(source).stem: target for source, target in mapping.items()
                      if source.startswith(playbook_root) and source.endswith(".md")}
@@ -522,9 +517,8 @@ def assemble(root=ROOT):
         "## Distribute the complete folder\n\n"
         "Copy `bstack/` intact into a skill catalog and select its `bstack` entry, then invoke `/bstack setup` or "
         "`$bstack setup`. That invocation completes installation and the requested setup. After installation, use "
-        "`bstack-setup` to configure or check the project. The root skill declares optional relative-path dependencies "
-        "for importers that support them. Other importers can use the same bootstrap invocation. Keep the complete "
-        "folder; dependency metadata does not execute setup or grant host trust. No archive is required.\n\n"
+        "`bstack-setup` to configure or check the project. Setup creates the public skill entries from "
+        "`manifest.json`. No archive or separate skill downloads are required.\n\n"
         "Run `python3.12 bstack/scripts/bstack.py install --project <project-root>` directly if preferred, using any "
         "Python 3.11+ interpreter. One maintainer can commit the portable package, skill entries, project defaults, "
         "and host bindings after reviewing the installer's sharing report. Teammates receive them when cloning "
