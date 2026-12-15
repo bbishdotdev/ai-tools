@@ -59,6 +59,8 @@ Before the first live check for a selected workflow, reuse its saved launch comm
 python3 <absolute-package-path>/shared/model_cli.py --project <project-root> configure --cli <name> --command '<their command> {args}'
 ```
 
+Reuse each saved launcher across skills, including Arena and Interrogate CLI participants. Keep the setup checkout as `--project` even when `run --cwd` points to a separate candidate directory. Use absolute paths for file arguments to wrappers, including scripts passed to interpreters. Native host delegates use their own API.
+
 The helper saves the command privately in `.bstack/model-clis.json` and inserts native arguments at `{args}` without a shell. Do not infer the launch command from the CLI being present on `PATH`. Launchers must preserve arguments, stdin, output file locations, and exit status. Reserve stdout for the CLI response; send launcher messages to stderr or disable them. See the [review launch contract](../../engineering/review-pr/references/running.md) for response requirements.
 
 Explain that live checks send small model requests and may incur usage, but do not begin the workflow. Run `python3 <absolute-package-path>/scripts/bstack.py doctor --project <project-root> --live --workflow <workflow>` for each chosen and permitted workflow: `review-pr`, `grilling`, or `to-pr`. Grilling checks can run while human-guided mode remains selected. Recheck after changing a launch command. A failed optional workflow does not block basic installation, but that workflow remains blocked until its check passes. Never silently retry the plain binary or replace a chosen model after a launcher or authentication failure.
