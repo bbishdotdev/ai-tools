@@ -1,0 +1,18 @@
+bstack/engineering/reflect/repository.md
+  h_90d241c466c055 11,14-16,23-24
+bstack/release/bstack/engineering/reflect/repository.md
+  h_90d241c466c055 11,14-16,23-24
+bstack/release/bstack/manifest.json
+  h_90d241c466c055 1109,1111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "49601986cf207dd4f8a4ae7ef54824a71de252d0",
+  "prompts": {},
+  "humans": {
+    "h_90d241c466c055": {
+      "author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
