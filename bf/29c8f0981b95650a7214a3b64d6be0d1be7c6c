@@ -1,0 +1,44 @@
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_1cc2e34344b8d2 5,38
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_ff91f4608628f3 11
+bstack/release/bstack/SKILL.md
+  s_45ae739f01fae4::t_1cc2e34344b8d2 10
+bstack/release-notes/4.2.1.md
+  s_45ae739f01fae4::t_ff91f4608628f3 1-27
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_1cc2e34344b8d2 298,318
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_c2113d2c53c8bf 38
+bstack/README.md
+  s_45ae739f01fae4::t_c2113d2c53c8bf 27
+bstack/scripts/package.py
+  s_45ae739f01fae4::t_c2113d2c53c8bf 520-521
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_c2113d2c53c8bf 298
+  s_45ae739f01fae4::t_1cc2e34344b8d2 318
+bstack/INSTALL.md
+  s_45ae739f01fae4::t_1cc2e34344b8d2 76,79
+bstack/package/selection.json
+  s_45ae739f01fae4::t_1cc2e34344b8d2 4
+bstack/release/README.md
+  s_45ae739f01fae4::t_1cc2e34344b8d2 3,25
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_1cc2e34344b8d2 42,44,60,62,64,108,161,182,203,225,247,269,291,312,398,420,442,484,506,568,589,623,1041,1079,1100,1130,1152,1190,1358,1396,1418,1440,1462,1484,1538,1571,1714,1788,1897,1920,1943,1966,1989,2012,2035,2074,2097,2126,2147,2155,2157,2192,2223,2302,2547,2608,2630,2651,3072
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf29c8f0981b95650a7214a3b64d6be0d1be7c6c",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
