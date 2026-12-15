@@ -718,6 +718,27 @@ class OperationRouteTests(unittest.TestCase):
                 self.assertEqual(sum(args[:2] == ["pr", "create"] and "--attach" in args for args, _ in calls), 1)
                 self.assertFalse(any(args[:2] == ["pr", "edit"] and "--attach" in args for args, _ in calls))
 
+    def test_refresh_requires_exact_partial_native_create_body(self):
+        fixture, fake, bridge, _ = self.required_image()
+        forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge, routes={"create": "cli"})
+        self.cli(forge, fake, partial=True)
+        previous = fixture.bundle
+        with self.assertRaises(pr.Error) as failure:
+            pr.publish_bundle(previous, True, forge)
+        self.assertEqual(failure.exception.code, "upload_incomplete")
+        partial = fake.raw[99]["body"]
+        fake.raw[99]["body"] += "\nExternal edit."
+        fixture.bundle, fixture.scan_path = fixture.root / "refresh", fixture.root / "refresh-scan.json"
+        fixture.body_path.write_text("Revised draft.\n")
+        fixture.prepare(gh=forge, draft=True)
+        with self.assertRaises(pr.Error) as failure:
+            pr.refresh_bundle(fixture.bundle, previous, True, forge)
+        self.assertEqual(failure.exception.code, "body_changed")
+        self.assertEqual(fake.raw[99]["body"], partial + "\nExternal edit.")
+        fake.raw[99]["body"] = partial
+        self.assertEqual(pr.refresh_bundle(fixture.bundle, previous, True, forge)["status"], "draft")
+        self.assertIn("Revised draft.", fake.raw[99]["body"])
+
     def test_native_attachment_create_recovers_interruption_before_created_record(self):
         fixture, fake, bridge, _ = self.required_image()
         forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge, routes={"create": "cli"})

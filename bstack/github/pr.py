@@ -1018,7 +1018,8 @@ def publish_media(gh, directory, bundle, state, actual, method):
 def check_owned_body(pr, bundle, state):
     if not owned(pr, bundle) or pr["state"] != "open":
         fail("ownership_changed", "PR marker, target, or open status changed; no further writes authorized", pr=pr["url"])
-    if state.get("lastBodyHash") and digest(pr["body"]) != state["lastBodyHash"]:
+    expected_hash = state.get("lastBodyHash") or state.get("mediaObservedBodyHash")
+    if (state.get("pr") or expected_hash) and digest(pr["body"]) != expected_hash:
         fail("body_changed", "PR body changed outside this publication; no further writes authorized", pr=pr["url"])
 
 
@@ -1194,15 +1195,15 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
                 save_state(directory, state)
             else:
                 fail("body_changed", "PR body changed outside this publication; no changes made", pr=pr["url"])
-        if pr and not state.get("lastBodyHash") and pr["body"] != body_path.read_text():
-            complete = state.get("mediaAttempted") and generated_media_body(pr["body"], directory, state)
-            if complete or state.get("mediaObservedBodyHash") == digest(pr["body"]):
-                state.update(pr={"number": pr["number"], "url": pr["url"]}, lastBodyHash=digest(pr["body"]))
+        if pr and not state.get("lastBodyHash"):
+            if pr["body"] != body_path.read_text():
+                complete = state.get("mediaAttempted") and generated_media_body(pr["body"], directory, state)
+                if not complete and state.get("mediaObservedBodyHash") != digest(pr["body"]):
+                    fail("body_changed", "Recovered PR body differs from the prepared body; inspect it before further edits", pr=pr["url"])
                 if complete:
                     state.update(mediaDone=True, mediaResult="attached_recovered")
-                save_state(directory, state)
-            else:
-                fail("body_changed", "Recovered PR body differs from the prepared body; inspect it before further edits", pr=pr["url"])
+            state.update(pr={"number": pr["number"], "url": pr["url"]}, lastBodyHash=digest(pr["body"]))
+            save_state(directory, state)
         fresh, current = freshness(gh, scan, pr["number"] if pr else None)
         if pr:
             actual = next((item for item in current["openPrs"] if item["number"] == pr["number"]), None)
@@ -1266,10 +1267,6 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
                     fail("upload_incomplete", "The draft exists, but its attachment delivery is incomplete or uncertain; reconcile saved URLs before retrying", pr=pr["url"])
             elif pr["body"] != body_path.read_text():
                 fail("body_changed", "Created PR body differs from the prepared body; inspect it before further writes", pr=pr["url"])
-        else:
-            state["pr"] = {"number": pr["number"], "url": pr["url"]}
-            state["lastBodyHash"] = digest(pr["body"])
-            save_state(directory, state)
         if state.get("status") in {"ready", "draft"}:
             return {"status": state["status"], "pr": pr["url"], "draft": pr["draft"], "reused": True,
                     "media": state.get("mediaResult", "none"), "limitations": media_limits(state)}
