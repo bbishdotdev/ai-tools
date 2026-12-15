@@ -35,7 +35,7 @@ Setup adds the seven-rule [baseline](shared/references/baseline-agents.md) direc
 
 ### Use this complete folder
 
-This folder is also the `bstack` installer skill. Copy it intact into a skill catalog, install that one entry, then invoke `/bstack setup` or `$bstack setup` in the target project. That one invocation completes the requested setup. Afterward, use `bstack-setup`. It needs no ZIP. Bundled workflow bodies use `INSTRUCTIONS.md`, leaving only the root `SKILL.md` visible to recursive discovery. Setup creates the public skill entries from `manifest.json`.
+This folder is also the `bstack` installer skill. Copy it intact into a skill catalog and add that one entry. In the target project, invoke `/bstack` (`$bstack` in Codex) for guided setup. Use `/bstack install` (`$bstack install`) to stop after installation and checks. You can configure optional workflows later with `bstack-setup`. Bundled workflow bodies use `INSTRUCTIONS.md`, leaving only the root `SKILL.md` visible to recursive discovery. Setup creates the public skill entries from `manifest.json`.
 
 ```sh
 python3.12 /path/to/bstack/scripts/bstack.py install --project /path/to/project

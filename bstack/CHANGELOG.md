@@ -8,6 +8,7 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.2.2](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.2) | 2026-12-15 | [Start guided setup from the BStack folder skill](release-notes/4.2.2.md) |
 | [4.2.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.1) | 2026-12-15 | [Install BStack as one catalog entry](release-notes/4.2.1.md) |
 | [4.2.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.0) | 2026-12-15 | [Repository audits, shared CLI wrappers and safer draft recovery](release-notes/4.2.0.md) |
 | [4.1.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.1.0) | 2026-12-14 | [Faster PR scans, clearer prompts and paired evaluations](release-notes/4.1.0.md) |

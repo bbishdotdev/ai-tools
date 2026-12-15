@@ -1,6 +1,6 @@
 # bstack release
 
-Version 4.2.1. The [bstack package](bstack/README.md) contains the engineering, SDLC and shared skills, local workspace app, internal references, controller, and notices.
+Version 4.2.2. The [bstack package](bstack/README.md) contains the engineering, SDLC and shared skills, local workspace app, internal references, controller, and notices.
 
 ## Quick start from GitHub
 
@@ -22,7 +22,7 @@ For reuse across projects, add `-g` to install only the installer skill at user 
 
 ## Distribute the complete folder
 
-Copy `bstack/` intact into a skill catalog and select its `bstack` entry, then invoke `/bstack setup` or `$bstack setup`. That invocation completes installation and the requested setup. After installation, use `bstack-setup` to configure or check the project. Setup creates the public skill entries from `manifest.json`. No archive or separate skill downloads are required.
+Copy `bstack/` intact into a skill catalog and select its `bstack` entry. In the target project, invoke `/bstack` (`$bstack` in Codex) for guided setup or `/bstack install` (`$bstack install`) for installation and checks only. After installation, use `bstack-setup` to configure or check the project. Setup creates the public skill entries from `manifest.json`. No archive or separate skill downloads are required.
 
 Run `python3.12 bstack/scripts/bstack.py install --project <project-root>` directly if preferred, using any Python 3.11+ interpreter. One maintainer can commit the portable package, skill entries, project defaults, and host bindings after reviewing the installer's sharing report. Teammates receive them when cloning without repeating repository setup. Local Python selection, model launch commands, credentials, host trust, and work records remain individual.
 

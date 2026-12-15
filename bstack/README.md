@@ -24,7 +24,7 @@ Full docs and overview: [bstack guide](https://www.bbish.dev/bstack).
 
 ## Install
 
-Use the repository installation below when Skills CLI is available. For catalogs that import only release assets, the complete `release/bstack/` folder also works as a `/bstack` installer skill. Keep the folder intact and invoke `/bstack setup` once. Setup creates the public skill entries from `manifest.json`. All routes install the same bundled skills, dependencies, and customizations. Python 3.11+ on macOS or Linux is required. The full [installation guide](INSTALL.md) covers host selection, upgrades, and removal.
+Use the repository installation below when Skills CLI is available. For catalogs that import only release assets, the complete `release/bstack/` folder also works as a `/bstack` installer skill. Keep the folder intact. Run `/bstack` (`$bstack` in Codex) for guided setup or `/bstack install` (`$bstack install`) for installation and checks only. All routes install the same bundled skills, dependencies, and customizations. Python 3.11+ on macOS or Linux is required. The full [installation guide](INSTALL.md) covers host selection, upgrades, and removal.
 
 The [security overview](SECURITY.md) explains package contents, installation effects, and network behavior.
 
