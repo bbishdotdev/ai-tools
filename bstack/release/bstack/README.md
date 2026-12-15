@@ -2,7 +2,7 @@
 
 ![bstack works with Claude Code, Codex, Cursor, OpenCode, and GitHub Copilot in their CLIs and desktop apps, and with Grok and Amp in their CLIs](assets/supported-tools.svg)
 
-bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.2.0. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
+bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.2.1. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
 
 It builds on [Lauren "poteto" Tan's PStack](https://github.com/cursor/plugins/tree/main/pstack) and [Matt Pocock's skills](https://github.com/mattpocock/skills). Some workflows reuse their work directly and others adapt it. [Attribution](ATTRIBUTION.md) records what comes from where.
 
@@ -35,7 +35,7 @@ Setup adds the seven-rule [baseline](shared/references/baseline-agents.md) direc
 
 ### Use this complete folder
 
-This folder is also the `bstack` installer skill. Copy it intact into a skill catalog, install that one entry, then invoke `/bstack setup` or `$bstack setup` in the target project. That one invocation completes the requested setup; afterward use `bstack-setup`. It needs no ZIP. Bundled workflow bodies use `INSTRUCTIONS.md`, leaving only the root `SKILL.md` visible to recursive discovery. Setup creates the public skill entries after it owns the installed package. Root `metadata.dependencies` declares bundled relative instruction paths for importers supporting that extension. Other importers can ignore it; metadata does not execute setup or grant trust.
+This folder is also the `bstack` installer skill. Copy it intact into a skill catalog, install that one entry, then invoke `/bstack setup` or `$bstack setup` in the target project. That one invocation completes the requested setup. Afterward, use `bstack-setup`. It needs no ZIP. Bundled workflow bodies use `INSTRUCTIONS.md`, leaving only the root `SKILL.md` visible to recursive discovery. Setup creates the public skill entries from `manifest.json`.
 
 ```sh
 python3.12 /path/to/bstack/scripts/bstack.py install --project /path/to/project

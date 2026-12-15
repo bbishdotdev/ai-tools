@@ -3,15 +3,11 @@ name: bstack
 description: Install or upgrade the bundled bstack collection when the user asks to set up or update bstack in a project.
 metadata:
   package: bstack
-  dependencies:
-@DEPENDENCIES@
 ---
 
 # Install bstack
 
 This folder is the complete bstack @VERSION@ release. Keep its scripts, workflows, references, manifest, and license notices together. Bundled workflow bodies use `INSTRUCTIONS.md`, so only this installer appears before setup creates the project skills. It needs Python 3.11 or newer; no archive extraction or upstream download is required.
-
-The optional `metadata.dependencies` list declares relative paths to bundled public skill instructions for importers that support this extension. An importer may ignore it; it does not execute setup or grant host trust.
 
 Target the Git repository containing the work. Resolve it with `git rev-parse --show-toplevel`, even if this installer lives elsewhere. Resolve [scripts/bstack.py](scripts/bstack.py) relative to this skill folder, choose an available Python 3.11+ interpreter, then run:
 
