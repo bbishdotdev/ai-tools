@@ -8,18 +8,20 @@ Honor the requested range, paths and PRs. By default, sample the last 30 non-mer
 
 ```sh
 scope=.
-git --no-lazy-fetch --literal-pathspecs log --no-merges -n 30 --format='%H %s' HEAD -- "$scope"
+GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= git --literal-pathspecs log --no-merges -n 30 --format='%H %s' HEAD -- "$scope"
 ```
 
-Use review threads or check logs only for selected PRs when the user supplies them or an authorized reader can access them. Cite the thread or run and match it to the reviewed revision. If history is shallow, a parent is missing or a review is unavailable, report the gap. Don't widen the sample or substitute session history.
+Keep `GIT_ALLOW_PROTOCOL` empty so even older Git versions can't fetch missing objects. If history is shallow or an object is missing, report the gap.
+
+Use review threads or check logs only for selected PRs when the user supplies them or an authorized reader can access them. Cite the thread or run and match it to the reviewed revision. Report unavailable reviews. Don't widen the sample or substitute session history.
 
 ## Trace the failure
 
 Look for fixes, reverts and follow-up tests. Check the patch against the actual code and tests before the fix. For a non-merge fix, set `fix` to its full commit ID from the log and `file` to the old path.
 
 ```sh
-git --no-lazy-fetch --literal-pathspecs diff --no-ext-diff --no-textconv "$fix^" "$fix" -- "$scope"
-git --no-lazy-fetch show "$fix^:$file"
+GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= git --literal-pathspecs diff --no-ext-diff --no-textconv "$fix^" "$fix" -- "$scope"
+GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL= git show "$fix^:$file"
 ```
 
 Trace the failing input through its callers. Did an example, default or API encourage the same mistake elsewhere? Check that the suspected source predates the failure. Similar code alone can't establish copying. Label copying as a hypothesis unless you have direct evidence.
