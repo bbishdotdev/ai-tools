@@ -41,7 +41,10 @@ class PackageTests(unittest.TestCase):
         public_files = {path for path in self.assets if path.endswith("/SKILL.md")}
         paths = {"bstack/" + record["path"] for record in manifest["public_skills"].values()}
         self.assertEqual(public_files, {"bstack/SKILL.md", "skills-sh/install-bstack/SKILL.md"})
+        self.assertEqual(len(paths), len(manifest["public_skills"]))
         self.assertTrue(paths <= set(self.assets))
+        for path in paths:
+            self.assertFalse({"", ".", ".."} & set(path.split("/")), path)
         implicit = set(json.loads((package.ROOT / "package/selection.json").read_text())["implicit_skills"])
         for name, record in manifest["public_skills"].items():
             entry = self.assets["bstack/" + record["path"]].data.decode()
@@ -63,19 +66,11 @@ class PackageTests(unittest.TestCase):
         policy = self.assets[package.TRANSPORT + "/agents/openai.yaml"].data.decode()
         self.assertIn("allow_implicit_invocation: true", policy)
 
-    def test_root_dependency_metadata_names_the_complete_bundled_public_catalog(self):
-        manifest = json.loads(self.assets["bstack/manifest.json"].data)
-        header = self.assets["bstack/SKILL.md"].data.decode().split("---", 2)[1]
-        block = re.search(r"(?m)^  dependencies:\n((?:    - .+\n)+)", header)
-        self.assertIsNotNone(block)
-        dependencies = [json.loads(line.removeprefix("    - ")) for line in block[1].splitlines()]
-        self.assertEqual(len(dependencies), len(set(dependencies)))
-        self.assertEqual(set(dependencies), {"./" + item["path"] for item in manifest["public_skills"].values()})
-        self.assertIn("./shared/bstack-setup/INSTRUCTIONS.md", dependencies)
-        for dependency in dependencies:
-            self.assertFalse(Path(dependency).is_absolute())
-            self.assertNotIn("..", Path(dependency).parts)
-            self.assertIn("bstack/" + dependency.removeprefix("./"), self.assets)
+    def test_installers_require_no_separate_catalog_entries(self):
+        for installer in ("bstack", package.TRANSPORT):
+            with self.subTest(installer=installer):
+                header = self.assets[installer + "/SKILL.md"].data.decode().split("---", 2)[1]
+                self.assertNotRegex(header, r"(?m)^\s*dependencies\s*:")
 
     def test_folder_installer_is_the_only_discoverable_entry_and_survives_source_removal(self):
         with tempfile.TemporaryDirectory(prefix="bstack folder distribution ") as directory:
