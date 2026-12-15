@@ -4,6 +4,8 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
+- The [4.2.2 folder installer](release-notes/4.2.2.md) starts guided setup with `/bstack` and offers `/bstack install` for a basic installation.
+
 ## Published releases
 
 | Version | Date | Notes |

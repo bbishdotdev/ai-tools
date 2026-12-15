@@ -71,6 +71,13 @@ class PackageTests(unittest.TestCase):
             with self.subTest(installer=installer):
                 header = self.assets[installer + "/SKILL.md"].data.decode().split("---", 2)[1]
                 self.assertNotRegex(header, r"(?m)^\s*dependencies\s*:")
+                message = re.search(r"(?m)^ +installMessage: +(.+)$", header)
+                if installer == "bstack":
+                    self.assertIsNotNone(message)
+                    self.assertIn("/bstack", message[1])
+                    self.assertIn("$bstack", message[1])
+                else:
+                    self.assertIsNone(message)
 
     def test_folder_installer_is_the_only_discoverable_entry_and_survives_source_removal(self):
         with tempfile.TemporaryDirectory(prefix="bstack folder distribution ") as directory:

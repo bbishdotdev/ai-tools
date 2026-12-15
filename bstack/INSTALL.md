@@ -24,7 +24,16 @@ From a target project, a folder-aware distributor can install that one entry:
 npx skills@1.7.0 add /path/to/bstack --skill bstack --agent codex claude-code
 ```
 
-Then invoke `/bstack setup` or ask `$bstack` to set up the project. That invocation completes installation and the requested setup without a second skill invocation. After installation, use `bstack-setup` to configure or check the project.
+Open your agent in the target repository. Catalogs that display `metadata.installMessage` show a reminder after adding the folder. Adding the folder alone does not run setup.
+
+| Goal | Slash-command hosts | Codex |
+| --- | --- | --- |
+| Install and choose optional workflows | `/bstack` | `$bstack` |
+| Install and check the project only | `/bstack install` | `$bstack install` |
+
+Both modes install the bundled skills and run `doctor`. Guided setup then offers PR review, PR visuals and grilling model configuration. You can skip any or all of them. It reuses saved CLI wrappers and asks for missing commands when needed. The existing `/bstack setup` and `$bstack setup` commands still start guided setup.
+
+After installation, use `bstack-setup` to configure or check the project. Start a fresh agent session if setup asks you to reload the new skills or hooks.
 
 A distributor must copy the whole folder, including `manifest.json`, `scripts/`, and its other resources. Copying only `SKILL.md` is insufficient. The same setup works directly with a supported interpreter:
 
@@ -73,10 +82,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.2.1:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.2.2:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v4.2.1' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.2.2' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.
