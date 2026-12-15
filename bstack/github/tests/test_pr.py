@@ -3,6 +3,7 @@
 import copy
 import fcntl
 import importlib.util
+import itertools
 import json
 from pathlib import Path
 import subprocess
@@ -739,14 +740,50 @@ class PRTests(unittest.TestCase):
         self.assertIn("Connection interrupted", outcome["diagnostic"])
         self.assertNotIn("private-timeout-token", outcome["diagnostic"])
 
-    def test_interrupted_create_recovers_marker_without_duplicate(self):
-        gh, _ = self.prepare()
-        gh.after_create = lambda fake: setattr(fake, "fail_next_pulls", True)
-        with self.assertRaises(pr.Error):
-            pr.publish_bundle(self.bundle, True, gh)
-        gh.after_create = None
-        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
-        self.assertEqual(len(self.mutations(gh, "create")), 1)
+    def test_interrupted_create_retries_preserve_draft_edits(self):
+        def check_publication(gh, expected_body, error=None):
+            if error:
+                with self.assertRaises(pr.Error) as caught:
+                    pr.publish_bundle(self.bundle, True, gh)
+                self.assertEqual(caught.exception.code, error)
+            else:
+                self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
+            self.assertEqual(gh.raw[99]["draft"], error is not None)
+            self.assertEqual(gh.raw[99]["body"], expected_body)
+            self.assertEqual([args[1] for args, _ in gh.calls], ["create"] if error else ["create", "ready"])
+
+        cases = itertools.product(("receipt", "lost_response"), range(1, 4),
+                                  ("clean", "edit_before_retry", "edit_between_reads"))
+        for index, (response, failures, change) in enumerate(cases):
+            events = (response,) + ("read_failure",) * failures + (change, "retry", "retry")
+            with self.subTest(events=events):
+                self.scan_path = self.root / f"scan-{index}.json"
+                self.bundle = self.root / f"bundle-{index}"
+                gh, _ = self.prepare()
+                body = (self.bundle / "body.fallback.md").read_text()
+                if response == "lost_response":
+                    self.reject_next(gh, "create", "Connection reset", applied=True)
+                gh.after_create = lambda fake: setattr(fake, "fail_next_pulls", True)
+                for attempt in range(failures):
+                    gh.fail_next_pulls = attempt > 0
+                    check_publication(gh, body, "github_read_failed")
+
+                edited = body + "\nManual changes"
+                if change == "edit_before_retry":
+                    gh.raw[99]["body"] = edited
+                elif change == "edit_between_reads":
+                    original = gh.target
+                    def edit_during_snapshot(base, head):
+                        gh.target = original
+                        gh.raw[99]["body"] = edited
+                        return original(base, head)
+                    gh.target = edit_during_snapshot
+
+                for _ in range(2):
+                    if change == "clean":
+                        check_publication(gh, body)
+                    else:
+                        check_publication(gh, edited, "body_changed")
 
     def test_unexpected_create_body_cannot_be_promoted_on_retry(self):
         gh, _ = self.prepare()
