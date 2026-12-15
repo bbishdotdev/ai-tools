@@ -57,9 +57,9 @@
     {
       "mode": 420,
       "path": "SKILL.md",
-      "sha256": "6b67686b9a7b682469330180dbf4e40352f0d8e79b37939d0a31d6f2f672c475",
+      "sha256": "39197cf347d363a1ac40e0d21339be34e75b13522bcf5eb0e1f3cf6bbae05b0c",
       "source": "bstack/package/templates/folder-install.md",
-      "source_sha256": "d848b82e49cf559b201df60c5191647c1e816178fd0bbc213b31cfdcefd96fb2",
+      "source_sha256": "61cf50ff6dbaddfdaa0b4dcd608a16834a2ca2420ca557d1f48e518773a8e885",
       "transforms": [
         "render-release-template"
       ]
@@ -2176,9 +2176,9 @@
     {
       "mode": 420,
       "path": "shared/bstack-setup/INSTRUCTIONS.md",
-      "sha256": "101757cdedbbf23e89d609fb375637e1f873501867a40f60e9e7af3a53ad934e",
+      "sha256": "20a5cf3f651e6406ea602b6931cf8bf308ba081489298a797d68eab658d4fe54",
       "source": "bstack/package/templates/setup.md",
-      "source_sha256": "101757cdedbbf23e89d609fb375637e1f873501867a40f60e9e7af3a53ad934e",
+      "source_sha256": "20a5cf3f651e6406ea602b6931cf8bf308ba081489298a797d68eab658d4fe54",
       "transforms": [
         "render-release-template",
         "public-skill-invocation-policy"

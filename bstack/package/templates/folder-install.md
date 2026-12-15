@@ -24,7 +24,7 @@ Target the Git repository containing the work. Resolve it with `git rev-parse --
 <python3.11-or-newer> <installed-bstack>/scripts/bstack.py install --project <project-root>
 ```
 
-For a new installation, pass `--hosts` with the requested or available tools, including the current host: `codex`, `claude`, `cursor`, `grok`, `amp`, `copilot`, `opencode`. The default selects the first four. On upgrade, omit the flag to preserve the existing selection. New projects default to `--auto on` and `--verification ask`; upgrades preserve those settings unless explicitly changed.
+For a new installation, select the requested or detected tools, including the current host. Pass their names as separate arguments, for example `--hosts claude codex`. Supported names are `codex`, `claude`, `cursor`, `grok`, `amp`, `copilot`, `opencode`. The default selects the first four. On upgrade, omit the flag to preserve the existing selection. New projects default to `--auto on` and `--verification ask`; upgrades preserve those settings unless explicitly changed.
 
 Setup validates the complete manifest and selected interpreter before installing a project-owned copy at `.bstack/package/`. It saves that interpreter only in ignored `.bstack/python.path`. Clones without that preference discover compatible Python on PATH. Keep the interpreter available; rerun setup with another supported interpreter to repair or change it. Respect ownership conflicts. Do not move or delete another installer's skills to force setup through. The installed package works after this distributor-owned folder is removed.
 
