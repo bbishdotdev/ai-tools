@@ -27,7 +27,7 @@ Only playbooks listed under `playbooks` in the installed package's `index.json` 
 - For performance claims, use the [benchmark checklist](../../../engineering/benchmark-checklist/SKILL.md). Check the Perf issue baseline before planning a fix and the [Hillclimb](../../../upstream/pstack/skills/poteto-mode/playbooks/hillclimb.md) harness before freezing it. Check completed work and errors on every attempt.
 - Use **figure-it-out** for engineering work needing a bespoke execution plan, including large or cross-cutting work whose coordination exceeds a narrower playbook. A one-time migration can need it. Repetition and creation of a reusable skill are not prerequisites. The imported Orchestrate playbook is quarantined until its host lifecycle and helper dependencies are ported.
 - Worktree cleanup routes to the owned [worktree-cleanup](../../../engineering/worktree-cleanup/SKILL.md) skill. Audit first; do not infer that an idle branch or missing transcript means a checkout is safe to remove.
-- Requests to recover or learn from prior sessions route to owned [recall](../../../engineering/recall/SKILL.md), [reflect](../../../engineering/reflect/SKILL.md), or [automate-me](../../../engineering/automate-me/SKILL.md) by intent. Read only project-scoped sessions needed for the answer.
+- Requests to recover or learn from prior sessions route to owned [recall](../../../engineering/recall/SKILL.md), [reflect](../../../engineering/reflect/SKILL.md), or [automate-me](../../../engineering/automate-me/SKILL.md) by intent. Read only project-scoped sessions needed for the answer. For `/reflect repo` or a request to find recurring mistakes in repository history, use [reflect](../../../engineering/reflect/SKILL.md) in read-only repository mode. Leave sessions out of that audit.
 - Ordinary writing, casual conversation, and other requests with no engineering workflow need a normal response. Select no engineering playbook. Apply [bstack's unslop](../unslop/SKILL.md) to prose without loading the upstream engineering corpus.
 - When the user asks how to use bstack or which entry fits their task, use [bstack-guide](../bstack-guide/SKILL.md) without starting an engineering playbook.
 - Respect explicit skill requests and the requested deliverable. Planning, discussing, classifying, or verifying a route does not authorize executing the described work. A plan-only figure-it-out request stops at the plan.
@@ -94,6 +94,8 @@ Deliver at the user's requested or configured destination. Local changes, a patc
 ## Visible execution and evidence
 
 For substantive engineering work, give a compact initial note naming the chosen workflow and relevant skills. Maintain the workflow's steps and meaningful skips in the available plan facility or a short local checklist. Do not copy every upstream step verbatim into each reply. Report a route change or consequential skip when it happens. End with what actually ran, the resulting artifact, checks performed, and material limits. Ordinary prose does not need a workflow preamble.
+
+Before a meaningful change, including direct Feature and Bug fix requests, decide how to prove it works. Name the exact user action, the observable result that distinguishes success from a plausible failure, the artifact you'll keep and how to rerun the check. Reuse existing acceptance criteria or a verifier recipe. A line in the plan can fill any gaps.
 
 Use these distinctions when reporting execution:
 

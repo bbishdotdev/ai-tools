@@ -8,6 +8,14 @@ Before seeing results, record the claim, the unchanged baseline and the proposed
 
 Pair each run with the same task, starting files, host, model, effort and repetition on the other version. Add an unrelated request when the change could cause unnecessary work. For a bundle of changes, try removing one part or testing the smallest useful subset. Decide which checks a command, artifact or recorded action can settle. Reserve a short private rubric for judgments those checks can't make.
 
+## Can we retire one instruction?
+
+Remove one instruction in an isolated copy. Pair the failure it should prevent with a valid neighboring case and an unrelated request. Compare mistakes, unnecessary actions and cost separately.
+
+For example, test "Reload the profile after saving." Give both versions a save that reports success but loses the edit on reload, a valid save that trims spaces and an unrelated request to explain export formats. Check who caught the lost edit, accepted the valid save and left the profile alone on the read-only task.
+
+If dropping the line saves a call but misses the lost edit, keep it. If you can't confirm the baseline received the instruction or reproduce the failure in the fixture, call it inconclusive. Preserve deliberate safety and authority rules. Recommend removal only if the shorter version meets the frozen criteria. Never delete the instruction automatically.
+
 ## Run the pairs
 
 1. Give each attempt a fresh session and an isolated copy with a neutral project name. Use ordinary user prompts. Keep labels, other attempts, grading criteria and expected answers out of view. Don't ask agents to describe their routing.

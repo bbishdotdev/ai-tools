@@ -4,6 +4,8 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
+- [4.2.0 release candidate](release-notes/4.2.0.md) adds repository reflection, evidence before implementation, instruction removal experiments and prioritized verification gaps.
+
 ## Published releases
 
 | Version | Date | Notes |
