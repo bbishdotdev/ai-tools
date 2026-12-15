@@ -1,0 +1,71 @@
+bstack/INSTALL.md
+  s_45ae739f01fae4::t_12fa657f97a0c7 27-36,85,88
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_12fa657f97a0c7 38
+bstack/package/templates/install.md
+  s_45ae739f01fae4::t_5d265d929675f9 10,24,28
+  s_45ae739f01fae4::t_29b800ddbd45ef 34
+  s_45ae739f01fae4::t_78c94db6efd723 12
+bstack/release/README.md
+  s_45ae739f01fae4::t_16409b81032174 3,25
+bstack/shared/references/setup-requirements.md
+  s_45ae739f01fae4::t_16409b81032174 5
+bstack/README.md
+  s_45ae739f01fae4::t_12fa657f97a0c7 27
+bstack/release/bstack/shared/bstack-setup/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_78c94db6efd723 21
+  s_45ae739f01fae4::t_16409b81032174 23,35,44,46-50,58,60,70
+bstack/release/skills-sh/install-bstack/SKILL.md
+  s_45ae739f01fae4::t_78c94db6efd723 12
+  s_45ae739f01fae4::t_16409b81032174 10,24,28,34
+bstack/package/templates/setup.md
+  s_45ae739f01fae4::t_29b800ddbd45ef 46,50,58,60,70
+  s_45ae739f01fae4::t_5d265d929675f9 23,35,44,47-49
+  s_45ae739f01fae4::t_78c94db6efd723 21
+bstack/release/bstack/SKILL.md
+  s_45ae739f01fae4::t_16409b81032174 6,11-18,31,39,45
+  s_45ae739f01fae4::t_78c94db6efd723 19,43,47
+bstack/package/selection.json
+  s_45ae739f01fae4::t_12fa657f97a0c7 4
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_16409b81032174 318
+  s_45ae739f01fae4::t_12fa657f97a0c7 298
+bstack/scripts/package.py
+  s_45ae739f01fae4::t_12fa657f97a0c7 518-520
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_78c94db6efd723 60,62,2179,2181
+  s_45ae739f01fae4::t_16409b81032174 42,44,108,161,182,203,225,247,269,291,312,398,420,442,484,506,568,589,623,1041,1079,1100,1130,1152,1190,1358,1396,1418,1440,1462,1484,1538,1571,1714,1788,1897,1920,1943,1966,1989,2012,2035,2074,2097,2126,2147,2155,2157,2192,2223,2302,2486,2488,2547,2608,2630,2651,3072
+bstack/package/templates/folder-install.md
+  s_45ae739f01fae4::t_5d265d929675f9 6,11-14,17-18,31
+  s_45ae739f01fae4::t_78c94db6efd723 19,43,47
+  s_45ae739f01fae4::t_29b800ddbd45ef 15-16,39,45
+bstack/release/bstack/shared/references/setup-requirements.md
+  s_45ae739f01fae4::t_16409b81032174 5
+bstack/scripts/test_package.py
+  s_45ae739f01fae4::t_16409b81032174 74-80
+bstack/release-notes/4.2.2.md
+  s_45ae739f01fae4::t_48984e5c94ea17 15-18
+  s_45ae739f01fae4::t_16409b81032174 1-14,19-27
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_12fa657f97a0c7 7-8
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_16409b81032174 5,38
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_16409b81032174 298,318
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78878d61ba9438e5d453033ee431710185b7265c",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
