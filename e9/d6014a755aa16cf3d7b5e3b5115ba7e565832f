@@ -1,0 +1,19 @@
+bstack/scripts/test_package.py
+  s_d24849a507d8b0::t_2988b22cc33abf 44,46-47,69-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e9d6014a755aa16cf3d7b5e3b5115ba7e565832f",
+  "prompts": {},
+  "sessions": {
+    "s_d24849a507d8b0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27abe-3644-76d3-ac86-3c6631290c75",
+        "model": "unknown"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
