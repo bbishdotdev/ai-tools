@@ -1,0 +1,82 @@
+bstack/release/bstack/engineering/reflect/repository.md
+  s_45ae739f01fae4::t_1ed0858720f047 1-33
+bstack/engineering/reflect/SKILL.md
+  s_45ae739f01fae4::t_20cc8d77d217a7 3
+  s_45ae739f01fae4::t_c176383170cc4c 11,13-19
+  s_45ae739f01fae4::t_7435543160652b 25
+bstack/release/bstack/shared/router/WORKFLOW.md
+  s_45ae739f01fae4::t_1ed0858720f047 30,98
+  s_45ae739f01fae4::t_91b3eed3b60e61 99
+bstack/release/bstack/engineering/reflect/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_1ed0858720f047 3,12,14-20
+  s_45ae739f01fae4::t_2664178c9fca54 26
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_1ed0858720f047 281,308,318,342,344,349,397
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_50729fc531ab22 7-8
+bstack/release/bstack/SKILL.md
+  s_45ae739f01fae4::t_1ed0858720f047 61
+bstack/release/bstack/shared/router/playbooks/eval.md
+  s_45ae739f01fae4::t_1ed0858720f047 11-12,16-18
+  s_45ae739f01fae4::t_e3f8cbe87fdb69 13-15
+bstack/scripts/guide_catalog.py
+  s_45ae739f01fae4::t_50729fc531ab22 36,38,44,98
+bstack/release-notes/4.2.0.md
+  s_45ae739f01fae4::t_30d4e64b803e0d 1-33
+bstack/engineering/maintain-verification-skill/SKILL.md
+  s_45ae739f01fae4::t_9470875861acb8 22,24-27
+  s_45ae739f01fae4::t_c28fc2310efb07 12,29
+  s_45ae739f01fae4::t_c7556e0e42aef9 23
+bstack/release/bstack/shared/bstack-guide/references/routes.md
+  s_45ae739f01fae4::t_1ed0858720f047 9-11
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_1ed0858720f047 42,60,471,473,555,557,1108-1113,1789,2156,2158,2164,2166,2554,2556,2957,3071
+  s_45ae739f01fae4::t_2e3c9f0313a4cf 1088,1090,1106-1107,2566,2568
+bstack/shared/skills/bstack-router/SKILL.md
+  s_45ae739f01fae4::t_50729fc531ab22 30
+  s_45ae739f01fae4::t_c28fc2310efb07 98-99
+bstack/package/selection.json
+  s_45ae739f01fae4::t_50729fc531ab22 4
+bstack/shared/skills/bstack-guide/references/routes.md
+  s_45ae739f01fae4::t_50729fc531ab22 9-11
+bstack/engineering/reflect/repository.md
+  s_45ae739f01fae4::t_c176383170cc4c 1-2,4-24,26-30
+  s_45ae739f01fae4::t_20cc8d77d217a7 3,25,31-33
+bstack/engineering/implement/SKILL.md
+  s_45ae739f01fae4::t_c28fc2310efb07 22
+bstack/shared/skills/bstack-router/playbooks/eval.md
+  s_45ae739f01fae4::t_c7960d02eab14e 17
+  s_45ae739f01fae4::t_c28fc2310efb07 12,16,18
+  s_45ae739f01fae4::t_9470875861acb8 11
+  s_45ae739f01fae4::t_ea19de5bc575f3 13-15
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_1ed0858720f047 5
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_1ed0858720f047 318,342,344,349,397
+  s_45ae739f01fae4::t_50729fc531ab22 281,308
+bstack/release/bstack/engineering/maintain-verification-skill/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_1ed0858720f047 12,22-27,29
+bstack/README.md
+  s_45ae739f01fae4::t_50729fc531ab22 91-93,100
+  s_45ae739f01fae4::t_034c1ab3e30fe0 101
+bstack/release/README.md
+  s_45ae739f01fae4::t_1ed0858720f047 3
+bstack/release/bstack/engineering/implement/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_1ed0858720f047 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "84d258f85a5d506f057e071b1f58d2d42222f7f6",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
