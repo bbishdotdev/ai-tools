@@ -348,6 +348,7 @@ def main():
     check.add_argument("--timeout", type=int, default=90)
     run = commands.add_parser("run", help="Run a configured CLI with the supplied arguments")
     run.add_argument("--cli", required=True, choices=CLIENTS)
+    run.add_argument("--cwd", type=Path, help="Run the CLI in this directory (default: the project directory)")
     run.add_argument("arguments", nargs=argparse.REMAINDER)
     for item in commands.choices.values():
         item.add_argument("--project", type=Path, default=argparse.SUPPRESS)
@@ -360,7 +361,8 @@ def main():
             arguments = args.arguments[1:] if args.arguments[:1] == ["--"] else args.arguments
             if not arguments:
                 raise ModelCLIError("Pass CLI arguments after --")
-            return subprocess.run(argv(project, args.cli, arguments), cwd=project, check=False).returncode
+            cwd = args.cwd.expanduser().resolve() if args.cwd is not None else project
+            return subprocess.run(argv(project, args.cli, arguments), cwd=cwd, check=False).returncode
         else:
             result = probe(project, args.cli, args.model, args.effort, args.timeout)
         print(json.dumps(result, indent=2))

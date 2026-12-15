@@ -327,6 +327,21 @@ class ModelCommandTests(unittest.TestCase):
         self.assertEqual(model_cli.probe(self.project, "claude", "model-a")["status"], "passed")
         self.assertEqual(json.loads(self.log.read_text())["client"], "claude")
 
+    def test_run_uses_project_wrapper_in_candidate_directory(self):
+        candidate = self.project / "arena" / "candidate A"
+        candidate.mkdir(parents=True)
+        self.fake.write_text("#!/usr/bin/env python3\nimport json, os, sys\n"
+                             "print(json.dumps([os.getcwd(), sys.argv[1:], sys.stdin.read()]))\n")
+        self.fake.chmod(0o755)
+        model_cli.configure(self.project, "claude", "./fake.py trusted -- {args}")
+        model_cli.configure(candidate, "claude", "./decoy {args}")
+        arguments = ["--model", "model-a", "--", "two words", "$HOME"]
+        result = subprocess.run([sys.executable, model_cli.__file__, "--project", self.project, "run", "--cli",
+                                 "claude", "--cwd", candidate.name, "--", *arguments], cwd=candidate.parent,
+                                input="prompt\n", capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [str(candidate.resolve()), ["trusted", "--", *arguments], "prompt\n"])
+
 
 if __name__ == "__main__":
     unittest.main()

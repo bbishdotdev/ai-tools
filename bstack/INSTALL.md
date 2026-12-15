@@ -77,10 +77,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.1.0:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.2.0:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v4.1.0' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.2.0' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.
@@ -218,6 +218,17 @@ python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workf
 ```
 
 `{args}` is one argument slot. BStack passes the normal CLI flags there as separate arguments; it never evaluates this setting as shell code. The private `.bstack/model-clis.json` file stays out of Git. You can configure Codex, Claude, Cursor, and Grok separately. Only the workflows that use a CLI need its launcher. After changing a launcher, rerun the live check. BStack does not silently retry the plain binary or switch models after a failure.
+
+### Use the same wrapper in another working directory
+
+For a headless Arena candidate or judge, use the checkout where you configured the CLI as `--project`. Pass the candidate directory with `run --cwd`. For example, with the candidate path and model already selected, this reads a proposal request from standard input:
+
+```sh
+python3 .bstack/package/shared/model_cli.py --project "$PWD" run \
+  --cli claude --cwd "$candidate" -- --print --tools "" --model "$model"
+```
+
+Omit `--cwd` to run in the setup checkout. The directory changes where the CLI starts. The original project still supplies the wrapper. Use absolute paths for wrapper arguments that refer to files. PR review and grilling role choices stay separate. Native host subagents do not start a CLI.
 
 Launchers must preserve arguments, stdin, output file locations, and the CLI's exit status. Reserve stdout for the CLI response; send launcher messages to stderr or disable them. Claude checks require one complete successful JSON response with the requested answer type. Extra text or a malformed response fails even when the command exits successfully.
 
