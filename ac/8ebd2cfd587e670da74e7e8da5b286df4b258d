@@ -1,0 +1,91 @@
+bstack/shared/references/architecture-decisions.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 41,44-46
+bstack/workspace/README.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 13,16-17,37
+bstack/engineering/to-pr/references/publishing.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 3,45,68-69,75,98-99,108,111-113,164-165,168,170,177,185-186,191-199
+  s_45ae739f01fae4::t_6c86d9394551a6 200
+  s_45ae739f01fae4::t_ae115e61f86d3e 201
+bstack/shared/references/work-adapters.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 5,8-9
+bstack/engineering/create-verification-skill/computer-use/README.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 85,88-91
+bstack/shared/skills/bstack-router/references/capabilities.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 24
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_45ae739f01fae4::t_29e55414ce7b56 56-57
+bstack/engineering/create-verification-skill/computer-use/templates/HANDOFF.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 3,19,22
+bstack/shared/skills/verify-bstack/features/model-doctor.md
+  s_45ae739f01fae4::t_624b39d0373478 13-14
+bstack/engineering/to-pr/references/host-bridge.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 14,18,24
+bstack/shared/references/workspace-requests.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 11,16-17,43,46,78
+bstack/package/templates/folder-install.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 39
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 7-11
+bstack/engineering/to-pr/references/visuals.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 29
+bstack/package/templates/auto.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 22
+bstack/engineering/resolve-pr/references/github.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 8,30-31,34
+  s_45ae739f01fae4::t_beb6d063b96cc4 3
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_6c86d9394551a6 243,301-302
+  s_45ae739f01fae4::t_55b1651f7e4605 348,369
+  s_45ae739f01fae4::t_beb6d063b96cc4 287-290,305-309
+bstack/engineering/review-pr/references/running.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 11-12,54,64,112
+bstack/engineering/review-pr/SKILL.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 18,21-23,55-56
+bstack/shared/references/workspace.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 5,8-10
+bstack/shared/skills/memory-policy/references/installation.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 12,18-19
+bstack/INSTALL.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 47,53,116-117,141,155,169,188,204-206,213-218,221-222,230,232,242,316,329-332,345-354,356,368,374
+bstack/shared/skills/configure-pr/SKILL.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 19
+bstack/shared/references/decision-authority.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 17,19,22-23,30
+bstack/shared/references/setup-requirements.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 9,40
+bstack/shared/skills/verify-bstack/features/pr-guard.md
+  s_45ae739f01fae4::t_29e55414ce7b56 3,13
+bstack/engineering/to-pr/SKILL.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 45
+  s_45ae739f01fae4::t_6c86d9394551a6 61
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 70,78-79,90-91,101-102,112-113,127-128,145-150,160-162,173-180
+  s_45ae739f01fae4::t_d8cff2e69910f0 181
+bstack/shared/skills/verify-bstack/features/installation.md
+  s_45ae739f01fae4::t_624b39d0373478 56
+  s_45ae739f01fae4::t_29e55414ce7b56 55,57-64
+bstack/engineering/create-verification-skill/SKILL.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 39,42-43
+bstack/shared/references/verification-policy.md
+  s_45ae739f01fae4::t_aa05ec88a847e9 13
+bstack/package/templates/setup.md
+  s_45ae739f01fae4::t_beb6d063b96cc4 21,33,38-39,48,65,72,82
+bstack/shared/skills/verify-bstack/features/pull-requests.md
+  s_45ae739f01fae4::t_29e55414ce7b56 46-53,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac8ebd2cfd587e670da74e7e8da5b286df4b258d",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
