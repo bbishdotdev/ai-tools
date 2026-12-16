@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import argparse
 from collections import deque
 from datetime import datetime, timedelta, timezone

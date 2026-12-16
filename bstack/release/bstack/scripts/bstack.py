@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Install and configure the bstack package for one local project."""
 from __future__ import annotations
 

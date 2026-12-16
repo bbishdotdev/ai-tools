@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Record computer-use evidence in one folder: focus checks, window screenshots, a step log, and notes."""
 import argparse
 from datetime import datetime, timezone

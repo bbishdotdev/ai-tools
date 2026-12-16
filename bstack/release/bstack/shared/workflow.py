@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Read workflow configuration and ADRs without creating or upgrading a workspace."""
 
 import argparse
