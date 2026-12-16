@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Read native Codex hook status without starting a turn or changing trust/config."""
 import argparse
 import json

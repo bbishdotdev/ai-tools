@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Install the bstack release in isolated projects and optionally drive real CLIs."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor

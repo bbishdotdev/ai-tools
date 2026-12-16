@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Configure and check headless model commands for a BStack project."""
 
 import argparse

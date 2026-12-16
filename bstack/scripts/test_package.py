@@ -431,6 +431,12 @@ class PackageTests(unittest.TestCase):
             source = package.ROOT.parent / entry["source"]
             self.assertEqual(entry["source_sha256"], package.sha(source.read_bytes()))
 
+    def test_packaged_files_with_shebangs_are_executable(self):
+        for path, asset in self.assets.items():
+            if path.startswith(package.BUNDLE + "/") and asset.data.startswith(b"#!"):
+                with self.subTest(path=path):
+                    self.assertEqual(asset.mode, 0o755)
+
     def test_transport_contains_exact_canonical_package_and_native_support_is_deferred(self):
         manifest = json.loads(self.assets["bstack/manifest.json"].data)
         self.assertEqual(manifest["native_plugin_deferred"], ["codex", "claude", "cursor"])

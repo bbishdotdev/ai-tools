@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Preview or install the bundled, optional user-wide memory component."""
 import argparse
 from dataclasses import dataclass

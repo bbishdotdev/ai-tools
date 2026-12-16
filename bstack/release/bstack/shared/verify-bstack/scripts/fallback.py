@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Verify native after-tool reminders in resumed Cursor and Grok CLI sessions."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
