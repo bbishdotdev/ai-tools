@@ -1,0 +1,50 @@
+bstack/shared/github/routes.py
+  s_45ae739f01fae4::t_6c86d9394551a6 143-147
+  s_45ae739f01fae4::t_87d6cee1242ee8 2-3,124-142,148-155
+  s_45ae739f01fae4::t_4632ece9e31b60 117-123
+  s_45ae739f01fae4::t_8f3435f3366fee 156-158
+bstack/shared/github/pr_guard.py
+  s_45ae739f01fae4::t_96b0d6303d5df3 17-18,68-73,79,82-86,88-92,98
+  s_45ae739f01fae4::t_4632ece9e31b60 5,30-32,34-35
+bstack/engineering/review-pr/scripts/review.py
+  s_45ae739f01fae4::t_4632ece9e31b60 25,533
+  s_45ae739f01fae4::t_87d6cee1242ee8 569
+bstack/engineering/resolve-pr/scripts/feedback.py
+  s_45ae739f01fae4::t_4632ece9e31b60 15,251
+  s_45ae739f01fae4::t_87d6cee1242ee8 13-14,16-17,252,309
+bstack/shared/github/attribution.py
+  s_45ae739f01fae4::t_2e8925a012117a 124-145,180,183-184,186-187,189,191
+  s_45ae739f01fae4::t_d6c916cdee6cbf 181
+bstack/github/pr.py
+  s_45ae739f01fae4::t_87d6cee1242ee8 258-259
+  s_45ae739f01fae4::t_47fcb9014d45ec 1088,1290,1298,1489,1491
+  s_45ae739f01fae4::t_96b0d6303d5df3 4,615,617
+  s_45ae739f01fae4::t_04cbf32492bd70 33,1087,1431-1445,1453-1454,1464-1465,1477-1479,1483-1485,1487-1488,1490,1492,1498,1502
+  s_45ae739f01fae4::t_6c86d9394551a6 36-37,233,246-247,249,1574-1575,1585
+  s_45ae739f01fae4::t_4632ece9e31b60 1176-1180,1192,1286,1352-1353,1372-1374,1561
+  s_45ae739f01fae4::t_d1681d47a152a9 9,1022-1024,1074,1077-1079,1446-1452,1455-1463,1466-1476,1480-1482,1486,1493-1497,1499-1501,1503-1509,1548-1552,1557,1570,1611-1612,1615
+bstack/shared/github/bridge.py
+  s_45ae739f01fae4::t_47fcb9014d45ec 122-132,170
+  s_45ae739f01fae4::t_d1681d47a152a9 97-102,119-120,134,169
+  s_45ae739f01fae4::t_18c3e90af9a04b 16
+  s_45ae739f01fae4::t_04cbf32492bd70 21,121
+  s_45ae739f01fae4::t_eaf8403fa0c2ab 133
+bstack/engineering/review-pr/scripts/models.py
+  s_45ae739f01fae4::t_87d6cee1242ee8 16,67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "caa62d5237faefd41080c6c139311a655e3ba053",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
