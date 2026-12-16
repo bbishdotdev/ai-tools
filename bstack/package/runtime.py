@@ -25,8 +25,9 @@ import tomllib
 from urllib.parse import quote
 
 sys.dont_write_bytecode = True
+if __name__ == "__main__":
+    sys.pycache_prefix = os.devnull
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
-from host_hooks import configuration
 
 SCHEMA = 2
 HOSTS = ("codex", "claude", "cursor", "grok", "amp", "copilot", "opencode")
@@ -49,6 +50,12 @@ IGNORE_END = "# bstack generated bindings:end"
 HISTORICAL_BASELINE_BLOCK_HASHES = {
     "7d4146f18a9eabe12f1f01c64c8e624b829a2162fcaaf514c8365acaeab928a8",
 }
+RETIRED_351 = {
+    "engineering/poteto-mode/playbooks/eval.md": "4544eda7c769b213ebd6cfbb157dbb195ab114cd40991e3ef594dd8a7e4d3112",
+    "shared/setup-bstack/INSTRUCTIONS.md": "7260759ff4656e67f80478fea8fa108a98a459501fa3673590ef342e58362055",
+    "shared/setup-bstack/agents/openai.yaml": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+}
+SETUP_COMMAND = "python3.11 -B .bstack/package/scripts/bstack.py setup"
 RELOAD = "Start a fresh agent session after these bstack binding or package changes. Existing conversation context is not erased."
 
 
@@ -114,7 +121,25 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def package_check(capsule, legacy=False):
+def known_cache(path, listed):
+    if path.parent.name != "__pycache__":
+        return False
+    match = re.fullmatch(r"(.+)\.(?:cpython-3\d{2}t?|pypy3\d{2})(?:\.opt-[12])?\.pyc", path.name)
+    return bool(match and str(path.parent.parent / (match[1] + ".py")) in listed)
+
+
+def package_files(directory):
+    for path in directory.iterdir():
+        mode = path.lstat().st_mode
+        if stat.S_ISDIR(mode):
+            yield from package_files(path)
+        else:
+            yield path, mode
+
+
+def package_check(capsule, legacy=False, extras=None):
+    if (capsule / "manifest.json").is_symlink() or not (capsule / "manifest.json").is_file():
+        raise Conflict(f"Missing or unsafe package manifest: {capsule}")
     manifest = read_json(capsule / "manifest.json")
     errors = []
     version = manifest.get("schema_version")
@@ -142,10 +167,30 @@ def package_check(capsule, legacy=False):
             expected = int(mode, 8) if isinstance(mode, str) else mode
             if stat.S_IMODE(path.stat().st_mode) != expected:
                 errors.append(f"Package file mode changed: {relative}")
-    actual = {str(p.relative_to(capsule)) for p in capsule.rglob("*") if p.is_file() or p.is_symlink()}
-    extras = actual - seen - {"manifest.json"}
-    if extras:
-        errors.append("Unlisted package files: " + ", ".join(sorted(extras)))
+    unknown = []
+    for path, mode in package_files(capsule):
+        relative = path.relative_to(capsule)
+        name = str(relative)
+        if name in seen or name == "manifest.json":
+            continue
+        if not stat.S_ISREG(mode):
+            unknown.append(name)
+        elif path.name == ".DS_Store":
+            if extras is not None:
+                extras[name] = snapshot(path)
+        elif extras is not None and known_cache(relative, seen):
+            extras[name] = snapshot(path)
+        elif extras is not None and name in RETIRED_351:
+            value = snapshot(path)
+            if value["mode"] != 0o644 or hashlib.sha256(value["data"]).hexdigest() != RETIRED_351[name]:
+                errors.append(f"Retired package file changed: {name}")
+            else:
+                extras[name] = value
+        else:
+            unknown.append(name)
+    if unknown:
+        hint = f"Run {SETUP_COMMAND} for known leftovers." if extras is None else "Review unexpected files and move them aside."
+        errors.append("Unlisted package files: " + ", ".join(sorted(unknown)) + ". " + hint)
     entrypoints = manifest.get("entrypoints", {})
     if not isinstance(entrypoints, dict):
         entrypoints = {}
@@ -240,6 +285,8 @@ def state_read(project):
         raise Conflict(f"Malformed bstack mode or host settings: {path}")
     if state.get("verification", "ask") not in VERIFICATION_MODES:
         raise Conflict(f"Malformed bstack verification setting: {path}")
+    if state.get("github_writes", "auto") not in ("auto", "mcp"):
+        raise Conflict(f"Malformed bstack github_writes setting: {path}")
     state.setdefault("verification", "ask")
     if state["schema"] == SCHEMA:
         if state.get("capsule") != PACKAGE or "python" in state:
@@ -298,6 +345,12 @@ def without_block(text, record, path):
     return text.replace(block, "", 1)
 
 
+def markdown_block(prefix, block):
+    if not prefix or prefix.endswith("\n\n"):
+        return block
+    return ("\n" if prefix.endswith("\n") else "\n\n") + block
+
+
 def insert_block(text, record, path):
     block = record["text"]
     if "bstack:begin" in text or "bstack:end" in text:
@@ -310,7 +363,9 @@ def insert_block(text, record, path):
         position = matches[0].end()
         suffix = text[position:]
         return text[:position] + "\n" + block + (suffix[1:] if suffix.startswith("\n") else suffix)
-    if text and not text.endswith("\n"):
+    if block.startswith(BEGIN):
+        record["text"] = markdown_block(text, block)
+    elif text and not text.endswith("\n"):
         record["text"] = "\n" + block
     return text + record["text"]
 
@@ -499,7 +554,7 @@ def local_claude_hooks(project, changes=None):
 
     relative = ".claude/settings.local.json"
     path = safe_path(project, relative)
-    warning = f"Review {relative} manually. BStack could not verify ownership of the local hooks."
+    warning = (f"Review {path} manually. BStack could not verify ownership of the local hooks.", False)
     try:
         before = snapshot(path)
         if not before:
@@ -526,7 +581,7 @@ def local_claude_hooks(project, changes=None):
                 hooks.pop(event)
     if removed:
         if changes is None:
-            return f"Run setup to remove legacy BStack hooks from {relative}."
+            return f"Run setup in {project} to remove legacy BStack hooks from {path}.", True
         if not hooks:
             obj.pop("hooks")
         changes[relative] = (before, {**before, "data": (json.dumps(obj, indent=2) + "\n").encode()})
@@ -564,6 +619,35 @@ def local_ignores(project, records, old, public):
         if bare and content.count(bare.group()) == 1:
             record["restore"] = bare.group()
     records[key] = record
+
+
+def claude_hook_issues(project):
+    roots = [project]
+    if (project / ".git").is_file() and shutil.which("git"):
+        worktrees = subprocess.run(["git", "-C", str(project), "worktree", "list", "--porcelain", "-z"],
+                                   text=True, capture_output=True)
+        first = worktrees.stdout.partition("\0\0")[0].split("\0")
+        if not worktrees.returncode and first[0].startswith("worktree ") and "bare" not in first:
+            main = Path(first[0].removeprefix("worktree ")).resolve()
+            if main != project:
+                roots.append(main)
+    for root in roots:
+        try:
+            issue = local_claude_hooks(root)
+        except (Conflict, OSError) as error:
+            issue = (f"Check Claude settings in {root}: {error}", False)
+        if issue:
+            yield issue
+
+
+def report_sharing(result, project, records, hosts):
+    result["sharing"] = sharing_status(project, records, hosts)
+    issues = list(claude_hook_issues(project))
+    if issues:
+        result["claude_hook_warnings"] = [message for message, _ in issues]
+        result["sharing"]["local_claude_hooks"] = " ".join(result["claude_hook_warnings"])
+        if any(legacy for _, legacy in issues):
+            result["bindings"] = "conflict"
 
 
 def sharing_status(project, records, hosts):
@@ -625,13 +709,20 @@ def sharing_status(project, records, hosts):
                                or bool(legacy_ignore_block(content)))
             except Conflict as error:
                 needs_setup, policy_error = True, str(error)
-    local_hooks = local_claude_hooks(project) if "claude" in hosts else None
+    installers = []
+    for host in (".agents", ".claude", ".cursor", ".grok"):
+        skills = project / host / "skills"
+        if (skills / "bstack/manifest.json").is_file():
+            installers.append(f"{host}/skills/bstack")
+        if (skills / "install-bstack/install.py").is_file() and (skills / "install-bstack/assets/bstack.zip").is_file():
+            installers.append(f"{host}/skills/install-bstack")
     return {"shared_paths": shared, "ignored_shared_paths": ignored, "visible_private_paths": visible_private,
-            **({"local_claude_hooks": local_hooks} if local_hooks else {}),
+            "installer_paths": installers,
             "tracked_private_paths": tracked_private,
             "tracked_generated_paths": tracked, "mixed_host_settings": mixed,
             "ignore_rules_need_setup": needs_setup, **({"ignore_policy_error": policy_error} if policy_error else {}),
             "guidance": "Review and commit the shared paths so teammates receive BStack with the repository. "
+                        "Stage only reviewed paths. Check any installer folders and distributor lockfiles separately. "
                         "Review unrelated content in mixed host settings before committing. "
                         "Keep local Python selection, model launchers, credentials and work records private. "
                         "Resolve any ignored shared paths in the repository's own ignore rules." +
@@ -641,6 +732,7 @@ def sharing_status(project, records, hosts):
 
 def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=None, verification="ask"):
     manifest = manifest or package_check(capsule)
+    from host_hooks import configuration
     included = {entry["path"] for entry in manifest["files"]}
     for relative in (PR_GUARD, VERIFICATION_POLICY):
         if relative not in included:
@@ -665,7 +757,7 @@ def build_records(project, capsule, hosts, auto, old, manifest=None, baseline=No
         helper = f"Its [helper]({relative(capsule / SKILL_HELPERS[name])}) runs from this repository. " if name in SKILL_HELPERS else ""
         body = (f"Read [BStack policy]({relative(router)}) and [{name}]({relative(source)}) in full, then follow the skill under that policy. {helper}"
                 "Resolve these links from this entry's real file location, following any directory symlink. "
-                "Use an available Python 3.11+ interpreter for bundled Python helpers. "
+                "For installed Python helpers, run `sh .bstack/package/runtime/launch.sh . SCRIPT` from the project root with a package-relative script path. "
                 "Resolve the selected workflow's own bundled references from that workflow file, not this entry directory.\n\n"
                 f"This entry selects `{name}` and the dependencies needed for the user's requested deliverable. "
                 "Keep that scope. Invoking a planning, explanation, or review skill does not authorize implementation.\n")
@@ -857,6 +949,8 @@ def reconcile(project, previous, desired, restore_missing=(), update_ignore_poli
                     for block in (new["text"], *new.get("adopt_from", [])):
                         if text.count(block) == 1:
                             previous_block = block
+                            if block.startswith(BEGIN) and text.partition(block)[0].endswith("\n\n"):
+                                previous_block = "\n" + block
                             break
                     if previous_block is None and relative in ("AGENTS.md", "CLAUDE.md"):
                         previous_block = historical_baseline_block(text)
@@ -865,7 +959,9 @@ def reconcile(project, previous, desired, restore_missing=(), update_ignore_poli
                     if new:
                         if "bstack:begin" in surrounding or "bstack:end" in surrounding:
                             raise Conflict(f"Unowned or malformed bstack block: {path}")
-                        if previous_block.startswith("\n") and not new["text"].startswith("\n"):
+                        if new["text"].startswith(BEGIN):
+                            new["text"] = markdown_block(text.partition(previous_block)[0], new["text"])
+                        elif previous_block.startswith("\n") and not new["text"].startswith("\n"):
                             new["text"] = "\n" + new["text"]
                         output = text.replace(previous_block, new["text"], 1)
                     else:
@@ -941,7 +1037,74 @@ def project_lock(project):
         os.close(descriptor)
 
 
-def configure(project, capsule, action, hosts=None, mode=None, verification=None, installation=None, locked=False, executable=None):
+def retired_setup(project, current):
+    directory = ".agents/skills/setup-bstack"
+    entry = f"{directory}/SKILL.md"
+    policy = f"{directory}/agents/openai.yaml"
+    if entry in current["managed"] or ".agents/skills/bstack-setup/SKILL.md" not in current["managed"]:
+        return {}
+    links = [f".{host}/skills/setup-bstack" for host in ("claude", "cursor", "grok")]
+    files = {}
+    for relative in (entry, policy, *links):
+        path = project / relative
+        if not os.path.lexists(path):
+            continue
+        if relative in links and path.parent.resolve() == (project / ".agents/skills").resolve():
+            continue
+        if relative in current["managed"] or path.parent.resolve() != path.parent:
+            raise Conflict(f"Cannot verify retired setup-bstack path: {relative}")
+        files[relative] = snapshot(path)
+    if not files:
+        return {}
+    interpreter = re.search(rb"Run bundled Python helpers with `(/[^`\r\n\0]+)`\.", files.get(entry, {}).get("data", b""))
+    if not interpreter:
+        raise Conflict(f"Cannot verify retired setup-bstack entry: {entry}")
+    package = project / PACKAGE
+    source = package / "shared/setup-bstack"
+    body = (f"Read `{package}/shared/router/WORKFLOW.md` and `{source}/INSTRUCTIONS.md` in full, then follow the skill under that policy. "
+            f"Run bundled Python helpers with `{interpreter[1].decode()}`. Resolve its bundled references from `{source}`, not this generated entry directory.\n\n"
+            "This entry selects `setup-bstack` and the dependencies needed for the user's requested deliverable. "
+            "Keep that scope. Invoking a planning, explanation, or review skill does not authorize implementation.")
+    text = wrapper("setup-bstack", "Configure or check bstack's local project bindings and selected agent tools.", body)
+    expected = {
+        entry: {"kind": "file", "data": text.encode(), "mode": 0o644},
+        policy: {"kind": "file", "data": b"policy:\n  allow_implicit_invocation: false\n", "mode": 0o644},
+        **{link: {"kind": "link", "target": "../../.agents/skills/setup-bstack"} for link in links if link in files},
+    }
+    root = project / directory
+    foreign = [p for p in root.rglob("*") if p not in (root / "agents", project / entry, project / policy)
+               and not (p.name == ".DS_Store" and stat.S_ISREG(p.lstat().st_mode))]
+    if files != expected or foreign:
+        raise Conflict(f"Retired setup-bstack files changed or contain other work. Review {directory} and its host links.")
+    return files
+
+
+def package_repairs(project, current, extras, in_place):
+    bindings = retired_setup(project, current)
+    changes = {path: (value, None) for path, value in bindings.items()}
+    retired = list(bindings)
+    for name, value in extras.items():
+        relative = f"{PACKAGE}/{name}"
+        if Path(name).name == ".DS_Store":
+            continue
+        retired.append(relative)
+        if name.endswith(".pyc"):
+            backup = f".bstack/quarantined-{os.urandom(8).hex()}-{Path(name).name}.bak"
+            changes[backup] = (None, value)
+        if in_place:
+            changes[relative] = (value, None)
+    parents = {parent for name in retired for parent in Path(name).parents if parent.parts}
+    if any(os.path.lexists(project / parent / ".git") for parent in parents):
+        raise Conflict("Cannot verify tracked files inside a nested Git repository. Review " + ", ".join(retired))
+    if retired and any((parent / ".git").is_file() or (parent / ".git/HEAD").exists() for parent in (project, *project.parents)):
+        result = subprocess.run(["git", "--literal-pathspecs", "ls-files", "-z", "--", *retired], cwd=project, capture_output=True)
+        if result.returncode or result.stdout:
+            raise Conflict("Cannot remove tracked files or verify Git ownership. Review " + ", ".join(retired))
+    return changes
+
+
+def configure(project, capsule, action, hosts=None, mode=None, verification=None, installation=None, locked=False,
+              executable=None, github_writes=None, manifest=None, repairs=None):
     with nullcontext() if locked else project_lock(project):
         current = state_read(project)
         if action != "setup" and not current:
@@ -949,7 +1112,7 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
                 return {"installed": False, "auto": False, "verification": "ask", "hosts": [], "changes": [],
                         **session_guidance(False, [])}
             raise Conflict("bstack is not configured in this project; run setup first")
-        if action in ("auto", "verification") and current["capsule"] != str(capsule):
+        if action in ("auto", "verification", "github-writes") and current["capsule"] != str(capsule):
             raise Conflict("Run configuration commands from the installed package")
         old = current["managed"] if current else {}
         if action == "uninstall":
@@ -958,7 +1121,7 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
         else:
             if not executable:
                 executable, _ = runtime_python(current, select=action == "setup", project=project)
-            manifest = package_check(capsule)
+            manifest = manifest or package_check(capsule)
             chosen_hosts = list(dict.fromkeys(hosts if hosts is not None else current["hosts"] if current else DEFAULT_HOSTS))
             enabled = mode if mode is not None else current["auto"] if current else True
             verification_mode = verification if verification is not None else current["verification"] if current else "ask"
@@ -973,11 +1136,17 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
                     desired.pop(ignore_key, None)
             state = {"schema": SCHEMA, "capsule": PACKAGE, "hosts": chosen_hosts, "auto": enabled,
                      "verification": verification_mode, "managed": desired, "installation": install_kind}
+            if (github_writes or (current or {}).get("github_writes")) == "mcp":
+                state["github_writes"] = "mcp"
         restored = missing_instruction_blocks(project, old, desired) if action == "setup" else []
         changes = reconcile(project, old, desired, restore_missing=restored, update_ignore_policy=action in ("setup", "uninstall"))
-        if (action == "setup" and ".claude/settings.json" in desired
-                and ".claude/settings.local.json" not in old):
-            local_claude_hooks(project, changes)
+        if repairs:
+            if repairs.keys() & (old.keys() | desired.keys()):
+                raise Conflict("Cannot retire a managed binding")
+            changes = {**repairs, **changes}
+        if action == "setup" and ".claude/settings.local.json" not in old:
+            if "claude" in chosen_hosts or local_claude_path(project) and (project / ".claude/settings.local.json").is_file():
+                local_claude_hooks(project, changes)
         template_status = None
         if action == "setup" and PR_TEMPLATE in {entry["path"] for entry in manifest["files"]}:
             existing = existing_pr_templates(project)
@@ -1026,7 +1195,8 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
                                    codex_hooks_disabled(project, state["hosts"]) if state else False)}
         if state:
             result["python"] = executable
-            result["sharing"] = sharing_status(project, desired, state["hosts"])
+            result["github_writes"] = state.get("github_writes", "auto")
+            report_sharing(result, project, desired, state["hosts"])
         elif IGNORE_BEGIN in text_snapshot(snapshot(safe_path(project, ".gitignore", follow_leaf=True)), project / ".gitignore"):
             result["sharing"] = {"retained_ignore_policy": ".gitignore",
                                  "guidance": "Shared generated-binding ignore rules remain in .gitignore. Review them before reusing those paths for unrelated files."}
@@ -1042,17 +1212,20 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
 
 def install_offline(project, capsule, hosts=None, mode=None, verification=None):
     executable, _ = runtime_python(select=True)
-    manifest = package_check(capsule)
     target = safe_path(project, PACKAGE)
     with project_lock(project):
         current = state_read(project)
         installed_manifest = None
+        extras = {}
+        repairs = {}
         if target.is_symlink():
             raise Conflict(f"Install will not replace a package symlink: {target}")
         if target.exists():
             if not current or current.get("installation") != "offline" or current["capsule"] != str(target):
                 raise Conflict(f"Install will not replace an unowned package: {target}")
-            installed_manifest = package_check(target)
+            installed_manifest = package_check(target, extras=extras)
+            repairs = package_repairs(project, current, extras, target == capsule)
+        manifest = installed_manifest if target == capsule else package_check(capsule)
         package_changed = installed_manifest != manifest
         legacy = safe_path(project, ".agents/skills/poteto-mode")
         if current and current.get("installation") == "offline" and current["capsule"] == str(legacy):
@@ -1082,7 +1255,8 @@ def install_offline(project, capsule, hosts=None, mode=None, verification=None):
                   restore_missing=missing_instruction_blocks(project, preflight, desired))
         if target == capsule:
             result = configure(project, target, "setup", hosts=chosen_hosts, mode=enabled,
-                               verification=verification_mode, installation="offline", locked=True, executable=executable)
+                               verification=verification_mode, installation="offline", locked=True, executable=executable,
+                               manifest=manifest, repairs=repairs)
             result["installation"] = "offline"
             result["package"] = str(target)
             result["distribution"] = {"source": str(capsule), "installed": str(target),
@@ -1099,17 +1273,24 @@ def install_offline(project, capsule, hosts=None, mode=None, verification=None):
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, destination)
             shutil.copy2(capsule / "manifest.json", staging / "manifest.json")
+            for name, value in extras.items():
+                if Path(name).name == ".DS_Store":
+                    replace(staging / name, value)
             package_check(staging)
             backup = Path(temporary) / "previous"
             old_legacy = Path(temporary) / "legacy"
             try:
                 if target.exists():
                     os.replace(target, backup)
+                    displaced = {}
+                    if package_check(backup, extras=displaced) != installed_manifest or displaced != extras:
+                        raise Conflict("Package changed during setup")
                 if legacy:
                     os.replace(legacy, old_legacy)
                 os.replace(staging, target)
                 result = configure(project, target, "setup", hosts=chosen_hosts, mode=enabled,
-                                   verification=verification_mode, installation="offline", locked=True, executable=executable)
+                                   verification=verification_mode, installation="offline", locked=True, executable=executable,
+                                   repairs=repairs)
             except Exception:
                 if not staging.exists() and target.exists():
                     shutil.rmtree(target)
@@ -1123,11 +1304,19 @@ def install_offline(project, capsule, hosts=None, mode=None, verification=None):
         result["installation"] = "offline"
         result["package"] = str(target)
         result["source"] = "bundled-files-only"
+        removed = [f"{PACKAGE}/{name}" for name in extras if Path(name).name != ".DS_Store"]
+        if removed:
+            result["changes"].extend(removed)
+        if capsule.is_relative_to(project) and capsule != project:
+            installers = result["sharing"]["installer_paths"]
+            source_path = str(capsule.relative_to(project))
+            if source_path not in installers:
+                installers.append(source_path)
         result["distribution"] = {"source": str(capsule), "installed": str(target),
                                   "version": manifest.get("version"), "manifest_sha256": digest(target / "manifest.json"),
                                   "independent_copy": True,
                                   "guidance": "The installed package is independent. Keep or remove the source through its distributor."}
-        result.update(session_guidance(result["auto"], result["hosts"], result["fresh_session_required"] or package_changed,
+        result.update(session_guidance(result["auto"], result["hosts"], result["fresh_session_required"] or package_changed or bool(removed),
                                        codex_hooks_disabled(project, result["hosts"])))
         return result
 
@@ -1163,6 +1352,7 @@ def status(project, capsule, check=False):
     current = state_read(project)
     result = {"installed": current is not None, "auto": current["auto"] if current else False,
               "verification": current["verification"] if current else "ask",
+              "github_writes": (current or {}).get("github_writes", "auto"),
               "project": str(project), "hosts": current["hosts"] if current else [],
               "package": current["capsule"] if current else str(capsule),
               **session_guidance(current["auto"] if current else False, current["hosts"] if current else [],
@@ -1172,6 +1362,8 @@ def status(project, capsule, check=False):
         if current:
             if current["capsule"] != str(capsule):
                 raise Conflict("This command is from another package location; run the installed package command")
+            if retired_setup(project, current):
+                raise Conflict(f"Retired setup-bstack bindings remain. Run {SETUP_COMMAND}.")
             executable, reported = runtime_python(current, project=project)
             expected = build_records(project, capsule, current["hosts"], current["auto"], current["managed"],
                                      manifest=manifest, verification=current["verification"])
@@ -1181,10 +1373,38 @@ def status(project, capsule, check=False):
             result["python"] = executable
             result["hook_commands"] = probe_commands(project, hook_commands(current["hosts"], current["auto"], manifest["entrypoints"]["controller"]),
                                                      current["auto"], reported)
-            result["sharing"] = sharing_status(project, expected, current["hosts"])
+            report_sharing(result, project, expected, current["hosts"])
         result["package_integrity"] = "passed"
-        result["bindings"] = "passed" if current else "not_configured"
+        result.setdefault("bindings", "passed" if current else "not_configured")
     return result
+
+
+def package_warning(host, event):
+    message = ("BStack skipped its reminder because the installed package failed verification. "
+               f"From the project root run {SETUP_COMMAND} with Python 3.11 or newer. "
+               "If setup reports local changes, review them and restore the shared package before retrying.")
+    if host == "claude":
+        return {"systemMessage": message}
+    if not event:
+        try:
+            payload = json.load(sys.stdin)
+            if isinstance(payload, dict):
+                event = payload.get("hook_event_name") or payload.get("hookEventName")
+        except ValueError:
+            pass
+    if host == "cursor":
+        if event == "beforeSubmitPrompt":
+            return {"continue": True}
+        return {"additional_context": message} if event in ("sessionStart", "postToolUse") else {}
+    if host == "grok":
+        if event not in ("PostToolUse", "post_tool_use"):
+            return {}
+        event = "PostToolUse"
+    if event in ("SessionStart", "UserPromptSubmit", "SubagentStart", "PostToolUse"):
+        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": message}}
+    if host == "codex":
+        return {}
+    return {"additionalContext": message}
 
 
 def run_hook(project, capsule, host, event=None, probe=False):
@@ -1197,7 +1417,14 @@ def run_hook(project, capsule, host, event=None, probe=False):
             print("{}")
             print("bstack stale hook ignored; run setup from the installed package", file=sys.stderr)
             return 0
-    manifest = package_check(capsule)
+    try:
+        manifest = package_check(capsule)
+    except (OSError, ValueError) as error:
+        if probe:
+            raise
+        print(str(error), file=sys.stderr)
+        print(json.dumps(package_warning(host, event)))
+        return 0
     path = capsule / manifest["entrypoints"]["reminder"]
     spec = importlib.util.spec_from_file_location("bstack_reminder", path)
     module = importlib.util.module_from_spec(spec)
@@ -1232,6 +1459,8 @@ def main():
                            help="Project verifier lifecycle; new projects default ask")
     auto = commands.add_parser("auto")
     auto.add_argument("mode", choices=("on", "off", "status"))
+    writes = commands.add_parser("github-writes", help="Set the shared GitHub write policy without changing read routes")
+    writes.add_argument("mode", choices=("mcp", "auto", "status"))
     verification = commands.add_parser("verification")
     verification.add_argument("mode", choices=(*VERIFICATION_MODES, "status"))
     memory = commands.add_parser("memory", help="Set up or inspect optional user-wide memory")
@@ -1290,10 +1519,14 @@ def main():
                 result["models"] = {"status": "needs_setup", "reason": "This package has no model CLI doctor; upgrade BStack.", "live": args.live}
         elif args.mode == "status":
             result = status(project, capsule)
+        elif args.command == "github-writes":
+            result = configure(project, capsule, args.command, github_writes=args.mode)
         else:
             result = (configure(project, capsule, "auto", mode=args.mode == "on") if args.command == "auto"
                       else configure(project, capsule, "verification", verification=args.mode))
         print(json.dumps(result, indent=2))
+        if args.command == "doctor" and result["bindings"] == "conflict":
+            return 1
         return 1 if args.command == "doctor" and args.live and result["models"]["status"] != "passed" else 0
     except (Conflict, OSError, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)

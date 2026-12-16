@@ -78,20 +78,21 @@ def load(project):
     return {client: validate_template(parts) for client, parts in commands.items()}
 
 
-def template(project, client):
+def template(project, client, *, commands=None):
     if client not in CLIENTS:
         raise ModelCLIError(f"Unsupported model CLI: {client}")
-    configured = load(project).get(client)
-    if configured:
-        return configured
+    if commands is None:
+        commands = load(project)
+    if client in commands:
+        return commands[client]
     if client == "cursor" and shutil.which("cursor-agent") is None and shutil.which("agent") is not None:
         return ["agent", "{args}"]
     return [CLIENTS[client], "{args}"]
 
 
-def argv(project, client, arguments):
+def argv(project, client, arguments, *, commands=None):
     result = []
-    for part in template(project, client):
+    for part in template(project, client, commands=commands):
         result.extend(arguments if part == "{args}" else [part])
     if "/" in result[0] and not Path(result[0]).is_absolute():
         result[0] = str((config_root(project) / result[0]).resolve())
@@ -122,17 +123,22 @@ def configure(project, client, command):
     return {"cli": client, "status": "saved", "path": str(path), "next": "Run doctor --live for the workflow that uses this CLI."}
 
 
-def availability(project, client):
-    command = argv(project, client, ["--version"])
+def availability(project, client, *, commands=None):
+    if commands is None:
+        commands = load(project)
+    command = argv(project, client, ["--version"], commands=commands)
     executable = shutil.which(command[0])
     if executable is None:
         return {"status": "missing", "command": command[0], "hint": f"Install {client}, or configure its launcher with model_cli.py configure --cli {client} --command '...'"}
+    output = subprocess.DEVNULL if client in commands else subprocess.PIPE
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=7, cwd=project)
+        result = subprocess.run(command, stdout=output, stderr=output, text=True, timeout=7, cwd=project)
     except (OSError, subprocess.TimeoutExpired):
         return {"status": "version_unavailable", "command": command[0], "hint": "The launcher did not return a version. A live prompt can still prove it works."}
     if result.returncode:
         return {"status": "version_unavailable", "command": command[0], "hint": "The launcher rejected --version. A live prompt can still prove it works."}
+    if client in commands:
+        return {"status": "available", "command": command[0]}
     lines = (result.stdout or result.stderr).strip().splitlines()
     return {"status": "available", "command": command[0], "version": lines[0][:160] if lines else "unknown"}
 
@@ -232,9 +238,10 @@ def workflow_roles(project, workflow):
             try:
                 supplied = json.loads(path.read_text())
                 for name, value in supplied.get("roles", {}).items():
-                    if name not in roles or not isinstance(value, dict):
+                    if name not in roles or not isinstance(value, dict) or set(value) - set(roles[name]):
                         raise ValueError()
-                    roles[name].update(value)
+                    if value:
+                        roles[name].update(value, source=str(path), overrides=sorted(value))
             except (OSError, ValueError, AttributeError) as error:
                 raise ModelCLIError("Cannot read review roles from .bstack/review.json") from error
         return roles
@@ -243,8 +250,9 @@ def workflow_roles(project, workflow):
         if not path.exists():
             return {}
         try:
-            return json.loads(path.read_text())["grilling"]
-        except (OSError, ValueError, KeyError, TypeError) as error:
+            roles = json.loads(path.read_text())["grilling"]
+            return {name: {**value, "source": str(path)} for name, value in roles.items()}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise ModelCLIError("Cannot read autonomous grilling roles") from error
     if workflow == "to-pr":
         return {"visual": {"cli": "codex", "model": None, "effort": None}}
@@ -291,8 +299,12 @@ def diagnose(project, workflow=None, live=False):
         binding.get("cli", binding.get("adapter")) for roles in definitions.values()
         for binding in roles.values() if isinstance(binding, dict)
     } & set(CLIENTS)
-    clients = {client: availability(project, client) if client in selected else {"status": "not_checked"}
-               for client in CLIENTS}
+    clients = {}
+    launcher_path = config_path(project)
+    for client in CLIENTS:
+        check = availability(project, client, commands=configured) if client in selected else {"status": "not_checked"}
+        clients[client] = {**check, "cli": client, "launcher": "configured" if client in configured else "default",
+                           "source": str(launcher_path) if client in configured else "default"}
     workflows = {}
     for name in requested:
         roles = definitions[name]
@@ -328,6 +340,12 @@ def diagnose(project, workflow=None, live=False):
         workflows[name] = {"status": "passed" if good and live else "ready_for_live_check" if good else "needs_setup", "roles": checks}
         if name == "to-pr":
             workflows[name]["limit"] = "A text prompt can be checked here. Image-generation tool access and image quality require an actual visual attempt."
+    for name, result in workflows.items():
+        for role, check in result.get("roles", {}).items():
+            binding = definitions[name][role]
+            check["source"] = binding.get("source", "default")
+            if name == "review-pr" and "overrides" in binding:
+                check["overrides"] = binding["overrides"]
     return {"status": "passed" if live and all(value["status"] == "passed" for value in workflows.values()) else "needs_setup" if live else "inspected",
             "configured_commands": sorted(configured), "clients": clients, "workflows": workflows,
             "live": live}
