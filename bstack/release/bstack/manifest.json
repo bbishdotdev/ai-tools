@@ -39,7 +39,7 @@
     {
       "mode": 420,
       "path": "README.md",
-      "sha256": "a6eddd00e18035cff925c55b59b378c557becbf5fa89127e9472034b2364783c",
+      "sha256": "e00364e75b670f4572a6d11f82805bbe1331209c3fad890490ad9d280abd3c12",
       "source": "bstack/package/templates/README.md",
       "source_sha256": "ce81acdc9603bbf411a7b7a64c388ac6d6c0c1bd9dee68e4d4a23c7d5f5a0caf",
       "transforms": [
@@ -57,7 +57,7 @@
     {
       "mode": 420,
       "path": "SKILL.md",
-      "sha256": "fa23fbd0b345cae59018b1e3636b3947c990df94b9b2137006abcd6e9d49af75",
+      "sha256": "cfda03955b146a1516bebb88903cf355b9c22ab8c837231597a070febd380f24",
       "source": "bstack/package/templates/folder-install.md",
       "source_sha256": "25c69ce9814bda04bd3f73240173a322f1fa8ff6461599cfe0432c928df90ea5",
       "transforms": [
@@ -1785,7 +1785,7 @@
       "path": "index.json",
       "sha256": "1c5d1d86c82258141c0807ec749b9c94efe5b89e96fef5abc5d4b02e183a756c",
       "source": "bstack/package/selection.json",
-      "source_sha256": "3fa188a26ee8c402dbb8cbed00e101ef6d0def09ec39e5828b108e0b574e9c20",
+      "source_sha256": "51a2315db86b77f0aacc2dd04f6ddb99b84b49cb68dc2c50c17269b34837fc72",
       "transforms": [
         "resolve-selected-workflows-and-overrides"
       ]
@@ -2152,9 +2152,9 @@
     {
       "mode": 420,
       "path": "shared/bstack-guide/assets/overview.html",
-      "sha256": "89c973095018c6be4935a4e252a6c06af618318ca24461ea531b10066356bb31",
+      "sha256": "15db1592945c2cffc2337383fc82ef6be2ed7c0d3b65aaedaf866e3f56964f25",
       "source": "bstack/shared/skills/bstack-guide/assets/overview.html",
-      "source_sha256": "89c973095018c6be4935a4e252a6c06af618318ca24461ea531b10066356bb31",
+      "source_sha256": "15db1592945c2cffc2337383fc82ef6be2ed7c0d3b65aaedaf866e3f56964f25",
       "transforms": []
     },
     {
@@ -3069,5 +3069,5 @@
   "source_repository": "https://github.com/cursor/plugins",
   "source_revision": "e31650eea443aaea1e84cc15d88c13f40080b275",
   "upstream_updates": "reviewed-build-only",
-  "version": "4.2.3"
+  "version": "4.2.4"
 }
