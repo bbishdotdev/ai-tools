@@ -36,7 +36,7 @@ SKILL_WHY = {
     "implement": "Decide what will prove the change works, then build from the accepted scope.",
     "interrogate": "Let independent reviewers challenge a change from different angles.",
     "maintain-verification-skill": "Find missing user paths and rank them by risk using recent changes, defects and review feedback.",
-    "no-comments": "Make the code explain itself without a Cursor-only named agent.",
+    "no-comments": "Keep useful documentation and remove comments that repeat the code.",
     "poteto-mode": "Choose a full PStack engineering playbook for the current task.",
     "prototype": "Make a design or behavior choice with a cheap, disposable example.",
     "research": "Answer a bounded question from evidence before a decision depends on it.",
