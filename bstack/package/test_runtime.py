@@ -8,6 +8,7 @@ import shlex
 import re
 from urllib.parse import unquote
 from pathlib import Path
+import py_compile
 import shutil
 import stat
 import subprocess
@@ -401,6 +402,40 @@ console.log("plugin callbacks passed")
         self.assertEqual((self.project / ".bstack/python.path").read_text().strip(), os.path.abspath(sys.executable))
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
 
+    def test_linked_doctor_names_legacy_main_hooks_without_editing_them(self):
+        def git(*args):
+            subprocess.run(["git", "-C", str(self.project), "-c", "user.name=Tester", "-c", "user.email=test@example.invalid",
+                            "-c", "core.hooksPath=/dev/null", *args], check=True)
+        git("init", "--quiet")
+        files = self.run_cli("install", "--hosts", "codex")["sharing"]["shared_paths"]
+        git("add", "--", *files)
+        git("commit", "-qm", "shared setup")
+        linked = self.root / "linked copy"
+        git("worktree", "add", "--detach", "--quiet", str(linked))
+        cmd = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/.bstack/hooks/reminder.sh"'
+        legacy = json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": cmd, "timeout": 5}]}]}})
+        path = self.write(".claude/settings.local.json", legacy)
+        self.assertIn(str(path), self.run_cli("setup", project=linked)["claude_hook_warnings"][0])
+        result = json.loads(self.run_cli("doctor", project=linked, success=False).stdout)
+        self.assertEqual(result["bindings"], "conflict")
+        self.assertIn(str(path), result["claude_hook_warnings"][0])
+        self.assertEqual(path.read_text(), legacy)
+        self.run_cli("setup")
+        self.assertEqual(self.run_cli("doctor", project=linked)["bindings"], "passed")
+
+    def test_sharing_separates_installer_from_generated_skills(self):
+        source = self.project / ".claude/skills/bstack"
+        shutil.copytree(self.capsule, source)
+        lock = self.write("skills-lock.json", "{}")
+        report = self.run_cli("install", "--hosts", "claude", capsule=source)["sharing"]
+        self.assertEqual(report["installer_paths"], [".claude/skills/bstack"])
+        self.assertNotIn(".claude/skills/bstack", report["shared_paths"])
+        self.assertIn("lock", report["guidance"])
+        self.assertEqual(lock.read_text(), "{}")
+        self.write(".agents/skills/install-bstack/assets/bstack.zip", "bundle")
+        self.write(".agents/skills/install-bstack/install.py", "installer")
+        self.assertIn(".agents/skills/install-bstack", self.run_cli("doctor")["sharing"]["installer_paths"])
+
     def test_shared_install_retires_only_exact_private_legacy_claude_hooks(self):
         subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
         prefix = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/.bstack/hooks/'
@@ -418,7 +453,9 @@ console.log("plugin callbacks passed")
         cleaned = local.read_bytes()
         self.assertNotEqual(original, cleaned)
         local.write_bytes(original)
-        self.assertIn("setup", self.run_cli("doctor")["sharing"]["local_claude_hooks"])
+        health = json.loads(self.run_cli("doctor", success=False).stdout)
+        self.assertIn("setup", health["sharing"]["local_claude_hooks"])
+        self.assertEqual(health["bindings"], "conflict")
         report = self.run_cli("install")["sharing"]
         self.assertEqual(local.read_bytes(), cleaned)
         self.assertIn(".claude/settings.local.json", report["tracked_private_paths"])
@@ -997,6 +1034,16 @@ console.log("plugin callbacks passed")
         for path, value in records.items():
             self.assertEqual((self.project / path).read_text(), value)
 
+    def test_shared_github_write_policy_survives_reinstall_and_can_be_removed(self):
+        self.run_cli("install")
+        self.assertEqual(self.run_cli("github-writes", "mcp")["changes"], [".bstack/config.json"])
+        self.run_cli("auto", "off")
+        self.run_cli("setup")
+        self.assertEqual(self.run_cli("doctor")["github_writes"], "mcp")
+        self.assertEqual(self.run_cli("github-writes", "mcp")["changes"], [])
+        self.run_cli("github-writes", "auto")
+        self.assertEqual(self.run_cli("github-writes", "status")["github_writes"], "auto")
+
     def test_on_off_are_idempotent_and_unslop_survives(self):
         self.run_cli("setup")
         self.assertTrue(self.run_cli("auto", "on")["auto"])
@@ -1022,6 +1069,8 @@ console.log("plugin callbacks passed")
         self.write(".codex/config.toml", '[features]\nother_feature = true\n')
         self.write(".gitignore", "node_modules/\n")
         self.run_cli("setup")
+        self.assertTrue((self.project / "AGENTS.md").read_text().startswith(before_agents + "\n\n<!-- bstack:begin"))
+        self.assertTrue((self.project / "CLAUDE.md").read_text().startswith("Claude preferences\n\n<!-- bstack:begin"))
         self.write(".bstack/work/private.md", "keep me")
         for args in (("setup",), ("auto", "on"), ("auto", "off"), ("auto", "on")):
             self.run_cli(*args)
@@ -1454,8 +1503,118 @@ console.log("plugin callbacks passed")
         self.run_cli("uninstall")
         self.assertEqual((self.project / "AGENTS.md").read_text(), "Existing project guidance\n")
 
-    def test_offline_upgrade_rolls_back_capsule_when_setup_fails(self):
+    def overlay_retired_setup(self):
         self.run_cli("install")
+        package = self.project / ".bstack/package"
+        policy = "policy:\n  allow_implicit_invocation: false\n"
+        self.write(".bstack/package/shared/setup-bstack/agents/openai.yaml", policy)
+        self.write(".agents/skills/setup-bstack/agents/openai.yaml", policy)
+        self.write(".agents/skills/setup-bstack/SKILL.md", f"""---
+name: setup-bstack
+description: "Configure or check bstack's local project bindings and selected agent tools."
+disable-model-invocation: true
+metadata:
+  package: bstack
+---
+
+Read `{package}/shared/router/WORKFLOW.md` and `{package}/shared/setup-bstack/INSTRUCTIONS.md` in full, then follow the skill under that policy. Run bundled Python helpers with `/old environment/python3`. Resolve its bundled references from `{package}/shared/setup-bstack`, not this generated entry directory.
+
+This entry selects `setup-bstack` and the dependencies needed for the user's requested deliverable. Keep that scope. Invoking a planning, explanation, or review skill does not authorize implementation.
+""")
+        (self.project / ".claude/skills/setup-bstack").symlink_to("../../.agents/skills/setup-bstack")
+        return package
+
+    def test_pulled_install_recovers_retired_files_from_either_controller(self):
+        for installed in (True, False):
+            with self.subTest(installed=installed):
+                self.project = self.root / f"pulled {installed}"
+                self.project.mkdir()
+                package = self.overlay_retired_setup()
+                before = self.files()
+                self.assertIn("setup-bstack", self.run_cli("doctor", success=False).stderr)
+                warning = self.run_cli("hook", "--host", "claude", payload={"hook_event_name": "SessionStart"})
+                self.assertIn(".bstack/package/scripts/bstack.py setup", warning["systemMessage"])
+                warning = self.run_cli("hook", "--host", "codex", payload={"hook_event_name": "SessionStart"})
+                self.assertIn(".bstack/package/scripts/bstack.py setup", warning["hookSpecificOutput"]["additionalContext"])
+                self.assertEqual(self.files(), before)
+                source = package if installed else self.capsule
+                result = self.run_cli("setup", capsule=source)
+                self.assertIn(".agents/skills/setup-bstack/SKILL.md", result["changes"])
+                self.assertIn(".bstack/package/shared/setup-bstack/agents/openai.yaml", result["changes"])
+                self.assertFalse(any("/setup-bstack" in name for name in self.files()))
+                self.assertTrue((self.project / ".claude/skills/bstack-setup/SKILL.md").is_file())
+                self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
+                self.assertEqual(self.run_cli("install", capsule=source)["changes"], [])
+
+    def test_broken_package_preserves_non_injecting_hook_events(self):
+        self.run_cli("install", "--hosts", "cursor", "grok")
+        self.write(".bstack/package/unexpected", "unowned")
+        def run(host, event):
+            return self.run_cli("hook", "--host", host, payload={"hookEventName": event})
+        self.assertEqual(run("cursor", "beforeSubmitPrompt"), {"continue": True})
+        self.assertEqual(run("grok", "user_prompt_submit"), {})
+        self.assertEqual(run("grok", "post_tool_use")["hookSpecificOutput"]["hookEventName"], "PostToolUse")
+
+    def test_pulled_install_refuses_changed_or_tracked_leftovers_before_writing(self):
+        package = self.overlay_retired_setup()
+        subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
+        wrapper = self.project / ".agents/skills/setup-bstack/SKILL.md"
+        original = wrapper.read_bytes()
+        wrapper.write_bytes(original + b"personal note")
+        before = self.files()
+        self.run_cli("install", success=False)
+        self.assertEqual(self.files(), before)
+        wrapper.write_bytes(original)
+        retired = package / "shared/setup-bstack/agents/openai.yaml"
+        retired.chmod(0o755)
+        before = self.files()
+        self.assertIn("changed", self.run_cli("install", success=False).stderr)
+        self.assertEqual(self.files(), before)
+        retired.chmod(0o644)
+        subprocess.run(["git", "add", "--force", str(wrapper)], cwd=self.project, check=True)
+        before = self.files()
+        self.assertIn("tracked", self.run_cli("setup", capsule=package, success=False).stderr)
+        self.assertEqual(self.files(), before)
+
+    def test_finder_metadata_does_not_block_setup_or_reminders(self):
+        (self.capsule / ".DS_Store").write_bytes(b"installer")
+        self.run_cli("install", "--hosts", "claude")
+        package = self.project / ".bstack/package"
+        self.assertFalse((package / ".DS_Store").exists())
+        metadata = self.write(".bstack/package/shared/router/.DS_Store", "project")
+        self.assertEqual(self.run_cli("setup")["changes"], [])
+        self.assertEqual(metadata.read_text(), "project")
+        event = {"hook_event_name": "SessionStart"}
+        output = self.run_cli("hook", "--host", "claude", payload=event)
+        self.assertIn(str(package), output["hookSpecificOutput"]["additionalContext"])
+        metadata.unlink()
+        metadata.symlink_to("WORKFLOW.md")
+        before = self.files()
+        self.run_cli("setup", capsule=package, success=False)
+        self.assertEqual(self.files(), before)
+
+    def test_setup_quarantines_only_known_module_caches_without_loading_them(self):
+        self.run_cli("install", "--hosts", "claude")
+        package = self.project / ".bstack/package"
+        source = self.root / "stale.py"
+        source.write_text("raise RuntimeError('stale cache executed')\n")
+        cache = package / "shared/__pycache__" / f"host_hooks.{sys.implementation.cache_tag}.pyc"
+        py_compile.compile(str(source), str(cache), invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+        data = cache.read_bytes()
+        unknown = cache.with_name(cache.name.replace("host_hooks.", "notes."))
+        unknown.write_bytes(b"mine")
+        before = self.files()
+        self.assertIn("notes.", self.run_cli("setup", capsule=package, success=False).stderr)
+        self.assertEqual(self.files(), before)
+        unknown.unlink()
+        result = self.run_cli("setup", capsule=package)
+        self.assertFalse(cache.exists())
+        self.assertIn(data, [(self.project / name).read_bytes() for name in result["changes"] if (self.project / name).is_file()])
+        self.assertEqual(self.run_cli("doctor")["package_integrity"], "passed")
+
+    def test_offline_upgrade_rolls_back_capsule_when_setup_fails(self):
+        installed = self.overlay_retired_setup()
+        self.write(".bstack/package/runtime/__pycache__/reminder.cpython-311.pyc", "stale cache")
         settings = self.project / ".cursor/hooks.json"
         value = json.loads(settings.read_text())
         value["project_setting"] = "preserve"
@@ -1469,17 +1628,18 @@ console.log("plugin callbacks passed")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         real_replace = module.replace
-        failed = False
         def fail_once(path, value):
             nonlocal failed
             if path == self.project / ".bstack/config.json" and not failed:
                 failed = True
                 raise OSError("setup write failed")
             return real_replace(path, value)
-        with mock.patch.object(module, "replace", side_effect=fail_once):
-            with self.assertRaisesRegex(OSError, "setup write failed"):
-                module.install_offline(self.project, updated, mode=False)
-        self.assertEqual(self.files(), before)
+        for source in (installed, updated):
+            with self.subTest(source=source), mock.patch.object(module, "replace", side_effect=fail_once):
+                failed = False
+                with self.assertRaisesRegex(OSError, "setup write failed"):
+                    module.install_offline(self.project, source, mode=False)
+                self.assertEqual(self.files(), before)
 
     def test_offline_upgrade_preserves_unlisted_user_files_by_refusing(self):
         self.run_cli("install")

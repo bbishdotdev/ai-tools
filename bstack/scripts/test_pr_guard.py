@@ -119,6 +119,18 @@ class PullRequestGuardTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             self.assertEqual(json.loads(result.stdout), {"permission": "allow"})
 
+    def test_direct_readiness_changes_require_the_helper(self):
+        for command in ("gh pr ready", "gh -R acme/tool pr ready 42 --undo", "gh pr --repo acme/tool ready 42",
+                        "gh pr ready 42 # don't merge", "gh pr ready 42 # --help", "gh pr " + chr(92) + "\n ready 42 --undo",
+                        "echo '# message' # comment\ngh pr ready 42"):
+            with self.subTest(command=command):
+                result = self.run_guard("codex", command)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("readiness", result.stderr)
+        for command in ("gh pr ready --help", "gh pr ready 42 -h", "gh pr view 42 --json isDraft", "echo 'gh pr ready'"):
+            with self.subTest(command=command):
+                self.assertEqual(self.run_guard("codex", command).returncode, 0)
+
     def test_github_mcp_publication_is_redirected(self):
         cases = (
             ("create_pull_request", {"title": "Update behavior", "head": "feature", "base": "main"}),

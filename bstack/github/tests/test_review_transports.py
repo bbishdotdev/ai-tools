@@ -261,6 +261,19 @@ class MCPReviewTests(unittest.TestCase):
         self.assertIsNotNone(result, stderr)
         return result
 
+    def test_project_requires_mcp_even_for_assessments_saved_before_the_policy(self):
+        self.settings("codex")
+        path = self.project / ".bstack/review.json"
+        config = json.loads(path.read_text())
+        config["github"].update(transport="cli", routes={"read": "mcp"})
+        path.write_text(json.dumps(config))
+        result = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1")
+        (self.project / ".bstack/config.json").write_text('{"github_writes":"mcp"}')
+        outcome = self.bridge_cli("publish", "--run", result["run"], "--write")
+        self.assertEqual(outcome["status"], "published")
+        journal = json.loads((Path(result["run"]) / "publication.json").read_text())
+        self.assertEqual(journal["actions"][0]["attempt"]["method"], "mcp")
+
     def test_runtime_writer_override_preserves_assessment_and_retries_rejected_method(self):
         self.settings("codex")
         config_path = self.project / ".bstack/review.json"

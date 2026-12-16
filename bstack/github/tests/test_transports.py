@@ -93,8 +93,8 @@ class OfficialConnection:
             value["head"]["sha"] = "head-sha"
             self.fake.raw[99] = value
         elif tool.endswith("update_pull_request"):
-            self.fake.raw[arguments["pullNumber"]].update(body=arguments["body"])
             value = self.fake.raw[arguments["pullNumber"]]
+            value.update({key: arguments[key] for key in ("body", "draft") if key in arguments})
         else:
             raise AssertionError(tool)
         return {"content": [{"type": "text", "text": json.dumps(value)}]}
@@ -185,6 +185,44 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(len(writes), 2)
         self.assertTrue(writes[0][1]["draft"])
         self.assertEqual(set(writes[1][1]), {"repository_full_name", "pr_number", "body"})
+
+    def test_readiness_cli_reserves_only_the_pending_change_for_each_mcp_profile(self):
+        from bridge import authorize_pending, respond
+        fixture = fixtures.PRTests()
+        fixture.setUp()
+        self.addCleanup(fixture.tearDown)
+        fake, _ = fixture.prepare(draft=True)
+        pr.publish_bundle(fixture.bundle, True, fake)
+        project = fixture.root
+        journal = fixture.bundle / "publication.json"
+        results = []
+
+        def answer(frame):
+            request = pr.read_json(frame["file"])
+            if frame["kind"] == "result":
+                results.append(request)
+                return
+            tool, arguments = request["tool"], request["arguments"]
+            if request["write"]:
+                state = pr.read_json(journal)
+                for changed in ({"stage": "complete"}, {"lastBodyHash": "0" * 64}):
+                    pr.write_json(journal, {**state, **changed})
+                    self.assertFalse(authorize_pending(project, tool, arguments, "wrong", "codex"))
+                pr.write_json(journal, state)
+                self.assertTrue(authorize_pending(project, tool, arguments, "native-call", "codex"))
+            respond(project, frame["id"], connection.exchange(tool, arguments, write=request["write"]))
+
+        with mock.patch.object(pr.HostBridge, "frame", side_effect=answer), mock.patch("subprocess.run", side_effect=AssertionError("Unexpected gh")):
+            for profile, connection in (("codex", MCPFixture(fake)), ("github", OfficialConnection(fake))):
+                for desired in ("ready", "draft"):
+                    with self.subTest(profile=profile, desired=desired):
+                        code = pr.main(["readiness", desired, "--bundle", str(fixture.bundle), "--write",
+                                        "--project", str(project), "--transport", "mcp", "--mcp-profile", profile,
+                                        "--bridge-mode", "file", "--no-gh"])
+                        self.assertEqual(code, 0, results)
+                        self.assertEqual(results[-1]["hostBridge"]["nativeVerifiedWrites"], 1)
+                        self.assertEqual(results[-1]["value"]["status"], desired)
+                        self.assertEqual(fake.raw[99]["draft"], desired == "draft")
 
     def test_mcp_denial_stops_and_survives_a_selected_transport_change(self):
         fixture = fixtures.PRTests()
@@ -776,6 +814,24 @@ class OperationRouteTests(unittest.TestCase):
         self.assertEqual(failure.exception.code, "attachment_capability_unavailable")
         self.assertFalse(any(args[:2] == ["pr", "create"] for args, _ in calls))
         self.assertFalse(fake.raw)
+
+    def test_project_requires_mcp_writes_even_when_reads_use_the_cli(self):
+        with tempfile.TemporaryDirectory() as root:
+            config = Path(root) / ".bstack/config.json"
+            config.parent.mkdir()
+            config.write_text('{"github_writes":"mcp"}')
+            args = ["capabilities", "--project", root, "--repo", "team/project", "--mcp-profile", "codex"]
+            with mock.patch("builtins.print") as output, mock.patch("subprocess.run", side_effect=AssertionError("No CLI probes")):
+                self.assertEqual(pr.main(args), 0)
+                operations = json.loads(output.call_args.args[0])["value"]["operations"]
+                selected = {item["operation"]: item["selected"] for item in operations}
+                self.assertEqual(selected["compare"]["method"], "cli")
+                for name in ("create", "body", "attach", "ready", "draft"):
+                    self.assertEqual(selected[name]["method"], "mcp")
+                    self.assertEqual(selected[name]["profile"], "codex")
+                for flags in (["--route", "body=gh-rest"], ["--route", "attach=cli"], ["--exclude-method", "mcp"]):
+                    self.assertEqual(pr.main(args + flags), 1)
+                    self.assertIn("github_writes", json.loads(output.call_args.args[0])["error"]["message"])
 
     def test_routes_and_capabilities_honor_explicit_exclusion_without_gh_probe(self):
         from routes import Routes, settings_overrides

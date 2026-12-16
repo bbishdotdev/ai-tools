@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import test_pr
-from attribution import attach, encode, helper_positions, reported, resolve, unavailable
+from attribution import ExistingContext, attach, encode, helper_positions, reported, resolve, unavailable
 from attribution_hosts import capture
 
 
@@ -38,9 +38,11 @@ class AttributionTests(unittest.TestCase):
         path.write_text("".join(json.dumps(value) + "\n" for value in values))
         return path
 
-    def command(self, host):
-        return shlex.join([sys.executable, str(guard.HELPER), "prepare", "--scan", str(self.scan), "--review", str(self.review),
-                           "--body", str(self.body), "--title", "Fix ; preserve shell", "--out", str(self.root / host)])
+    def command(self, host, prefix=None):
+        prefix = prefix or shlex.join([sys.executable, str(guard.HELPER), "prepare"])
+        arguments = ["--scan", str(self.scan), "--review", str(self.review), "--body", str(self.body),
+                     "--title", "Fix ; preserve shell", "--out", str(self.root / host)]
+        return prefix + " " + shlex.join(arguments)
 
     def payload(self, host, command):
         return {"hook_event_name": "PreToolUse", "session_id": "session", "tool_use_id": "call", "cwd": str(self.root),
@@ -109,6 +111,45 @@ class AttributionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         bundle = json.loads((self.root / "versioned/bundle.json").read_text())
         self.assertEqual(bundle["authorModel"], "selected-versioned-runtime")
+
+    def test_installed_launcher_attributes_only_literal_prepare_in_this_project(self):
+        project = self.root / "installed project"
+        package = project / ".bstack/package"
+        launcher = package / "runtime/launch.sh"
+        launcher.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / "package/launch.sh", launcher)
+        shutil.copytree(ROOT / "github", package / "github", ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        shutil.copytree(ROOT / "shared/github", package / "shared/github", ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copyfile(ROOT / "shared/cli_output.py", package / "shared/cli_output.py")
+        binaries = self.root / "bin"
+        binaries.mkdir()
+        (binaries / "sh").symlink_to(shutil.which("sh"))
+        (binaries / "python3.11").symlink_to(sys.executable)
+        relative = "sh .bstack/package/runtime/launch.sh . github/pr.py prepare"
+        absolute = shlex.join(["sh", str(launcher), str(project), "github/pr.py", "prepare"])
+        helper = package / "github/pr.py"
+        for other in (relative.replace("launch.sh", "other.sh"), relative.replace(" . ", ' "$PWD" '),
+                      "cd elsewhere && " + relative, absolute.replace(str(launcher), "other.sh"),
+                      relative.replace("github/pr.py", "other.py"), relative + ' --title "$TITLE"'):
+            self.assertEqual(helper_positions(other, helper, project), [])
+        self.assertEqual(helper_positions(relative, helper, self.root), [])
+        with self.assertRaises(ExistingContext):
+            helper_positions(relative + " --host-context=stale", helper, project)
+        for name, cwd, start in (("relative", project, relative), ("absolute", self.root, absolute)):
+            command = self.command(name, start)
+            payload = self.payload("codex", command)
+            payload.update(cwd=str(cwd), model="fixture-model")
+            result = subprocess.run([sys.executable, package / "shared/github/pr_guard.py", "--host", "codex"],
+                                    input=json.dumps(payload), capture_output=True, text=True, check=True)
+            updated = json.loads(result.stdout)["hookSpecificOutput"]["updatedInput"]["command"]
+            result = subprocess.run(updated, cwd=cwd, env={**os.environ, "PATH": str(binaries)}, shell=True,
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            bundle = json.loads((self.root / name / "bundle.json").read_text())
+            self.assertEqual(bundle["authorModel"], "fixture-model")
+            self.assertEqual(bundle["title"], "Fix ; preserve shell")
+        self.assertFalse((project / ".bstack/python.path").exists())
+        self.assertFalse(list(package.rglob("*.pyc")))
 
     def test_relative_helper_must_match_this_checkout_and_run_in_the_reported_directory(self):
         command = self.command("relative").replace(str(guard.HELPER), "github/pr.py")

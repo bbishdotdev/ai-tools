@@ -127,6 +127,7 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(first["hosts"], ["claude"])
             self.assertTrue(first["auto"])
             self.assertTrue((consumer / ".claude/skills/wayfinder/SKILL.md").is_file())
+            run(controller, "github-writes", "mcp")
             for enabled in (False, True):
                 with self.subTest(auto=enabled):
                     run(controller, "auto", "on" if enabled else "off", "--project", str(consumer))
@@ -138,6 +139,16 @@ class PackageTests(unittest.TestCase):
                     self.assertEqual(health["package_integrity"], "passed")
                     self.assertFalse((consumer / ".cursor/skills").exists())
                     self.assertFalse((consumer / ".grok/skills").exists())
+
+            launcher = consumer / ".bstack/package/runtime/launch.sh"
+            result = subprocess.run(["sh", launcher, consumer, "github/pr.py", "capabilities", "--repo", "owner/repo"],
+                                    cwd=root, text=True, capture_output=True, check=True)
+            operations = json.loads(result.stdout)["value"]["operations"]
+            creation = next(item for item in operations if item["operation"] == "create")
+            self.assertEqual(creation["selected"]["method"], "mcp")
+            for method in creation["methods"]:
+                if method["method"] != "mcp":
+                    self.assertEqual(method["status"], "unavailable")
 
     def test_shared_parent_package_needs_child_bindings_for_claude_auto(self):
         with tempfile.TemporaryDirectory(prefix="bstack parent workspace ") as directory:
@@ -176,7 +187,12 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(index["skills"]["setup-pstack"], "shared/bstack-setup/INSTRUCTIONS.md")
         adapted = self.assets["bstack/" + package.UNSLOP]
         self.assertEqual(adapted.source, "bstack/shared/skills/unslop/SKILL.md")
-        self.assertIn("Then write it like Brenden would say it out loud.", adapted.data.decode())
+        _, metadata, instructions = adapted.data.decode().split("---", 2)
+        author = re.search(r"(?m)^ +author: (\S+)", metadata).group(1)
+        description = json.loads(self.assets["bstack/manifest.json"].data)["public_skills"]["unslop"]["description"]
+        self.assertNotIn(author, description + instructions)
+        interface = (package.ROOT / "shared/skills/unslop/agents/openai.yaml").read_text()
+        self.assertNotIn(author, interface)
         self.assertNotEqual(adapted.data, (package.ROOT / "upstream/pstack/skills/unslop/SKILL.md").read_bytes())
         self.assertEqual(adapted.source_sha256, package.sha((package.ROOT / "shared/skills/unslop/SKILL.md").read_bytes()))
 
