@@ -1,0 +1,31 @@
+bstack/shared/skills/bstack-router/SKILL.md
+  s_45ae739f01fae4::t_76e09315da2df9 13
+bstack/scripts/guide_catalog.py
+  s_45ae739f01fae4::t_76e09315da2df9 39
+bstack/shared/skills/unslop/agents/openai.yaml
+  s_45ae739f01fae4::t_76e09315da2df9 3-4
+AGENTS.md
+  s_45ae739f01fae4::t_76e09315da2df9 21
+bstack/engineering/no-comments/SKILL.md
+  s_45ae739f01fae4::t_76e09315da2df9 3,14-16
+bstack/shared/references/baseline-agents.md
+  s_45ae739f01fae4::t_76e09315da2df9 15
+bstack/shared/skills/unslop/SKILL.md
+  s_45ae739f01fae4::t_76e09315da2df9 3,11,13,15-17,19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b025510abd5bc4845944f428434a9c975396e4b4",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
