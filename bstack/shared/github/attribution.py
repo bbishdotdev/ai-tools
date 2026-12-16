@@ -121,6 +121,28 @@ def literal_word(raw):
     return "".join(value) if quote is None else None
 
 
+def prepare_index(words, helper, cwd):
+    match words:
+        case [python, script, "prepare", *_] if re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(python).name):
+            path = Path(script)
+            if not path.is_absolute():
+                if cwd is None:
+                    return None
+                path = cwd / path
+            if path.resolve() == helper:
+                return 2
+        case ["sh", launcher, project, "github/pr.py", "prepare", *_]:
+            if project == "." and launcher == ".bstack/package/runtime/launch.sh":
+                root = cwd
+            elif Path(project).is_absolute() and launcher == str(Path(project) / ".bstack/package/runtime/launch.sh"):
+                root = Path(project)
+            else:
+                return None
+            if root is not None and root.resolve() / ".bstack/package/github/pr.py" == helper:
+                return 4
+    return None
+
+
 def helper_positions(command, helper, cwd):
     if not isinstance(command, str) or len(command) > 131072:
         return []
@@ -155,21 +177,18 @@ def helper_positions(command, helper, cwd):
     if any(group and group[0][2].replace("\\\n", "") in SHELL_KEYWORDS for group in groups):
         return []
     found = []
+    helper = Path(helper).resolve()
+    directory = Path(cwd) if len(groups) == 1 and isinstance(cwd, (str, Path)) and Path(cwd).is_absolute() else None
     for group in groups:
-        if any(value is None for value, _, _ in group):
+        words = [value for value, _, _ in group]
+        if None in words:
             continue
-        if len(group) < 3 or not re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(group[0][0]).name):
+        index = prepare_index(words, helper, directory)
+        if index is None:
             continue
-        path = Path(group[1][0])
-        if not path.is_absolute():
-            if len(groups) != 1 or not cwd or not Path(cwd).is_absolute():
-                continue
-            path = Path(cwd) / path
-        if path.resolve() != Path(helper).resolve() or group[2][0] != "prepare":
-            continue
-        if any(value == "--host-context" or value.startswith("--host-context=") for value, _, _ in group):
+        if any(value == "--host-context" or value.startswith("--host-context=") for value in words):
             raise ExistingContext("BStack supplies attribution automatically. Remove --host-context and rerun prepare so it captures this call's model.")
-        found.append(group[2][1])
+        found.append(group[index][1])
     return found
 
 

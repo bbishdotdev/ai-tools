@@ -13,7 +13,7 @@ from host import CommandFailure, command, read_json, write_json
 from reviewer_cli import READ_ONLY_PROMPT, build_command, prepare_files
 from runtime_verification import probe_runtime_worker, validate_runtime_config
 from reviews import REVIEW_READS, connection_settings, source_settings
-from routes import GH_METHODS, Routes, settings_overrides
+from routes import GH_METHODS, Routes, project_settings
 from security import trusted_executable, verify_worker, worker_argv, worker_environment
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
@@ -64,7 +64,7 @@ def configuration(project, path=None, overrides=None):
         config["runtime_verification"] = validate_runtime_config(runtime, project) if runtime is not None else None
         config["max_model_calls_24h"] = supplied.get("max_model_calls_24h", config["max_model_calls_24h"])
     overrides = overrides or {}
-    github = settings_overrides(connection_settings(supplied.get("github")), overrides)
+    github = project_settings(project, connection_settings(supplied.get("github")), overrides)
     config["github"] = connection_settings(github)
     source_value = supplied.get("source") or {}
     if not isinstance(source_value, dict):
