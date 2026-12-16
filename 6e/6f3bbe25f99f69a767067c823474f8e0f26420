@@ -1,0 +1,42 @@
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_b2709545ab772b 299,319
+bstack/package/selection.json
+  s_45ae739f01fae4::t_5ac813d5d4b734 4
+bstack/INSTALL.md
+  s_45ae739f01fae4::t_f2db8d34db6fc6 21
+  s_45ae739f01fae4::t_5ac813d5d4b734 22,87,90
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_5ac813d5d4b734 11
+bstack/release-notes/4.2.3.md
+  s_45ae739f01fae4::t_f2db8d34db6fc6 13-16
+  s_45ae739f01fae4::t_5ac813d5d4b734 1-12,17-25
+bstack/release/README.md
+  s_45ae739f01fae4::t_b2709545ab772b 3
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_5ac813d5d4b734 38
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_5ac813d5d4b734 299
+  s_45ae739f01fae4::t_b2709545ab772b 319
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_b2709545ab772b 5,38
+bstack/release/bstack/SKILL.md
+  s_45ae739f01fae4::t_b2709545ab772b 11
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_b2709545ab772b 42,44,60,368,370,376,378,1168,1170,1722,1724,1788,1854,1856,2155,2157,2263,2265,2360,2362,2408,2410,2416,2418,2424,2426,2585,2587,2659,2661,2667,2669,2675,2677,2691,2693,2755,2757,3072
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e6f3bbe25f99f69a767067c823474f8e0f26420",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
