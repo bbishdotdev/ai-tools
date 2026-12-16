@@ -22,7 +22,7 @@ from artifacts import coverage
 from budget import reserve
 from bridge import HostBridge
 from reviews import REVIEW_OPERATIONS, REVIEW_READS, ReviewGitHub, connection_settings
-from routes import Routes, add_arguments, settings_overrides
+from routes import Routes, add_arguments, default_project, project_settings
 from host import ReviewDiff, changed_paths, diff, diff_digest, fetch_snapshot, git, is_ancestor, materialize, parse_pr, read_json, require_open, write_json
 from models import configuration, doctor, invoke, rendered
 from preflight import (MAX_DIFF_BYTES, MAX_INPUT_BYTES, OPAQUE_EXECUTABLE_MODES, OPAQUE_EXECUTABLE_SUFFIXES,
@@ -530,7 +530,7 @@ def publish(project, run_path, write, bridge=None, connection_override=None):
 
 def main():
     parser = argparse.ArgumentParser(description="Run independent, adversarial PR review; publish only with explicit --write.")
-    parser.add_argument("--project", type=Path, default=Path.cwd())
+    parser.add_argument("--project", type=Path, default=default_project())
     sub = parser.add_subparsers(dest="command", required=True)
     doctor_parser = sub.add_parser("doctor")
     doctor_parser.add_argument("--config", type=Path)
@@ -566,7 +566,7 @@ def main():
             config = assessed_result(args.run.resolve())["config"]
         else:
             config = configuration(project, args.config, vars(args))
-        connection = connection_settings(settings_overrides(config.get("github"), vars(args)))
+        connection = connection_settings(project_settings(project, config.get("github"), vars(args)))
         if args.command != "doctor" and Routes.from_settings(connection).needs_bridge(REVIEW_OPERATIONS if args.command == "publish" else REVIEW_READS):
             bridge = HostBridge(project, connection["bridge_timeout"], mode=args.bridge_mode)
         if args.command == "doctor":

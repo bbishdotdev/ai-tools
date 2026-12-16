@@ -26,7 +26,7 @@ generation is unavailable, say why.
 Ask a headless Codex CLI session to inspect the diff and use its image-generation tool. First run `bstack.py doctor --live --workflow to-pr --project "$PROJECT"` to check that the selected Codex launcher can answer a prompt. This text probe cannot prove image generation is available. Run the actual visual attempt from the consumer project, with a private output path inside `.bstack/pr/`:
 
 ```sh
-python3 "$PROJECT/.bstack/package/shared/model_cli.py" --project "$PROJECT" run --cli codex -- \
+sh "$PROJECT/.bstack/package/runtime/launch.sh" "$PROJECT" shared/model_cli.py --project "$PROJECT" run --cli codex -- \
   exec --ephemeral --cd "$PROJECT" --sandbox read-only \
   --output-last-message "$PROJECT/.bstack/pr/visual-result.txt" - \
   < "$PROJECT/.bstack/pr/visual-brief.md"

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -80,7 +81,9 @@ class BridgeTests(unittest.TestCase):
             child = subprocess.Popen([sys.executable, "-B", "-c", code], cwd=BRIDGE, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
             self.addCleanup(child.stdout.close)
             self.addCleanup(lambda: child.kill() if child.poll() is None else None)
-            command = [sys.executable, "-B", str(BRIDGE / "bridge.py"), "respond", "--project", root, "--id"]
+            installed = Path(root) / ".bstack/package/shared/github"
+            shutil.copytree(BRIDGE, installed, ignore=shutil.ignore_patterns("__pycache__"))
+            command = [sys.executable, "-E", str(installed / "bridge.py"), "respond", "--project", root, "--id"]
             first = self.line(child.stdout.fileno())
             raw = Path(root) / "tool.json"
             raw.write_text('{"structuredContent": {"page": 1}}')
@@ -101,6 +104,7 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(json.loads(Path(result["file"]).read_text())["values"],
                              [{"structuredContent": {"page": 1}}, {"isError": True, "content": [{"type": "text", "text": "missing page"}]}])
             self.assertFalse(Path(second["response_file"]).exists())
+            self.assertFalse((installed / "__pycache__").exists())
 
 
 if __name__ == "__main__":

@@ -126,6 +126,7 @@ class ModelCommandTests(unittest.TestCase):
             self.assertFalse(result["live"])
             for role, expected in model_cli.REVIEW_DEFAULTS.items():
                 self.assertEqual({key: roles[role][key] for key in ("cli", "model", "effort")}, expected)
+                self.assertEqual(roles[role]["source"], "default")
 
             (self.project / ".bstack/review.json").write_text(json.dumps({"roles": {
                 "reviewer_a": {"model": "custom-reviewer", "effort": "low"},
@@ -138,10 +139,28 @@ class ModelCommandTests(unittest.TestCase):
             self.assertEqual(roles["reviewer_a"]["effort"], "low")
             self.assertEqual(roles["reviewer_b"]["model"], model_cli.REVIEW_DEFAULTS["reviewer_b"]["model"])
             self.assertEqual(roles["reviewer_b"]["effort"], "high")
+            self.assertEqual(roles["reviewer_b"]["source"], str(self.project / ".bstack/review.json"))
+            self.assertEqual(roles["reviewer_b"]["overrides"], ["effort"])
+            self.assertEqual(roles["adjudicator"]["source"], "default")
             self.assertEqual(roles["adjudicator"]["effort"], model_cli.REVIEW_DEFAULTS["adjudicator"]["effort"])
         model_calls = [command for command in calls if str(self.fake) in command]
         self.assertTrue(model_calls)
         self.assertTrue(all(command[-1] == "--version" for command in model_calls), model_calls)
+
+    def test_doctor_distinguishes_a_configured_launcher_without_echoing_its_arguments(self):
+        model_cli.configure(self.project, "codex", "env PRIVATE=fixture echo private-argument {args}")
+        result = model_cli.diagnose(self.project, "to-pr")
+        client = result["clients"]["codex"]
+        self.assertEqual(client["status"], "available")
+        self.assertEqual(client["cli"], "codex")
+        self.assertEqual(client["command"], "env")
+        self.assertEqual(client["launcher"], "configured")
+        self.assertEqual(client["source"], str(self.project / ".bstack/model-clis.json"))
+        self.assertNotIn("PRIVATE", json.dumps(result))
+        self.assertNotIn("private-argument", json.dumps(result))
+        self.assertEqual(result["clients"]["claude"]["status"], "not_checked")
+        self.assertEqual(result["clients"]["claude"]["source"], "default")
+        self.assertEqual(result["workflows"]["to-pr"]["roles"]["visual"]["source"], "default")
 
     def test_probe_reports_authentication_errors_without_exposing_response(self):
         self.set_client("claude", "claude-auth-error")
@@ -317,6 +336,14 @@ class ModelCommandTests(unittest.TestCase):
         result = model_cli.diagnose(linked, "grilling", live=True)
         self.assertEqual(result["status"], "passed", result)
         self.assertEqual(set(result["workflows"]["grilling"]["roles"]), {"interviewer", "respondent"})
+        self.assertEqual(result["clients"]["codex"]["source"], str(self.project / ".bstack/model-clis.json"))
+        self.assertEqual(result["workflows"]["grilling"]["roles"]["interviewer"]["source"], str(workspace / "roles.json"))
+        (linked / ".bstack").mkdir()
+        review = linked / ".bstack/review.json"
+        review.write_text(json.dumps({"roles": {"reviewer_b": {"model": "linked-reviewer"}}}))
+        result = model_cli.diagnose(linked, "review-pr")
+        reviewer = result["workflows"]["review-pr"]["roles"]["reviewer_b"]
+        self.assertEqual((reviewer["model"], reviewer["source"]), ("linked-reviewer", str(review)))
 
     def test_project_relative_wrapper_runs_from_isolated_probe_directory(self):
         launcher = self.project / "wrapper"

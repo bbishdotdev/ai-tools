@@ -36,11 +36,11 @@ Create `features/README.md` as the feature index. During ordinary feature work, 
 
 ## 3. Bind the hosts
 
-The `.agents/skills/` directory is the common source. Codex reads it directly. Claude Code, Cursor, and Grok need links from their project skill directories unless those directories already resolve to `.agents/skills/`. Run the bundled binder from this skill's `scripts/` directory, resolving its absolute path first:
+The `.agents/skills/` directory is the common source. Codex reads it directly. Claude Code, Cursor, and Grok need links from their project skill directories unless those directories already resolve to `.agents/skills/`. From the project root, preview the links and then apply them.
 
 ```sh
-python3 <absolute-skill-directory>/scripts/bind.py --project <project-root> --name verify-<app>
-python3 <absolute-skill-directory>/scripts/bind.py --project <project-root> --name verify-<app> --apply
+sh .bstack/package/runtime/launch.sh . engineering/create-verification-skill/scripts/bind.py --project . --name verify-<app>
+sh .bstack/package/runtime/launch.sh . engineering/create-verification-skill/scripts/bind.py --project . --name verify-<app> --apply
 ```
 
 The first command previews the links for hosts selected in `.bstack/config.json`. The second creates only missing links. A conflicting path stops the entire operation without replacing anything. If BStack is not installed in this repo, tell the user that binding cannot infer its hosts; leave the shared skill intact and give the exact missing step. After links change, start a fresh agent session. A Claude desktop Code chat may retain its old skill list until then.

@@ -280,9 +280,12 @@ class PRTests(unittest.TestCase):
         self.assertTrue(body.startswith("> Overlap review needs attention:"))
         self.assertIn("[\u00237](https://github.com/acme/tool/pull/7)", body)
         self.assertIn("Reviewer attention", body)
+        self.assertNotIn("This PR remains a draft.", body)
         self.assertTrue(result["retainDraft"])
         published = pr.publish_bundle(self.bundle, True, gh)
         self.assertEqual(published["status"], "draft")
+        with self.assertRaisesRegex(pr.Error, "refresh"):
+            pr.readiness(self.bundle, "ready", True, gh)
         self.assertFalse(self.mutations(gh, "ready"))
 
     def test_shared_paths_do_not_imply_conflict_clean_review_goes_ready(self):
@@ -304,6 +307,11 @@ class PRTests(unittest.TestCase):
         self.assertEqual(result["assessment"]["missing"], [7])
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
         self.assertIn("Missing semantic review", gh.raw[99]["body"])
+        self.assertIn("> Overlap review is incomplete.", gh.raw[99]["body"])
+        self.assertNotIn("This PR remains a draft.", gh.raw[99]["body"])
+        with self.assertRaisesRegex(pr.Error, "refresh"):
+            pr.readiness(self.bundle, "ready", True, gh)
+        self.assertTrue(gh.raw[99]["draft"])
 
     def publish_then_prepare_refresh(self, **options):
         gh, _ = self.prepare(draft=True)
@@ -366,6 +374,15 @@ class PRTests(unittest.TestCase):
         self.assertFalse(self.mutations(gh, "edit"))
         self.assertEqual(len(self.mutations(gh, "ready")), 1)
         self.assertEqual(pr.read_json(first / "publication.json")["supersededBy"], str(self.bundle))
+
+    def test_refresh_retry_preserves_a_subsequent_explicit_promotion(self):
+        gh, first = self.publish_then_prepare_refresh(draft=True)
+        pr.refresh_bundle(self.bundle, first, True, gh)
+        pr.readiness(self.bundle, "ready", True, gh)
+        calls = len(gh.calls)
+        self.assertEqual(pr.refresh_bundle(self.bundle, first, True, gh)["status"], "ready")
+        self.assertFalse(gh.raw[99]["draft"])
+        self.assertEqual(len(gh.calls), calls)
 
     def test_refresh_recovers_applied_body_after_read_or_local_state_interruption(self):
         gh, first = self.publish_then_prepare_refresh()
@@ -484,6 +501,84 @@ class PRTests(unittest.TestCase):
     def test_explicit_draft_with_complete_review(self):
         gh, _ = self.prepare(draft=True)
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+
+    def test_later_readiness_plans_locally_and_changes_only_the_owned_pr_state(self):
+        gh, _ = self.prepare(draft=True, media=True)
+        with self.assertRaisesRegex(pr.Error, "completed"):
+            pr.readiness(self.bundle, "ready", True, gh)
+        pr.publish_bundle(self.bundle, True, gh)
+        published = gh.raw[99]["body"]
+        journal = self.bundle / "publication.json"
+        before = journal.read_bytes()
+        plan = subprocess.run([sys.executable, str(HELPER), "readiness", "ready", "--bundle", str(self.bundle),
+                               "--project", str(self.root), "--route", "ready=mcp"], text=True, capture_output=True)
+        self.assertEqual(plan.returncode, 0, plan.stdout + plan.stderr)
+        self.assertEqual(json.loads(plan.stdout)["value"]["status"], "plan")
+        self.assertEqual(journal.read_bytes(), before)
+        with pr.publication_locks(self.bundle), self.assertRaisesRegex(pr.Error, "Another publication"):
+            pr.readiness(self.bundle, "ready", True, gh)
+        for desired in ("ready", "draft"):
+            with self.subTest(desired=desired):
+                result = pr.readiness(self.bundle, desired, True, gh)
+                self.assertEqual(result["status"], desired)
+                self.assertEqual(gh.raw[99]["draft"], desired == "draft")
+                self.assertTrue(pr.readiness(self.bundle, desired, True, gh)["reused"])
+                self.assertEqual(pr.read_json(journal)["status"], desired)
+        self.assertEqual(gh.raw[99]["body"], published)
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "edit", "ready", "ready"])
+        self.assertIn("--undo", gh.calls[-1][0])
+
+    def test_later_readiness_needs_the_current_bundle_and_exact_reviewed_pr(self):
+        gh, first = self.publish_then_prepare_refresh()
+        pr.refresh_bundle(self.bundle, first, True, gh)
+        with self.assertRaisesRegex(pr.Error, "completed"):
+            pr.readiness(first, "ready", True, gh)
+        for change in ({"body": gh.raw[99]["body"] + "edited"}, {"state": "closed"}, {"body": "no marker"}):
+            with self.subTest(change=change), mock.patch.dict(gh.raw[99], change), self.assertRaises(pr.Error):
+                pr.readiness(self.bundle, "ready", True, gh)
+        with mock.patch.dict(gh.raw[99]["head"], sha="new-head"):
+            self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "review_stale")
+        changed = {**gh.pr(99), "head": {**gh.pr(99)["head"], "sha": "different-read"}}
+        with mock.patch.object(gh, "pr", return_value=changed):
+            self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "review_stale")
+        with mock.patch.dict(gh.raw[7], title="changed overlap"):
+            self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "review_stale")
+        self.assertFalse(self.mutations(gh, "ready"))
+        self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
+        gh.raw[8] = raw_pr(8)
+        self.assertEqual(pr.readiness(self.bundle, "draft", True, gh)["status"], "draft")
+        self.assertTrue(gh.raw[99]["draft"])
+
+    def test_stale_promotion_retries_the_failed_draft_restore_only(self):
+        gh, _ = self.prepare(draft=True)
+        pr.publish_bundle(self.bundle, True, gh)
+        def change(fake):
+            fake.raw[8] = raw_pr(8)
+            self.reject_next(fake, "ready")
+        gh.after_ready = change
+        with self.assertRaisesRegex(pr.Error, "rejected"):
+            pr.readiness(self.bundle, "ready", True, gh)
+        self.assertFalse(gh.raw[99]["draft"])
+        self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "review_stale")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertEqual(["--undo" in args for args in self.mutations(gh, "ready")], [False, True, True])
+
+    def test_readiness_reconciles_an_interrupted_promotion_and_restores_draft_if_stale(self):
+        gh, _ = self.prepare(draft=True)
+        pr.publish_bundle(self.bundle, True, gh)
+        before = gh.raw[99]["body"]
+        gh.after_ready = lambda fake: setattr(fake, "fail_next_pulls", True)
+        with self.assertRaisesRegex(pr.Error, "interrupted read"):
+            pr.readiness(self.bundle, "ready", True, gh)
+        self.assertFalse(gh.raw[99]["draft"])
+        with self.assertRaisesRegex(pr.Error, "readiness"):
+            pr.publish_bundle(self.bundle, True, gh)
+        gh.raw[8] = raw_pr(8)
+        recovered = pr.readiness(self.bundle, "ready", True, gh)
+        self.assertEqual((recovered["status"], gh.raw[99]["draft"]), ("review_stale", True))
+        self.assertEqual(gh.raw[99]["body"], before)
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready", "ready"])
+        self.assertIn("--undo", gh.calls[-1][0])
 
     def test_incomplete_scan_can_prepare_and_publish_draft(self):
         gh = FakeGitHub([raw_pr()])

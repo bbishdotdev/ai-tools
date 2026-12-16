@@ -18,7 +18,7 @@ The controller requires Python 3.11+ on macOS or Linux. It installs the full col
 
 Copy `bstack/release/bstack/` intact into a repository or skill catalog. Its root `SKILL.md` is named `bstack`, so an importer can expose `/bstack` or `$bstack` as the setup entry. All required package files travel inside that folder. Individual bundled workflows use `INSTRUCTIONS.md`; recursive skill discovery sees only the installer until setup creates the project's public skills.
 
-Preserve file permissions when copying the folder. Setup checks each file’s contents and permissions against `manifest.json`. If setup reports `Package file mode changed`, refresh the [complete folder](https://github.com/bbishdotdev/ai-tools/tree/v4.2.3/bstack/release/bstack) or use the [offline installer](#from-a-download-or-clone).
+Preserve file permissions when copying the folder. Setup checks each file’s contents and permissions against `manifest.json`. If setup reports `Package file mode changed`, refresh the [complete folder](https://github.com/bbishdotdev/ai-tools/tree/v4.2.4/bstack/release/bstack) or use the [offline installer](#from-a-download-or-clone).
 
 From a target project, a folder-aware distributor can install that one entry:
 
@@ -44,13 +44,13 @@ python3.12 /path/to/bstack/scripts/bstack.py install --project /path/to/project
 python3.12 /path/to/project/.bstack/package/scripts/bstack.py doctor --project /path/to/project
 ```
 
-Use any available Python 3.11 or newer. Setup validates that interpreter and saves its path locally, outside the shared installation record. `doctor`, `auto`, and `verification` preserve that local selection even when invoked through another interpreter. Rerun setup with a supported interpreter if the saved one moves or is removed. Virtual environments retain their own executable path. A fresh clone without a local selection discovers a compatible Python on PATH.
+Use any available Python 3.11 or newer. Setup validates that interpreter and saves its path locally, outside the shared installation record. `doctor`, `auto`, and `verification` preserve that local selection even when invoked through another interpreter. Rerun setup with a supported interpreter if the saved one moves or is removed. Virtual environments retain their own executable path. A fresh clone without a local selection discovers a compatible Python on PATH. Run installed examples from the project root. The shell launcher uses the same selection as hooks and disables bytecode writes. For installation and repair, substitute an installed Python 3.11+ executable in the examples.
 
 The distributor owns its folder. BStack validates and copies that package into `.bstack/package/`, which the project controller owns. These copies are intentional: removing or updating the distributor's folder cannot silently change a configured project. Setup reports both locations, the installed version and manifest hash, and whether it copied the source. Running setup from the installed package reuses that copy. BStack does not search other managers' directories or delete their installations.
 
 ## Share an installation with your team
 
-One maintainer runs setup, reviews its `sharing` report, and commits the portable installation. Include the package, `.bstack/config.json`, `.bstack/instructions.md`, generated skill entries and host bindings, and the managed project instructions and ignore rules. Review mixed host settings before committing them. Setup does not stage files.
+One maintainer runs setup, reviews its `sharing` report, and commits the portable installation. Include the package, `.bstack/config.json`, `.bstack/instructions.md`, generated skill entries and host bindings, and the managed project instructions and ignore rules. Review mixed host settings before committing them. Setup does not stage files. Check `sharing.installer_paths` and distributor lockfiles separately before staging.
 
 Teammates clone the repository and start a fresh agent session there. The public skills and their instruction files already exist; they do not need to run project setup again. Hooks require a compatible local Python and the host's normal trust. Credentials, personal model launch commands, local Python selection, workspace records, and review artifacts remain private.
 
@@ -84,10 +84,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.2.3:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.2.4:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v4.2.3' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.2.4' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.
@@ -113,8 +113,8 @@ Claude's [Code tab supports project skills and slash invocation](https://code.cl
 If BStack is installed in a home folder or parent workspace, that does not configure every Git repo beneath it. Claude can read a parent `CLAUDE.md` while the child repo has no BStack skills or auto hook, which looks like partial routing. Run the installer for the **child Git repo root** and check that repo's `doctor`. A globally installed `install-bstack` skill can do this from a Code chat opened in the repo; it copies its bundled package there. From an already installed parent package, the equivalent commands are:
 
 ```sh
-python3 /path/to/parent/.bstack/package/scripts/bstack.py setup --project /path/to/repo --hosts claude
-python3 /path/to/repo/.bstack/package/scripts/bstack.py doctor --project /path/to/repo
+sh /path/to/parent/.bstack/package/runtime/launch.sh /path/to/parent scripts/bstack.py setup --project /path/to/repo --hosts claude
+sh /path/to/repo/.bstack/package/runtime/launch.sh /path/to/repo scripts/bstack.py doctor --project /path/to/repo
 ```
 
 Start a fresh Code chat rooted in that repo afterward. The parent can serve as a package source, but the child keeps its own copy and bindings. This is also the supported path when several repos share one parent workspace.
@@ -138,7 +138,7 @@ Ask your agent:
 Or, from that extracted folder, run:
 
 ```sh
-python3 install.py --project /path/to/my-project
+python3.11 install.py --project /path/to/my-project
 ```
 
 The project directory must already exist. Add `--hosts codex claude cursor grok amp copilot opencode`, with only the tools you want, to choose hosts. Without this flag, a new install configures Codex, Claude Code, Cursor, and Grok; an upgrade preserves its existing selection. Select Amp, Copilot, and OpenCode explicitly. Each gets its native binding: an Amp plugin, Copilot hooks, or an OpenCode plugin. You can pass `--auto off` and `--verification off|ask|auto` at install time.
@@ -152,7 +152,7 @@ To check a download before extracting it, save `SHA256SUMS` beside the ZIP and r
 The repository includes the same installer. From the ai-tools folder, run:
 
 ```sh
-python3 bstack/release/skills-sh/install-bstack/install.py --project /path/to/my-project
+python3.11 bstack/release/skills-sh/install-bstack/install.py --project /path/to/my-project
 ```
 
 Or ask your agent to read `bstack/release/skills-sh/install-bstack/SKILL.md` and install into the target project. Despite the directory name, this is a local Python installer; it does not call skills.sh. You can also transfer just the complete `install-bstack/` folder. Keep its `assets/` and `scripts/` alongside `install.py`.
@@ -166,7 +166,7 @@ For a local checkout, the following explicit commands use the skills.sh version 
 ```sh
 npx skills@1.7.0 add /path/to/ai-tools/bstack/release/skills-sh \
   --skill install-bstack --agent codex claude-code cursor grok
-python3 .agents/skills/install-bstack/install.py \
+python3.11 .agents/skills/install-bstack/install.py \
   --project "$PWD" --hosts codex claude cursor grok
 ```
 
@@ -185,7 +185,7 @@ If an owned `AGENTS.md` or `CLAUDE.md` is missing on upgrade, the installer recr
 Setup does not run any tool's native init. The baseline is enough to finish installation. You can then ask your agent to inspect the repository and add project-specific guidance outside the block, or use your tool's init if available. Preserve the block and check afterward:
 
 ```sh
-python3 .bstack/package/scripts/bstack.py doctor --project "$PWD"
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project "$PWD"
 ```
 
 If another tool changes or removes a managed block, `doctor` reports it and setup refuses to overwrite the conflict. Ask your agent to preserve the new project text, restore the exact block recorded in `.bstack/config.json`, and rerun setup. This checks the file contents; it cannot prevent another tool from editing them or prove that an agent followed the instructions.
@@ -201,16 +201,24 @@ You can save and test the grilling interviewer and respondent for later while ke
 Live checks send small model requests and may incur usage. They do not start a review, create a PR, or run an interview. Check each workflow you plan to use:
 
 ```sh
-python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workflow review-pr
-python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workflow grilling
-python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workflow to-pr
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project "$PWD" --live --workflow review-pr
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project "$PWD" --live --workflow grilling
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project "$PWD" --live --workflow to-pr
 ```
 
 The live check sends a short prompt to the configured model for each role. A failed role blocks that workflow and reports the failed step and next check. Setup reports each selected workflow separately as passed, not checked, or blocked. The PR review runner also checks its roles before a new full review. Autonomous grilling's normal preflight checks its CLI roles before planning writes. The `to-pr` check proves Codex can answer a text prompt; its image tool and the final picture still need a real visual attempt.
 
 `to-pr` and `review-pr` can select a permitted method for each GitHub operation. The agent inspects capabilities and chooses standard GitHub CLI commands, official REST or GraphQL through `gh api`, direct REST or GraphQL, or supported MCP tools. You do not need to configure every route. Existing gh authentication works with `gh api`; direct API methods need an environment token. Explicit restrictions such as no-gh or MCP-only use remain authoritative. Method support does not prove permission or availability. Package doctor and model probes do not certify GitHub writes, native MCP hook delivery or image uploads. See [GitHub method selection](engineering/to-pr/references/publishing.md#select-methods-for-github-operations).
 
+### Require MCP for GitHub writes
+
+From the project root, run `sh .bstack/package/runtime/launch.sh . scripts/bstack.py github-writes mcp` and commit the change to `.bstack/config.json`. This selects MCP for PR creation, body edits, ready and draft changes, reviews and review replies. Read methods stay independent. Credentials, server selection and trust stay local. Use `github-writes status` to inspect the setting and `github-writes auto` to restore ordinary routing.
+
+Conflicting write routes and MCP exclusions stop publication. MCP cannot upload image bytes. Use a permitted host uploader or approved existing URLs. The CLI-only feedback helper can preview responses but cannot post under this policy. The setting applies to BStack helpers. It does not restrict unrelated GitHub clients.
+
 PR images can use standard CLI create or edit attachments, a permitted host uploader, or approved existing HTTPS URLs. MCP creation can be followed by CLI attachment when both are permitted. BStack has no attachment HTTP client, and the bundled MCP profiles have no upload tool. REST and GraphQL body writes embed image URLs, not image bytes. A required screenshot has no diagram fallback. It may be pending on an owned draft, but publication remains incomplete and the PR cannot become ready until the image and final body are verified. Uploaded screenshots stay out of Git history. Preserve partial effects and reconcile uncertain uploads before retrying. See [image delivery](engineering/to-pr/references/publishing.md#prepare-the-branch-and-evidence).
+
+In the doctor report, check each model client’s `cli`, launcher `command` and `source`. A wrapper such as `env` can launch the selected client. Its arguments stay private. Review roles come from the current checkout or defaults. Launchers and grilling roles can come from the workspace owner.
 
 Review source acquisition is separate from GitHub method selection. MCP review can use the project's local Git objects, so the required revisions and history must already be available. An explicitly selected ordinary Git connection can fetch them in bulk. Neither source path requires gh. Private `.bstack/review.json` can retain preferences; the agent can override methods for publication without changing the saved assessment or rerunning models. See [review setup](engineering/review-pr/references/running.md#github-connection-and-source).
 
@@ -219,9 +227,9 @@ The headless reviewers retain each CLI's own read-only tools inside a pinned sna
 Before the first live check, setup reuses saved launch commands or asks how you run each required CLI headlessly. Type the command you use in your terminal for each tool. BStack supplies the prompt, model, and output flags where `{args}` appears. To save or change a command yourself:
 
 ```sh
-python3 .bstack/package/shared/model_cli.py --project "$PWD" configure \
+sh .bstack/package/runtime/launch.sh . shared/model_cli.py --project "$PWD" configure \
   --cli <name> --command '<your command> {args}'
-python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workflow review-pr
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project "$PWD" --live --workflow review-pr
 ```
 
 `{args}` is one argument slot. BStack passes the normal CLI flags there as separate arguments; it never evaluates this setting as shell code. The private `.bstack/model-clis.json` file stays out of Git. You can configure Codex, Claude, Cursor, and Grok separately. Only the workflows that use a CLI need its launcher. After changing a launcher, rerun the live check. BStack does not silently retry the plain binary or switch models after a failure.
@@ -231,7 +239,7 @@ python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workf
 For a headless Arena candidate or judge, use the checkout where you configured the CLI as `--project`. Pass the candidate directory with `run --cwd`. For example, with the candidate path and model already selected, this reads a proposal request from standard input:
 
 ```sh
-python3 .bstack/package/shared/model_cli.py --project "$PWD" run \
+sh .bstack/package/runtime/launch.sh . shared/model_cli.py --project "$PWD" run \
   --cli claude --cwd "$candidate" -- --print --tools "" --model "$model"
 ```
 
@@ -305,7 +313,7 @@ After installing bstack, ask:
 
 > Use bstack-setup to enable shared personal memory on this machine.
 
-The agent previews user-wide configuration, then applies the unchanged plan within your setup authorization. To inspect the plan yourself, run `python3 .bstack/package/scripts/bstack.py memory setup`. Apply it with `memory setup --apply-plan <digest>` and check `memory status`.
+The agent previews user-wide configuration, then applies the unchanged plan within your setup authorization. To inspect the plan yourself, run `sh .bstack/package/runtime/launch.sh . scripts/bstack.py memory setup`. Apply it with `memory setup --apply-plan <digest>` and check `memory status`.
 
 The runtime is copied to `~/.local/share/bstack/memory/runtime/`. It survives removing the source, installer, or project. Codex and Claude use native files; Cursor uses a labeled file bridge. Grok has no memory adapter. Existing notes and unrelated settings are preserved, and setup adds no personal notes.
 
@@ -318,10 +326,10 @@ Invoke `$how` in Codex or `/how` in slash-command hosts. This selects the how wo
 New installs enable automatic engineering routing. You can still invoke a named skill directly to load its instructions and relevant dependencies. Poteto Mode selects a full engineering workflow. Customized unslop stays active for prose. Use `bstack-auto on`, `off`, or `status` to control automatic routing. Invoking `bstack-auto` without an argument shows those choices without running a command. You can also use the controller directly:
 
 ```sh
-python3 .bstack/package/scripts/bstack.py auto on --project "$PWD"
-python3 .bstack/package/scripts/bstack.py auto status --project "$PWD"
-python3 .bstack/package/scripts/bstack.py auto off --project "$PWD"
-python3 .bstack/package/scripts/bstack.py doctor --project "$PWD"
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py auto on --project "$PWD"
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py auto status --project "$PWD"
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py auto off --project "$PWD"
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project "$PWD"
 ```
 
 Setup preserves other instructions and configuration. Auto mode, verification mode, and selected hosts are repository choices in `.bstack/config.json`; changing them changes shared project files. Auto hooks send a short router reminder; they do not add the full engineering corpus to every turn. Start a fresh session after bindings change; disabling auto cannot remove instructions already in a conversation. Checking status or repeating an unchanged mode does not require a fresh session.
@@ -334,9 +342,18 @@ Cursor and Grok's after-tool reminders do not provide first-tool or tool-free pr
 
 On a fresh clone, BStack can use Python 3.11+ on PATH. A local `.bstack/python.path` is optional. Doctor compares the interpreter each hook actually starts with the one the launcher selected. A launcher and its executable can have different paths.
 
-When Claude Code cannot start Python, its BStack guard still blocks Bash and MCP calls. Install Python 3.11 or newer in a terminal outside Claude Code. From the repository root, run `python3 .bstack/package/scripts/bstack.py setup`, then restart Claude Code. After an upgrade, start a fresh session in the same checkout so the current hooks capture model attribution.
+When Claude Code cannot start Python, its BStack guard still blocks Bash and MCP calls. Install Python 3.11 or newer in a terminal outside Claude Code. From the repository root, run `python3.11 -B .bstack/package/scripts/bstack.py setup` with the installed interpreter, then restart Claude Code. After an upgrade, start a fresh session in the same checkout so the current hooks capture model attribution.
 
-Setup retires recognized legacy Claude hooks in `.claude/settings.local.json` while keeping personal settings private. Check Doctor's `sharing.local_claude_hooks` for ambiguous entries and `sharing.tracked_private_paths` for files Git already tracks. Review those files before committing.
+After pulling a shared installation over an older local copy, run setup in the affected checkout if a reminder or doctor reports obsolete files. Use an installed Python 3.11 or newer in place of `python3.11`:
+
+```sh
+python3.11 -B .bstack/package/scripts/bstack.py setup
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor
+```
+
+Setup can retire exact, untracked 3.5.1 leftovers and move recognized Python caches to private backups under `.bstack/`. It leaves unrelated files alone. Review unexpected files before moving them outside the package. A regular `.DS_Store` file needs no repair. If doctor names legacy hooks in the main checkout, run setup there after updating that checkout. Setup in a linked worktree leaves the main checkout alone.
+
+Setup retires recognized legacy Claude hooks in `.claude/settings.local.json` while keeping personal settings private. Check `claude_hook_warnings` and `sharing.local_claude_hooks` for ambiguous entries and `sharing.tracked_private_paths` for files Git already tracks. Review those files before committing.
 
 BStack 4.0 replaces `setup-bstack` with `bstack-setup`. Update saved commands and project guidance to the new name. The installer removes the old entries it owns; it preserves unrelated files in those directories. There is no compatibility alias. Start a fresh agent session after upgrading so its skill list reflects the change.
 
@@ -348,13 +365,13 @@ The [workspace app](workspace/README.md) runs from `.bstack/package/workspace/cl
 
 Planning and tickets each default to local and have [independent provider settings](shared/references/work-adapters.md). External providers are not yet implemented. Manual work needs no role configuration; autonomous grilling follows the [decision-authority preflight](shared/references/decision-authority.md).
 
-Project verification has its own setting. `ask` proposes the affected `verify-<app>` change during feature or bug work, `auto` maintains that path as part of authorized work, and `off` leaves the verifier alone unless requested. New installs default to `ask`; upgrades preserve the prior choice. These settings do not change normal test expectations. Use `python3 .bstack/package/scripts/bstack.py verification status --project "$PWD"` to inspect it. The [verification policy](shared/references/verification-policy.md) describes when to create, update, or skip a verifier. The [setup map](shared/references/setup-requirements.md) explains optional tools only when a workflow needs them.
+Project verification has its own setting. `ask` proposes the affected `verify-<app>` change during feature or bug work, `auto` maintains that path as part of authorized work, and `off` leaves the verifier alone unless requested. New installs default to `ask`; upgrades preserve the prior choice. These settings do not change normal test expectations. Use `sh .bstack/package/runtime/launch.sh . scripts/bstack.py verification status --project "$PWD"` to inspect it. The [verification policy](shared/references/verification-policy.md) describes when to create, update, or skip a verifier. The [setup map](shared/references/setup-requirements.md) explains optional tools only when a workflow needs them.
 
 The installer checks the owned package, preserves auto preference and selected hosts, runs `doctor`, and rolls back on installation errors. Modified or unowned files stop the update. Read the result before starting a new agent session; `doctor` checks files, bindings, and command startup; fresh native sessions establish skill selection and hook delivery. The installed version is in `.bstack/package/manifest.json`.
 
 Existing offline installs under `.agents/skills/poteto-mode/` migrate to `.bstack/package/` after their integrity and ownership checks pass. Existing third-party-distributed Poteto Mode folders are not adopted or deleted; resolve those conflicts through their distributor before installing the new package.
 
-Run `python3 .bstack/package/scripts/bstack.py uninstall --project "$PWD"` to remove the verified owned package and bindings. Private work and independently distributed installer skills remain. Remove `install-bstack` through its distributor if desired.
+Run `sh .bstack/package/runtime/launch.sh . scripts/bstack.py uninstall --project "$PWD"` to remove the verified owned package and bindings. Private work and independently distributed installer skills remain. Remove `install-bstack` through its distributor if desired.
 
 Upgrade an older local installation in its original checkout before sharing it. The installer checks its existing ownership records, replaces the owned machine-specific bindings with portable ones, and keeps the interpreter selection local. Review and commit the resulting shared files. Copying old absolute-path bindings into another checkout does not establish ownership and is not a migration path.
 

@@ -2,7 +2,7 @@
 
 ![bstack works with Claude Code, Codex, Cursor, OpenCode, and GitHub Copilot in their CLIs and desktop apps, and with Grok and Amp in their CLIs](assets/supported-tools.svg)
 
-bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.2.3. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
+bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.2.4. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
 
 It builds on [Lauren "poteto" Tan's PStack](https://github.com/cursor/plugins/tree/main/pstack) and [Matt Pocock's skills](https://github.com/mattpocock/skills). Some workflows reuse their work directly and others adapt it. [Attribution](ATTRIBUTION.md) records what comes from where.
 
@@ -67,7 +67,7 @@ skills.sh downloads the installer skill; your agent runs it to install the full 
 [Download bstack](https://github.com/bbishdotdev/ai-tools/releases/latest), choose `bstack-<version>.zip`, and extract it. Ask your agent to read `SKILL.md` in the extracted folder and install bstack into your project. Or run there:
 
 ```sh
-python3 install.py --project /path/to/my-project
+python3.11 install.py --project /path/to/my-project
 ```
 
 From a clone or source archive, the same entrypoint is `bstack/release/skills-sh/install-bstack/install.py`. It installs the bundled package and runs `doctor` without Git, npm, skills.sh, or network access. Add `--hosts` followed by the tools you want to choose hosts, including optional `amp`, `copilot`, or `opencode`. Without it, a new install configures Codex, Claude Code, Cursor, and Grok; an upgrade preserves the existing selection. Amp, Copilot, and OpenCode use native routing and PR-guard bindings. See the [compatibility matrix](assets/compatibility.svg) for recorded support and limits.
@@ -75,8 +75,8 @@ From a clone or source archive, the same entrypoint is `bstack/release/skills-sh
 If you already have this unpacked runtime package, its controller also supports direct installation:
 
 ```sh
-python3 <package-path>/scripts/bstack.py install --project <project-root>
-python3 <project-root>/.bstack/package/scripts/bstack.py doctor --project <project-root>
+python3.11 <package-path>/scripts/bstack.py install --project <project-root>
+sh <project-root>/.bstack/package/runtime/launch.sh <project-root> scripts/bstack.py doctor --project <project-root>
 ```
 
 Installation creates `.bstack/package/` and direct public entries in `.agents/skills/`. Claude Code, Cursor, and Grok get host-specific links; Amp, Copilot, and OpenCode use the shared entries directly. The original source can be removed afterward.
@@ -87,6 +87,8 @@ A skills.sh distributor uses the separate `install-bstack` transport skill, whos
 
 ## Choose a workflow
 
+Run the installed helper examples from the project root. The launcher uses the same Python 3.11+ selection as the hooks.
+
 Start where the work is. Ask "How do I use bstack?" or invoke `bstack-guide` for a short walkthrough. Its [offline visual guide](shared/bstack-guide/assets/overview.html) has a searchable catalog, Cmd/Ctrl+K palette, and manual-versus-auto routing explainer. Use `how` or `why` to understand code, `bro` to restate the last answer plainly, `poteto-mode` to select an engineering workflow, `grill-me` or `wayfinder` to explore a plan, `prototype` to compare designs, `to-spec` and `to-tickets` to organize accepted work, and `implement` when the request is ready to build. The PR entries are `to-pr`, `review-pr`, and `resolve-pr`. No full sequence is required.
 
 Some workflows need more than the host running your chat. [review-pr](engineering/review-pr/INSTRUCTIONS.md), for example, needs an authenticated GitHub connection and the configured model CLIs. Installing bstack does not sign in to those services. Reviewers search the whole pinned repository, including unchanged callers, with each CLI's own read-only tools. Static review needs no MCP server, OS worker, or system packages. BStack does not sandbox the reviewer CLIs; optional app and test execution requires a separate credential-free runtime worker. See [review setup](engineering/review-pr/references/running.md).
@@ -96,8 +98,8 @@ Invoke a public skill with the host's command prefix. Codex uses `$how`; slash-c
 The baseline and package pointer live in project instructions. Public discovery entries point the agent to bundled instructions, which call for only the dependencies the task needs. A small set of skills, including `triage`, `prototype`, and the PR entries, can be discovered from ordinary requests; the rest stay explicitly invoked or routed. `bstack-guide` can answer questions about using the stack. The customized [unslop](shared/unslop/INSTRUCTIONS.md) remains active for prose. `bstack-auto on`, `off`, and `status` control automatic engineering routing with the host's skill prefix. Auto hooks carry a short router reminder, not the whole skill corpus. A bare invocation shows the mode choices without changing anything. The same commands are available from the controller:
 
 ```sh
-python3 <project-root>/.bstack/package/scripts/bstack.py auto on --project <project-root>
-python3 <project-root>/.bstack/package/scripts/bstack.py doctor --project <project-root>
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py auto on --project <project-root>
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project <project-root>
 ```
 
 Start a fresh session after bindings change. Checking status or repeating an unchanged mode does not require a new session. Turning auto off cannot erase existing conversation context. Amp, Copilot, and OpenCode use native adapters over the same shared router reminder when auto is on. Their native trust and plugin settings still apply.
@@ -107,8 +109,8 @@ For Codex, open `codex` in a terminal in the project directory and enter `/hooks
 ## Local planning and tickets
 
 ```sh
-python3 <package-path>/workspace/cli.py --project <project-root> init
-python3 <package-path>/workspace/cli.py --project <project-root> serve
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project <project-root> init
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project <project-root> serve
 ```
 
 Open the printed local URL. Work stays in the owning Git project's ignored `.bstack/workspace/`; linked worktrees share the same store. The browser and agent CLI use the same records. See [workspace use](workspace/README.md) and [operations](workspace/OPERATIONS.md). Python and Git are required for the workspace; Node and network access are not required to run the compiled app.
@@ -122,8 +124,8 @@ Manual planning needs no model setup. Grilling models can be configured and chec
 New installs use `verification ask`: for a feature or bug that changes a user path, BStack proposes a focused change to the project's `verify-<app>` skill and waits for your answer. `verification auto` maintains the affected path during authorized work; `verification off` leaves the verifier alone unless you request it. Normal tests still run in every mode. Read the [verification policy](shared/references/verification-policy.md), or change the mode with the installed controller:
 
 ```sh
-python3 <project-root>/.bstack/package/scripts/bstack.py verification status --project <project-root>
-python3 <project-root>/.bstack/package/scripts/bstack.py verification auto --project <project-root>
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py verification status --project <project-root>
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py verification auto --project <project-root>
 ```
 
 Upgrades keep the existing setting. A full verifier audit is a separate explicit task, not something every code change triggers.
@@ -140,6 +142,12 @@ For project-specific priorities, invoke [configure-pr](shared/configure-pr/INSTR
 
 The [template](github/pull_request_template.md) and [Python helper](github/pr.py) ship here. Setup copies the template to `.github/pull_request_template.md` when the project has no PR template. That copy belongs to the project: edit it freely, and upgrades or uninstall will leave it alone. Existing templates in the root, `docs`, or `.github` take precedence. Setup reports every existing location and leaves those files untouched. To switch, compare the bundled template with the existing file, save the old contents, and replace the specific file you choose. For a multi-template directory, choose a file to replace or add BStack as a named option. Commit the chosen template to the default branch for GitHub to show it in the PR form. The helper supports pushed branches within the same GitHub repository through an explicitly selected CLI, direct REST, or supported MCP connection. It prepares locally, checks freshness and the writer's target, and writes only with `publish --write` or `refresh --write`. Read the [publication guide](engineering/to-pr/references/publishing.md) for each route's requirements and limits.
 
+### Require MCP for GitHub writes
+
+From the project root, run `sh .bstack/package/runtime/launch.sh . scripts/bstack.py github-writes mcp` and commit the change to `.bstack/config.json`. This selects MCP for PR creation, body edits, ready and draft changes, reviews and review replies. Read methods stay independent. Credentials, server selection and trust stay local. Use `github-writes status` to inspect the setting and `github-writes auto` to restore ordinary routing.
+
+Conflicting write routes and MCP exclusions stop publication. MCP cannot upload image bytes. Use a permitted host uploader or approved existing URLs. The CLI-only feedback helper can preview responses but cannot post under this policy. The setting applies to BStack helpers. It does not restrict unrelated GitHub clients.
+
 Choose image delivery before publication: a permitted host upload, approved existing HTTPS URLs, the selected CLI's attachment capability, or the prepared diagram fallback. Rejected or uncertain uploads stop without switching routes. An explicit fallback retry can finish when the fresh owned PR body already equals the complete prepared fallback; it does not reupload or rewrite that body. Otherwise reconcile verified image URLs or use an authorized refresh. Committing an image just to host it requires the user's approval. Other forges need a supported adapter; GitHub PR publishing does not implement the planning or ticket tracker adapters.
 
 ## Optional shared memory
@@ -149,9 +157,9 @@ Ask your agent: "Use bstack-setup to enable shared personal memory on this machi
 The [memory setup guide](shared/memory/references/installation.md) covers preview, activation, and existing installations. The commands are:
 
 ```sh
-python3 <package-path>/scripts/bstack.py memory setup
-python3 <package-path>/scripts/bstack.py memory setup --apply-plan <digest>
-python3 <package-path>/scripts/bstack.py memory status
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py memory setup
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py memory setup --apply-plan <digest>
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py memory status
 ```
 
 The first command only previews. Setup copies the reviewed runtime to `~/.local/share/bstack/memory/runtime/` and connects Codex, Claude, and Cursor's file bridge. The user-wide skill at `~/.agents/skills/memory-policy` owns later approved note operations. This private payload is not another project-level skill. Grok has no memory adapter.
@@ -161,6 +169,15 @@ Project setup and auto mode do not activate memory. Existing notes and unrelated
 ## Update and remove
 
 Get a newer installer first. With skills.sh, rerun `npx skills add bbishdotdev/ai-tools --skill install-bstack` or the tagged command you chose, adding `-g` again for a user-scoped installer. Then ask your agent to use `install-bstack` to upgrade this project. From a newer release ZIP or clone, run its `install.py --project <project-root>`. Updating the installer skill alone does not update this package. Stop workspace servers and writers before upgrading the local app.
+
+After pulling a shared installation over an older local copy, run setup in the affected checkout if a reminder or doctor reports obsolete files. Use an installed Python 3.11 or newer in place of `python3.11`:
+
+```sh
+python3.11 -B .bstack/package/scripts/bstack.py setup
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor
+```
+
+Setup can retire exact, untracked 3.5.1 leftovers and move recognized Python caches to private backups under `.bstack/`. It leaves unrelated files alone. Review unexpected files before moving them outside the package. A regular `.DS_Store` file needs no repair. If doctor names legacy hooks in the main checkout, run setup there after updating that checkout. Setup in a linked worktree leaves the main checkout alone.
 
 The installer preserves the chosen mode and hosts, checks owned files, and refuses unowned or changed content. Check its `doctor` result and start a fresh session when requested. Existing offline Poteto Mode bundles migrate to the package layout. Old third-party distributor entries must be resolved through their owner if they collide.
 

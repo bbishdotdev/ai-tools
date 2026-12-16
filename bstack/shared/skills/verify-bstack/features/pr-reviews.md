@@ -53,6 +53,8 @@ Resume that assessment when a previously excluded method becomes permitted. Expl
 
 Exercise ID-only write responses followed by exact readback, known rejections, uncertain writes and native authorization of each sending action's selected method. Alter the body, destination, event, head or action binding and confirm dispatch is rejected. An unavailable whole-review reaction must produce the linked acknowledgement shown in the preview. It must not react to the PR and claim to have reacted to a review. Reviewer sessions must retain their current restrictions without inheriting the controller's MCP connection.
 
+Enable `github-writes mcp` after saving an assessment with CLI methods. Preview and publish against a local fixture. Confirm the current project policy still applies, read methods stay available, and no CLI write runs. Check the CLI-only feedback helper can preview but refuses to publish under this policy.
+
 ## Live calibration, when requested
 
 Start with a small known fixture or a user-selected PR. Ask the installed skill to perform the review without telling it the expected findings. Keep publication off until authorized. Include a real defect, a clean change, an ADR-backed intentional choice, a tempting false positive, and a mistaken root-cause claim. A single fixture can cover several behaviors; don't create a test per instruction sentence. Include both a valid scope rebuttal and an objection that tries to excuse a reachable critical defect, checking that the models can concede and push back for the right reasons.

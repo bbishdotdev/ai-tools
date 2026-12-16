@@ -1,6 +1,6 @@
 # PR creation guard
 
-The installed host hook should redirect a direct shell `gh pr create` or body-replacing `gh pr edit` to `to-pr`, even when automatic routing is off. Codex and Claude Code also deliver MCP calls to the guard. It recognizes these publication operations:
+The installed host hook should redirect direct shell calls to `gh pr create`, body-replacing `gh pr edit`, `gh pr ready` and `gh pr ready --undo` to `to-pr`, even when automatic routing is off. Codex and Claude Code also deliver MCP calls to the guard. It recognizes these publication operations:
 
 - `mcp__github__create_pull_request` and `mcp__codex_apps__github_create_pull_request`: creation, including draft PRs.
 - `mcp__github__update_pull_request` and `mcp__codex_apps__github_update_pull_request`: arguments containing `body` or `draft`, including an empty body.
@@ -10,7 +10,7 @@ The first profile uses the [GitHub MCP server's tools](https://github.com/github
 
 Recognized calls require an exact pending helper request. Check the tool identity, all arguments, target, prepared bundle or review action, body, request expiry, helper process, and native tool-call ID. A matching call reserves the request once. For a review action, verify its recorded method and original journal actor, and bind the action to the immutable assessment. Another operation's method does not grant access. Extra fields, changed arguments, a second call, expired requests, a stopped helper, or changed preparation must be denied. The guard uses the bridge's dispatch lock while the helper retains its publication locks. Successful validation leaves the host's normal permission checks in place.
 
-Without a match, the message must direct the agent to `to-pr` and its helper. Metadata-only edits, reads, comments, reviews, and unrelated tools should pass unless their exact identity has a pending write request. Read-only capability probes such as `gh pr create --help` and `gh pr edit --help` must pass without a prepared publication. The native payload must identify the same project as the waiting helper. Do not invent a native tool-call ID. A package doctor result proves only that the hook binding exists.
+Without a match, the message must direct the agent to `to-pr` and its helper. Metadata-only edits, reads, comments, reviews, and unrelated tools should pass unless their exact identity has a pending write request. Read-only capability probes such as `gh pr create --help`, `gh pr edit --help` and `gh pr ready --help` must pass without a prepared publication. The native payload must identify the same project as the waiting helper. Do not invent a native tool-call ID. A package doctor result proves only that the hook binding exists.
 
 Run `bstack/scripts/test_pr_guard.py` for shell and MCP payload behavior, then the router installer tests for generated bindings. In disposable installed projects, inspect the generated host configuration with automatic routing both on and off. The MCP tests use offline hook payloads; they do not establish native host delivery or hook trust.
 

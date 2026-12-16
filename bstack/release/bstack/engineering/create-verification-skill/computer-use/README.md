@@ -82,13 +82,13 @@ The driver gets one file, built from [templates/HANDOFF.md](templates/HANDOFF.md
 
 ## Evidence helper
 
-[`../scripts/evidence.py`](../scripts/evidence.py) writes the driver's evidence into a surface folder. Resolve its absolute path into the handoff.
+[`../scripts/evidence.py`](../scripts/evidence.py) writes the driver's evidence into a surface folder. Run these commands from the installed project root. Include the command in the handoff. For an external kit, use Python 3.11+ with `-B` and the helper's absolute path.
 
 ```sh
-python3 <kit>/scripts/evidence.py focus 'ghostty|kitty|alacritty'
-python3 <kit>/scripts/evidence.py shot <surface-folder> trust-prompt
-python3 <kit>/scripts/evidence.py step <surface-folder> --intent "trust folder" --action "click Trust" --observed "dialog closed" --shot <path>
-python3 <kit>/scripts/evidence.py note <surface-folder> "Trust button reads 'Yes, I trust the authors'"
+sh .bstack/package/runtime/launch.sh . engineering/create-verification-skill/scripts/evidence.py focus 'ghostty|kitty|alacritty'
+sh .bstack/package/runtime/launch.sh . engineering/create-verification-skill/scripts/evidence.py shot <surface-folder> trust-prompt
+sh .bstack/package/runtime/launch.sh . engineering/create-verification-skill/scripts/evidence.py step <surface-folder> --intent "trust folder" --action "click Trust" --observed "dialog closed" --shot <path>
+sh .bstack/package/runtime/launch.sh . engineering/create-verification-skill/scripts/evidence.py note <surface-folder> "Trust button reads 'Yes, I trust the authors'"
 ```
 
 `shot` captures the focused window with `grim` on Hyprland. Use `--full` only when a dialog sits outside the app window. `step --result` accepts `ok`, `retry`, `blocked`, `failed`, or `invalid`.

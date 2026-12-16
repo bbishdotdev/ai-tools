@@ -8,6 +8,8 @@ Claude roles get `Read`, `Grep`, and `Glob` in `dontAsk` mode, where Claude Code
 
 ## GitHub connection and source
 
+Run the installed commands below from the project root.
+
 The calling agent inspects available GitHub capabilities and selects permitted methods. Users do not need to configure a route for every operation. Reusable preferences can live in the project's private `.bstack/review.json`. This example selects the Codex GitHub connector and existing local Git objects:
 
 ```json
@@ -49,7 +51,7 @@ Git source acquisition is separate from the API connection. Source defaults to `
 Use `--source` and `--source-repo` to override source settings for a run. For `git` and `cli`, an omitted repository uses the target's `https://HOST/OWNER/REPO.git` URL. Local acquisition uses committed objects, so uncommitted files and the checked-out branch do not change the review. Both current commits and their merge base must be available before models start. Missing optional prior history produces a full review instead of a delta. The runner never downloads the repository one file at a time through MCP.
 
 ```sh
-python3 /absolute/skill-directory/scripts/review.py run --project /path/to/project --pr https://github.com/owner/repo/pull/123 --transport mcp --mcp-profile codex --source local
+sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py run --project . --pr https://github.com/owner/repo/pull/123 --transport mcp --mcp-profile codex --source local
 ```
 
 Keep this process alive while dispatching bridge requests. If the host closes stdin, pass `--bridge-mode file` on both `run` and `publish`. Follow the [Claude Code background steps](../../to-pr/references/host-bridge.md#use-claude-code-in-the-background) to return each tool result.
@@ -59,7 +61,7 @@ The run records its connection and source preferences for continuations and foll
 When permitted, publication can keep MCP reads and use gh's authenticated APIs for individual writes:
 
 ```sh
-python3 /absolute/skill-directory/scripts/review.py publish --project /path/to/project --run /absolute/run-directory --write --route read=mcp --route review=gh-graphql --route reply=gh-rest
+sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py publish --project . --run /absolute/run-directory --write --route read=mcp --route review=gh-graphql --route reply=gh-rest
 ```
 
 ## Roles
@@ -107,7 +109,7 @@ Two reviewers must use distinct model identities. Prefer different families for 
 
 The review live doctor uses the same command, environment, restrictions, and response parser as the reviewers. A generic text probe checks only its own invocation and does not establish review readiness.
 
-Before the first live check, reuse saved launch commands or commands already established in the session. Otherwise ask for the working headless terminal command for each required CLI, including any wrapper. Ask for command syntax only, never credentials or complete settings files. Save the executable and wrapper arguments in the project's private `.bstack/model-clis.json` through the bundled helper. Do not suggest or prefill a command; let the developer type theirs. Save it with `python3 .bstack/package/shared/model_cli.py --project "$PWD" configure --cli <name> --command '<their command> {args}'`. BStack inserts its prompt, model and output arguments at `{args}` without a shell. Then run `python3 .bstack/package/scripts/bstack.py doctor --project "$PWD" --live --workflow review-pr`. The review runner uses the same command map. Do not guess flags or bypass the wrapper.
+Before the first live check, reuse saved launch commands or commands already established in the session. Otherwise ask for the working headless terminal command for each required CLI, including any wrapper. Ask for command syntax only, never credentials or complete settings files. Save the executable and wrapper arguments in the project's private `.bstack/model-clis.json` through the bundled helper. Do not suggest or prefill a command; let the developer type theirs. Save it with `sh .bstack/package/runtime/launch.sh . shared/model_cli.py --project . configure --cli <name> --command '<their command> {args}'`. BStack inserts its prompt, model and output arguments at `{args}` without a shell. Then run `sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project . --live --workflow review-pr`. The review runner uses the same command map. Do not guess flags or bypass the wrapper.
 
 A launcher must preserve the supplied arguments, stdin, output file locations, and the CLI's exit status. Keep stdout reserved for the CLI's response. Send launcher messages to stderr or disable them. Claude responses must contain one complete JSON object with the requested answer type. Extra text, an error response, or a malformed answer fails the check even when the process exits successfully.
 

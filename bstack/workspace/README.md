@@ -10,11 +10,11 @@ Use **Fit map** for the overview and **Center selection** to return to the curre
 
 ## Run the app
 
-From an installed consumer project:
+Run these commands from the root of an installed consumer project.
 
 ```sh
-python3 .bstack/package/workspace/cli.py --project . init
-python3 .bstack/package/workspace/cli.py --project . serve --port 4174
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . init
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . serve --port 4174
 ```
 
 From an ai-tools checkout, initialize the repository you want to plan work for:
@@ -34,7 +34,7 @@ The server listens on `127.0.0.1`. It serves the compiled app and its local oper
 
 Use `request` to pass operation data to the bundled caller. It builds envelopes, derives revisions and claim credentials from saved receipts, and saves the exact request before executing a mutation. `replay` retries that saved request without duplicating an uncertain write. Both print the core's JSON response and exit nonzero for rejected operations.
 
-The example below uses the source checkout. In an installed project, use `.bstack/package/workspace/cli.py` instead. [Workspace access](../shared/references/workspace.md) connects the bundled skills to these operations. The [shared request guide](../shared/references/workspace-requests.md) covers input files, claims, approval, and retry commands.
+The example below uses the source checkout. From an installed project root, use `sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . request workspace.read`. [Workspace access](../shared/references/workspace.md) connects the bundled skills to these operations. The [shared request guide](../shared/references/workspace-requests.md) covers input files, claims, approval, and retry commands.
 
 ```sh
 python3 bstack/workspace/cli.py --project /path/to/your/project request workspace.read

@@ -1,4 +1,4 @@
 interface:
   display_name: "Unslop"
-  short_description: "Cut AI tells, write like Brenden"
-  default_prompt: "Use $unslop to rewrite this so it doesn't sound like AI and sounds like me."
+  short_description: "Edit for clarity while preserving the writer's voice"
+  default_prompt: "Use $unslop to make this clearer and more concise for its intended audience."

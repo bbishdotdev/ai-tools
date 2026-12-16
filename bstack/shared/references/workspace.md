@@ -2,12 +2,12 @@
 
 Use the bundled [workspace CLI](../../workspace/cli.py) for local planning and tickets. It uses the same operations and store as the browser; no running server or third-party account is required. Read [work adapters](work-adapters.md) before choosing where records belong.
 
-Resolve the CLI and [workflow helper](../workflow.py) relative to this file, then pass the consumer project explicitly. In an installed package, `index.json` also names both entrypoints. Never assume the maintainer checkout exists or that the shell is in the package directory.
+Run the CLI and [workflow helper](../workflow.py) from the installed project root. In a source checkout, resolve those links and run the scripts with Python 3.11+ and `-B`, passing the consumer project to `--project`. In an installed package, `index.json` also names both entrypoints. Never assume the maintainer checkout exists or that the shell is in the package directory.
 
 ```bash
-python3 /absolute/package/shared/workflow.py --project /path/to/project preflight --area both --mode manual
-python3 /absolute/package/workspace/cli.py --project /path/to/project init
-python3 /absolute/package/workspace/cli.py --project /path/to/project request workspace.read
+sh .bstack/package/runtime/launch.sh . shared/workflow.py --project . preflight --area both --mode manual
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . init
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . request workspace.read
 ```
 
 Ordinary manual work needs no role configuration. Initialize once if the workspace is missing; an invalid, corrupt, or future-version workspace requires repair, not replacement. Initialize the empty store before adding optional configuration files to its directory. Autonomous preflight must pass before creating or changing planning records. For an existing workspace, `request` discovers it. Use the [shared executable request helper](workspace-requests.md) for all local skill operations instead of generating client code or envelopes. Read [operations](../../workspace/OPERATIONS.md) only for the input fields and lifecycle rules needed by the current phase.

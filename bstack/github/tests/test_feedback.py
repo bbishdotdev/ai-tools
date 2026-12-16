@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -28,6 +29,17 @@ def fixture():
 
 
 class FeedbackTests(unittest.TestCase):
+    def test_cli_feedback_stops_before_writing_under_an_mcp_only_policy(self):
+        original = fixture()
+        responses = {"version": 1, "snapshot_id": original["id"], "head": original["pr"]["head"],
+                     "replies": [{"kind": "inline", "id": 101, "body": "Fixed the save path."}]}
+        with tempfile.TemporaryDirectory() as root, patch.object(feedback, "execute", side_effect=AssertionError("No CLI write")):
+            config = Path(root) / ".bstack/config.json"
+            config.parent.mkdir()
+            config.write_text('{"github_writes":"mcp"}')
+            with self.assertRaisesRegex(feedback.FeedbackError, "MCP"):
+                feedback.respond(original, responses, Path(root), write=True)
+
     def test_new_snapshot_rejects_old_responses_at_same_commit(self):
         previous = fixture()
         refreshed = fixture()

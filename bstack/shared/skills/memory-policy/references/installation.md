@@ -9,14 +9,14 @@ Memory setup is separate from engineering auto mode. It configures Codex native 
 From an installed project, preview the user-wide changes:
 
 ```sh
-python3 .bstack/package/scripts/bstack.py memory setup
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py memory setup
 ```
 
 Review the returned file changes and plan digest. If setup is already authorized, apply that unchanged plan:
 
 ```sh
-python3 .bstack/package/scripts/bstack.py memory setup --apply-plan <digest>
-python3 .bstack/package/scripts/bstack.py memory status
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py memory setup --apply-plan <digest>
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py memory status
 ```
 
 The standalone [installer](../scripts/portable.py) accepts the same `setup`, `status`, and `--apply-plan` arguments. A changed configuration or payload invalidates the plan. Resolve reported conflicts before generating a new preview. Do not force replacement of another installation.

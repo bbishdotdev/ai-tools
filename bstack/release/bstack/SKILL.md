@@ -8,7 +8,7 @@ metadata:
 
 # Install bstack
 
-This folder is the complete bstack 4.2.3 release. Keep its scripts, workflows, references, manifest, and license notices together. Bundled workflow bodies use `INSTRUCTIONS.md`, so only this installer appears before setup creates the project skills. Use Python 3.11 or newer. Everything is bundled. Do not fetch or install workflows separately.
+This folder is the complete bstack 4.2.4 release. Keep its scripts, workflows, references, manifest, and license notices together. Bundled workflow bodies use `INSTRUCTIONS.md`, so only this installer appears before setup creates the project skills. Use Python 3.11 or newer. Everything is bundled. Do not fetch or install workflows separately.
 
 | Request | What to do |
 | --- | --- |
@@ -36,7 +36,7 @@ After installation succeeds, run the installed controller's normal `doctor` with
 
 Doctor checks package integrity, owned bindings, and actual hook command startup. Native host loading, Codex trust, and delivery still need a fresh session in the target checkout. Follow the setup result's `fresh_session_required` and `notice`; a later status check does not clear that requirement. In Claude desktop, open a new Code chat rooted in the project. Installing in a parent repository does not configure a child repository.
 
-Show what the repository can share from `sharing.shared_paths`, including the pinned package, public skill entries, project defaults, instructions and portable host configuration. Once the project commits those files, teammates receive a complete installation on clone. Their credentials, interpreter selection, model launchers and work records remain local. Check `sharing.ignored_shared_paths` and preserve unrelated configuration in mixed settings. Flag `sharing.tracked_private_paths` for removal from Git's index while preserving local copies. Do not change the index or commit without authorization. Native trust and a fresh host session can still be required for each developer.
+Surface `claude_hook_warnings`. Review `sharing.installer_paths` and distributor lockfiles separately. Show what the repository can share from `sharing.shared_paths`, including the pinned package, public skill entries, project defaults, instructions and portable host configuration. Once the project commits those files, teammates receive a complete installation on clone. Their credentials, interpreter selection, model launchers and work records remain local. Check `sharing.ignored_shared_paths` and preserve unrelated configuration in mixed settings. Flag `sharing.tracked_private_paths` for removal from Git's index while preserving local copies. Do not change the index or commit without authorization. Native trust and a fresh host session can still be required for each developer.
 
 Report `auto`, `verification`, `pr_template`, and any `recovery_warning` from setup. Existing PR templates stay unchanged; only replace a chosen template when requested. Codex's explicit hooks-off setting blocks automatic setup; the user can enable hooks or choose `--auto off`, which leaves its native guard unavailable.
 

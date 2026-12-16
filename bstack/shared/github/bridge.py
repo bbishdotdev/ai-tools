@@ -13,10 +13,12 @@ import termios
 import time
 import uuid
 
+sys.dont_write_bytecode = True
 import review_actions
 
 
 MAX_BYTES = 50 * 1024 * 1024
+READINESS_STAGES = {"readiness_ready": "ready", "readiness_draft": "draft", "readiness_rollback": "draft"}
 
 
 class BridgeError(ValueError):
@@ -92,6 +94,12 @@ def intact_identity(identity):
     return True
 
 
+def can_promote(bundle, *, explicit=False):
+    assessment = bundle["assessment"]
+    return (assessment["complete"] is True and not assessment["findings"] and not assessment["missing"]
+            and (not bundle["retainDraft"] or explicit and bundle["requestedDraft"] is True))
+
+
 def valid_publication(request):
     if isinstance(request.get("bundle"), dict) and request["bundle"].get("kind") == "review_action":
         return review_actions.valid(request)
@@ -108,7 +116,22 @@ def valid_publication(request):
     owner, repo = bundle["repo"].split("/")
     expected = {"repository_full_name": bundle["repo"]} if codex else {"owner": owner, "repo": repo}
     operation = request["operation"]
-    if operation == "ready" and bundle["retainDraft"]:
+    attempt = state.get("lastMutation", {})
+    stage = state.get("stage", "")
+    explicit = stage in READINESS_STAGES
+    if operation in {"ready", "draft"}:
+        if (attempt.get("stage") != stage or attempt.get("method") != "mcp"
+                or attempt.get("disposition") != "unknown" or state.get("supersededBy")):
+            return False
+        if explicit:
+            if (operation != READINESS_STAGES[stage] or state.get("attempted") is not True
+                    or not state.get("pr") or state.get("status") not in {"draft", "ready"}):
+                return False
+        elif stage != ("marking_ready" if operation == "ready" else "returning_to_draft"):
+            return False
+    elif explicit:
+        return False
+    if operation == "ready" and not can_promote(bundle, explicit=explicit):
         return False
     if operation in {"create", "body"}:
         body_file = directory / request["body_file"]
@@ -137,13 +160,14 @@ def valid_publication(request):
         elif operation != "body":
             return False
     prefix = "mcp__codex_apps__github_" if codex else f"mcp__{binding['server']}__"
-    attempt = state.get("lastMutation", {})
     if "method" in attempt:
         if (attempt["method"] != "mcp" or attempt.get("profile") != binding["profile"]
                 or attempt.get("server") != binding["server"]
                 or attempt.get("target") != {"host": bundle["host"], "repo": bundle["repo"], "head": read_payload(directory / "scan.json")["target"]["head"]["sha"]}):
             return False
         compiled = {"tool": prefix + suffix, "arguments": expected, "binding": binding}
+        if explicit:
+            compiled.update(stage=stage, bodyHash=state["lastBodyHash"])
         expected_digest = hashlib.sha256(json.dumps(compiled, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
         if attempt.get("requestDigest") != expected_digest:
             return False

@@ -12,4 +12,4 @@
 
 - **Write fewer, better tests.** Prioritize end-to-end, functional, and behavioral coverage. No tautological tests, implementation mirroring, redundant cases, or sprawling suites. Reuse existing coverage; add tests only for meaningful gaps. Keep diagnostic reproducers only when they provide lasting value. Never weaken valid tests to pass.
 
-- **Code should explain itself.** No code comments. Improve the code's clarity & readability instead. Consult existing ADRs; discuss fundamental architectural rationale as an ADR candidate. ADRs are the only home for that documentation, not a dumping ground for routine implementation explanations.
+- **Code should explain itself.** Prefer clear names and structure over comments that repeat the code. Follow project conventions for documentation. Preserve public API docs, tool directives and required notices. Consult existing ADRs and discuss fundamental architectural decisions as ADR candidates.

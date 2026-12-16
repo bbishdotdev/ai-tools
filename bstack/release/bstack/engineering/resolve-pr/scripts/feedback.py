@@ -10,6 +10,11 @@ import tempfile
 from urllib.parse import urlparse
 
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared/github"))
+from routes import default_project, mcp_writes_required
+
+
 class FeedbackError(Exception):
     pass
 
@@ -243,6 +248,8 @@ def respond(snapshot, responses, project=None, write=False, collector=collect, p
     if snapshot.get("id") != fingerprint(snapshot):
         raise FeedbackError("Snapshot identity is missing or changed; capture feedback again")
     actions = plan_actions(snapshot, responses)
+    if write and mcp_writes_required(project or default_project()):
+        raise FeedbackError("Project github_writes requires MCP. This helper can only preview replies under that policy.")
     if write and project is not None and local_head(project) != snapshot["pr"]["head"]:
         raise FeedbackError("Local checkout is not at the reviewed PR head; push fixes before replying")
     actor = None
@@ -299,7 +306,7 @@ def main():
         else:
             result = respond(read_json(args.snapshot), read_json(args.responses), Path(args.project) if args.project else None, args.write)
         print(json.dumps(result, indent=2, ensure_ascii=False))
-    except FeedbackError as exc:
+    except (FeedbackError, OSError, ValueError) as exc:
         print(json.dumps({"status": "error", "message": str(exc)}), file=sys.stderr)
         return 2
     return 0
