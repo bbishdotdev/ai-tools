@@ -15,12 +15,12 @@ Apply [bstack's router](../../shared/router/WORKFLOW.md) within this review scop
 
 ## Run
 
-Resolve [the runner](scripts/review.py) from this skill's real location, including installed symlinks. Use its commands instead of assembling model prompts or publication calls yourself. Read [configuration and run details](references/running.md) when configuring roles or interpreting incomplete runs. When a generated ZIP needs coverage, use the runner's source-tree verification described there.
+Run [the review helper](scripts/review.py) from the project root as shown below. If BStack lives elsewhere, use that installation's absolute launcher and root paths and pass the reviewed checkout to `--project`. For a source checkout, run the helper directly with Python 3.11+ and `-B`. Use its commands instead of assembling model prompts or publication calls yourself. Read [configuration and run details](references/running.md) when configuring roles or interpreting incomplete runs. When a generated ZIP needs coverage, use the runner's source-tree verification described there.
 
 ```sh
-python3 /absolute/skill-directory/scripts/review.py doctor --project /path/to/project
-python3 /absolute/skill-directory/scripts/review.py doctor --project /path/to/project --live
-python3 /absolute/skill-directory/scripts/review.py run --project /path/to/project --pr https://github.com/owner/repo/pull/123
+sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py doctor --project .
+sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py doctor --project . --live
+sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py run --project . --pr https://github.com/owner/repo/pull/123
 ```
 
 The reviewers read the full pinned repository with their own CLI's read-only tools: Claude Code's file tools, and Codex in its read-only sandbox. This includes unchanged callers and related modules. Reviewer sessions have no MCP connection. The controller selects permitted GitHub methods per operation to collect evidence and publish the result. BStack only reviews PRs opened against the project's own repository or an explicitly configured target, and that includes PRs from forks; deciding which PRs are safe to hand to a reviewer on your machine is up to you. `run` checks CLI logins, selected models, and each role's snapshot reads after workload admission. Use `doctor --live` separately when a live readiness check is requested. Missing or unsupported capabilities stop the affected step with guidance.
@@ -52,8 +52,8 @@ The [rubric](references/rubric.md) distinguishes blockers, consequential human d
 Directly invoking `/review-pr` for a GitHub PR authorizes posting its review outcome, including a safety-hold comment, unless the user asks for a preview or read-only review. Calling the runner's `run` command by itself only prepares an assessment and never posts. An existing publication grant for this PR also applies; do not ask again. Apply [unslop](../../shared/unslop/INSTRUCTIONS.md) through the review prompts, not by rewriting validated run artifacts afterward.
 
 ```sh
-python3 /absolute/skill-directory/scripts/review.py publish --project /path/to/project --run /absolute/run-directory
-python3 /absolute/skill-directory/scripts/review.py publish --project /path/to/project --run /absolute/run-directory --write
+sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py publish --project . --run /absolute/run-directory
+sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py publish --project . --run /absolute/run-directory --write
 ```
 
 Inspect the first command's read-only action plan and use its returned run path for `--write`; publication may refresh the assessment first. The second performs its reactions, replies and any new review. Agree with existing feedback in place; publish only useful additions, disagreements, resolutions and genuinely new findings. Existing-only blockers do not create another request-changes status. Approval still requires a complete assessment with no unresolved blocker or human decision. If the diff changes after the third pass, publish only a comment that names the reviewed commit and warns that the latest changes were not checked. A stale assessment cannot approve or request changes.

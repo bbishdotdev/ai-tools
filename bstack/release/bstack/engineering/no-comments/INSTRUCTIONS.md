@@ -1,6 +1,6 @@
 ---
 name: no-comments
-description: Review scoped code comments and replace them with clearer code or an ADR candidate when they carry a fundamental decision. Use before review or when comments obscure the implementation.
+description: Remove redundant commentary while preserving documentation and tool directives. Use before review or when comments obscure the implementation.
 disable-model-invocation: true
 metadata:
   author: Brenden Bishop
@@ -11,7 +11,9 @@ metadata:
 
 Inspect the caller's files or diff. If no scope is given, use the current change. Do not expand into unrelated code.
 
-Find code comments, commented-out code, and suppressions in that scope. Remove narration and dead code. Where a comment explains behavior, improve names, data shape, or function boundaries until the code is clear without it. Investigate a suppression before removing it; fix the underlying cause and keep type and lint checks valid. Do not delete required license or generated-file notices as a style cleanup.
+Follow the project's documentation conventions. Preserve public API documentation, license and generated-file notices, build tags, compiler directives and annotations read by tools. If a comment might affect behavior, identify its consumer before editing it.
+
+Remove dead code and comments that only repeat what the code does. Prefer clearer names and structure when they explain the same behavior. Keep explanations of non-obvious constraints that readers need. Investigate suppressions individually and remove one only after fixing its cause and verifying the relevant check.
 
 If a comment records a fundamental architecture choice that the code cannot express, consult the [architecture decision process](../../shared/references/architecture-decisions.md). Most explanations do not meet the ADR threshold. Do not create an ADR just to move a comment somewhere else.
 

@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+import json
+from pathlib import Path
 from types import MappingProxyType
 
 
@@ -109,6 +111,48 @@ def settings_overrides(settings, values):
         inherited = set(result.get("exclude_methods", [])) - set(allowed)
         result["exclude_methods"] = sorted(inherited | set(exclusions or []) | (GH_METHODS if values.get("no_gh") else set()))
     Routes.from_settings(result)
+    return result
+
+
+def default_project():
+    package = Path(__file__).resolve().parents[2]
+    if package.name == "package" and package.parent.name == ".bstack":
+        return package.parent.parent
+    return Path.cwd()
+
+
+def mcp_writes_required(project):
+    root = Path(project).resolve()
+    for directory in (root, *root.parents):
+        path = directory / ".bstack/config.json"
+        if path.parent.is_symlink() or path.is_symlink():
+            raise ValueError(f"Cannot read github_writes through a symlink: {path}")
+        try:
+            settings = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            if (directory / ".git").exists():
+                break
+            continue
+        if not isinstance(settings, dict) or settings.get("github_writes", "auto") not in ("auto", "mcp"):
+            raise ValueError(f"Invalid github_writes in {path}. Use auto or mcp.")
+        return settings.get("github_writes") == "mcp"
+    return False
+
+
+def project_settings(project, settings, values):
+    return apply_write_policy(settings_overrides(settings, values), mcp_writes_required(project))
+
+
+def apply_write_policy(result, require_mcp):
+    if not require_mcp:
+        return result
+    routes = dict(result.get("routes", {}))
+    if "mcp" in result.get("exclude_methods", ()):
+        raise ValueError("Project github_writes requires MCP, but MCP is excluded")
+    for operation in sorted(WRITES):
+        if method(routes.setdefault(operation, "mcp")).name != "mcp":
+            raise ValueError(f"Project github_writes requires MCP for {operation}. Remove the conflicting route.")
+    result["routes"] = routes
     return result
 
 

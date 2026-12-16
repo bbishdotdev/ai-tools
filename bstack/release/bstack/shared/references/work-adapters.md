@@ -2,11 +2,11 @@
 
 Wayfinder planning and implementation tickets have independent destinations. Each defaults to `local`. Configuring one must not select the other. Same-provider and mixed-provider arrangements are valid targets for future adapters.
 
-The current release implements the local adapter through [workspace operations](../../workspace/OPERATIONS.md). It does not implement Jira, GitHub or Linear synchronization. Resolve the intended area with the [workflow helper](../workflow.py):
+The current release implements the local adapter through [workspace operations](../../workspace/OPERATIONS.md). It does not implement Jira, GitHub or Linear synchronization. From the installed project root, check the intended area with the [workflow helper](../workflow.py).
 
 ```bash
-python3 /absolute/package/shared/workflow.py --project /path/to/project preflight --mode manual --area wayfinder
-python3 /absolute/package/shared/workflow.py --project /path/to/project preflight --mode manual --area tickets
+sh .bstack/package/runtime/launch.sh . shared/workflow.py --project . preflight --mode manual --area wayfinder
+sh .bstack/package/runtime/launch.sh . shared/workflow.py --project . preflight --mode manual --area tickets
 ```
 
 `both` checks a workflow crossing the boundary. An unavailable ticket destination should not block an independent planning read or session. Preflight is read-only and runs before creating records for the selected area.

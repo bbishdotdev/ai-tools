@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import sys
 import uuid
@@ -13,7 +14,8 @@ from bridge import authorize_pending, pending_tool
 
 
 HELPER = Path(__file__).resolve().parents[2] / "github/pr.py"
-MESSAGE = (f"Use bstack's to-pr skill before creating a PR or changing its body or draft state. Run its helper's scan, prepare, "
+MESSAGE = ("Use bstack's to-pr skill. For a later draft or ready change, use readiness draft|ready --bundle DIR. "
+           "For a new PR, run the helper's scan, prepare, "
            f"then publish steps: {shlex.join([os.path.abspath(sys.executable), str(HELPER)])}")
 MCP_MUTATIONS = {
     "mcp__github__create_pull_request": "create",
@@ -25,8 +27,12 @@ MCP_MUTATIONS = {
 }
 
 
+SHELL_TEXT = re.compile(r"""'[^']*'|"(?:[^"\\]|\\[\s\S])*"|\\[\s\S]|(?<![^\s;&|()])#[^\n]*""")
+
+
 def commands(source):
-    lexer = shlex.shlex(source, posix=True, punctuation_chars=";&|()\n")
+    source = SHELL_TEXT.sub(lambda match: "" if match[0].startswith("#") else match[0], source)
+    lexer = shlex.shlex(source.replace("\\\n", ""), posix=True, punctuation_chars=";&|()\n")
     lexer.whitespace_split = True
     lexer.whitespace = " \t\r"
     lexer.commenters = ""
@@ -59,25 +65,37 @@ def command_start(tokens):
     return index
 
 
+def skip_gh_options(tokens, position):
+    while position < len(tokens) and tokens[position].startswith("-"):
+        position += 2 if tokens[position] in ("-R", "--repo", "--hostname") else 1
+    return position
+
+
 def bypasses_to_pr(source):
     for tokens in commands(source):
         start = command_start(tokens)
         if len(tokens) < start + 3 or Path(tokens[start]).name != "gh":
             continue
-        position = start + 1
-        while position < len(tokens) and tokens[position].startswith("-"):
-            position += 2 if tokens[position] in ("-R", "--repo", "--hostname") else 1
+        position = skip_gh_options(tokens, start + 1)
         if len(tokens) < position + 2 or tokens[position] != "pr":
             continue
-        action = tokens[position + 1]
-        if tokens[position + 2:] in (["--help"], ["-h"]):
+        position = skip_gh_options(tokens, position + 1)
+        if position >= len(tokens):
             continue
+        action, args = tokens[position], tokens[position + 1:]
+        if args in (["--help"], ["-h"]):
+            continue
+        if action == "ready":
+            options = args[:args.index("--")] if "--" in args else args
+            if "--help" in options or "-h" in options:
+                continue
+            return True
         if action == "create":
             return True
         if action == "edit" and any(
             argument in ("-b", "--body", "-F", "--body-file") or
             argument.startswith(("--body=", "--body-file="))
-            for argument in tokens[position + 2:]
+            for argument in args
         ):
             return True
     return False

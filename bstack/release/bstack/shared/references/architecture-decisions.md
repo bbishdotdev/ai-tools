@@ -38,12 +38,12 @@ Use [the short ADR format](../../sdlc/domain-modeling/ADR-FORMAT.md). Record the
 
 Before nontrivial research, design, triage, implementation, or review, inspect the decision catalog and read the few records relevant to the problem. Include applicable decisions spanning the whole application. A filename search alone cannot establish relevance. Read unknown-status records before treating them as accepted. Reuse those bodies while still current in context; do not reload the whole corpus every turn.
 
-Use the bundled [workflow helper](../workflow.py) for the catalog and mechanical checks. Follow the project's documented ADR location; the default scans only `docs/adr/`, not the whole repository. Resolve the helper relative to this file or through the installed `index.json` workflow entry:
+Use the bundled [workflow helper](../workflow.py) for the catalog and mechanical checks. Follow the project's documented ADR location; the default scans only `docs/adr/`, not the whole repository. Run the examples from the installed project root. In a source checkout, run the linked helper with Python 3.11+ and `-B`, passing the checkout to `--project`.
 
 ```bash
-python3 /absolute/package/shared/workflow.py --project /path/to/checkout adr
-python3 /absolute/package/shared/workflow.py --project /path/to/checkout adr --path architecture/decisions
-python3 /absolute/package/shared/workflow.py --project /path/to/checkout adr --path ADR.md
+sh .bstack/package/runtime/launch.sh . shared/workflow.py --project . adr
+sh .bstack/package/runtime/launch.sh . shared/workflow.py --project . adr --path architecture/decisions
+sh .bstack/package/runtime/launch.sh . shared/workflow.py --project . adr --path ADR.md
 ```
 
 No workspace setup is needed. The catalog reads the active checkout, lists titles, paths, declared status and recognized replacement links, and reports mechanical findings. It creates no index or documents. Read selected bodies with the host's file tools. An empty scan only describes the selected location. Unknown conventions need manual inspection; a declared status or successful scan does not prove approval, relevance, or semantic consistency.

@@ -3,16 +3,17 @@ bstack_script=$2
 shift 2
 bstack_runtime_error() {
     bstack_message="$1"
+    bstack_repair="Install Python 3.11 or newer if needed. From the project root run python3.11 -B .bstack/package/scripts/bstack.py setup using your installed Python in place of python3.11."
     shift
     case "$*" in
         "hook --host claude "*|"--host claude"|"--host claude "*)
-            bstack_message="$bstack_message The BStack PR guard blocks Bash and MCP until Python works. In a terminal outside Claude Code, install Python 3.11 or newer if needed. From the project root run python3 .bstack/package/scripts/bstack.py setup and restart Claude Code."
+            bstack_message="$bstack_message The BStack PR guard blocks Bash and MCP until Python works. Open a terminal outside Claude Code. $bstack_repair Restart Claude Code."
             if [ "$*" = "hook --host claude --project $bstack_project" ]; then
                 printf '{"systemMessage":"%s"}\n' "$bstack_message"
                 exit 0
             fi
             ;;
-        *) bstack_message="$bstack_message Run bstack-setup with Python 3.11 or newer." ;;
+        *) bstack_message="$bstack_message $bstack_repair" ;;
     esac
     printf '%s\n' "$bstack_message" >&2
     exit 2

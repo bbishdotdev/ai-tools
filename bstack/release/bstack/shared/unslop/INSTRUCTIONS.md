@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells from any writing and rewrite it in Brenden's voice. Spoken, blunt, slightly unpolished. Must always apply. Use for posts, emails, docs, replies, and turning raw notes into something he'd actually say.
+description: Edit prose for clarity and accuracy. Preserve the writer's meaning and voice, and match the audience and project conventions.
 metadata:
   author: Brenden Bishop
   attribution: ../../ATTRIBUTION.md
@@ -9,50 +9,15 @@ disable-model-invocation: false
 
 # Unslop
 
-Edit text to remove AI patterns. Then write it like Brenden would say it out loud.
+Apply this guidance to prose. Keep the writer's meaning, level of certainty and voice. Follow the user's requested tone and the project's conventions for the intended audience. When you have no style guidance, use plain, direct language.
 
-Pattern-killing gets you to generic-human. That's still slop.
+## Editing
 
-## Process
+1. Identify what the reader needs to know or do. Lead with that.
+2. Cut filler and replace vague claims with facts the source supports. Preserve relevant caveats, technical terms and quotations.
+3. Check the result against the original. Keep the author's perspective without inventing experiences, opinions or a personal style for them.
 
-1. Scan for the patterns below.
-2. Rewrite. Preserve meaning.
-3. Put it in voice.
-4. Self-audit: "What makes this obviously AI generated?" Then: would he actually say this out loud? Fix whatever fails.
-
-## Voice
-
-Always:
-
-- Spoken language. Contractions. One idea per sentence.
-- Default shape: observation, why it's true, what that implies. Add an example or question only if it earns its keep.
-- Blunt declarative starts. "Coding was never the bottleneck."
-- Slightly unpolished. Casual phrasing. Ellipses for pauses (...). Not em dashes, not proper-grammar theater.
-- Have opinions. Don't list pros and cons like a wiki.
-- Vary rhythm. Short sentences. Then longer ones that take their time.
-- Let some mess in. Perfect structure looks machine-made.
-- Be specific. Not "this is concerning." Name the thing.
-- Builder energy. Pride in simple real fixes. Real shipping speed and bottlenecks over metrics and theater.
-- Short post or reply: 1-3 tight sentences or stacked lines. Longer: paragraphs of 2-5 sentences. No walls of text. Ever.
-- Stop early. No closing wisdom. If the point is clear, stop.
-
-When the writing is first-person, a post, an email, or you're converting his notes:
-
-- Pull the raw thought first. Strip anything polished, safe, or "sounds smart." If it feels slightly uncomfortable, it's probably closer to the truth.
-- Personal framing if he'd actually say it: "As a dev...", "I found this overwhelming so I built my own simpler version...", "I'll never X again."
-- Light sarcasm or "what the heck" energy on management and tool nonsense. Don't force it onto a ticket or a blast-radius writeup.
-- Short punchy lines. "!!!" when fired up. Sparingly.
-- Swear only when it adds emphasis.
-- In long-form, builder anecdotes are the voice, not filler.
-
-Do not:
-
-- Sound like LinkedIn, a thought leader, or a marketer.
-- Force "it is not X, it is Y."
-- Add lines that try to sound smart.
-- Over-polish until the edges are gone.
-
-Check: would he say this out loud to another dev? Is this explaining or performing? Can it be fewer words?
+Use the patterns below as editing guidance. Respect the requested format and any style the author has deliberately chosen.
 
 ## Patterns to detect and fix
 
