@@ -21,7 +21,7 @@ Use the same [launcher](../../../model_cli.py) for Codex, Claude Code, Cursor an
 For a direct CLI participant, including an Arena candidate, its cross-judge or an Interrogate reviewer, resolve the launcher from the original trusted package. Keep `project` set to the checkout used for setup throughout the task. Pass the participant's own working directory separately. For example, to request a text proposal from Claude with tools disabled, supply the approved prompt on stdin:
 
 ```sh
-python3 "$project/.bstack/package/shared/model_cli.py" --project "$project" run \
+sh "$project/.bstack/package/runtime/launch.sh" "$project" shared/model_cli.py --project "$project" run \
   --cli claude --cwd "$candidate" -- --print --tools "" --model "$model" --effort "$effort"
 ```
 

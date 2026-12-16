@@ -4,6 +4,11 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
+- Setup repairs verified leftovers after a shared upgrade and reports installer folders separately. Doctor identifies legacy Claude hooks across worktrees and shows where model settings came from.
+- Installed helpers reuse the hooks’ Python selection. The file bridge leaves the package clean, and recovery guidance works when the default Python is too old.
+- Projects can require MCP for GitHub writes while keeping their chosen read methods. The PR helper can change an owned PR’s draft status after publication. Overlap warnings no longer repeat its draft state.
+- Writing guidance follows the author and audience. Comment cleanup preserves project documentation and tool directives. Managed Markdown blocks include a blank line after existing text.
+
 ## Published releases
 
 | Version | Date | Notes |

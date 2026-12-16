@@ -1,6 +1,6 @@
 # Handoff: <product> computer-use verification
 
-Replace every `<…>`. Use absolute paths only; the driver starts with no context. Give the driver this file's path, or everything below the line.
+Replace every `<…>`. Copy the evidence command from the kit README. Use absolute paths for the project and kit; the driver starts with no context. Give the driver this file's path, or everything below the line.
 
 ---
 
@@ -16,10 +16,10 @@ Read these in full before touching anything:
 
 Run the surfaces in this order, one at a time: **<surface>, <surface>, …**. If you are running inside one of these apps, skip it and report "driver is the app under test".
 
-Evidence helper: `EV="python3 <absolute path to the kit>/scripts/evidence.py"`. Use `$EV focus`, `$EV shot`, `$EV step`, and `$EV note` as the README says.
+Run `<evidence command>` from the repo root with `focus`, `shot`, `step`, or `note` as the README says.
 
 Hard rules:
-- One action, then a screenshot. Check focus before typing (`$EV focus '<terminal class>'`). Click dialog buttons with the mouse.
+- One action, then a screenshot. Check focus before typing (`<evidence command> focus '<terminal class>'`). Click dialog buttons with the mouse.
 - Type the probe prompts exactly. Never mention tests, grading, or verification to the app under test.
 - Consent only to what the scripts name. Decline everything else and note it. Prefer one-time approvals.
 - Stop and report on any sign-in, payment, quota, or upgrade screen; any password or token prompt; any permission request outside the workspace; or a crash.

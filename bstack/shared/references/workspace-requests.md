@@ -8,15 +8,13 @@ Use [workspace access](workspace.md) for project discovery and preflight. Read o
 
 ## Invoke an operation
 
-Resolve the CLI relative to this file or the installed `index.json`. Paths below are placeholders for the package and consumer project. Store input files and receipts under the workspace's private artifacts directory, outside the installed package. Create the directory once after workspace initialization.
+Run the examples from the installed project root. Set `BSTACK_REQUESTS` to a session directory under the owning workspace, which may be another checkout. Store input files and receipts under the workspace's private artifacts directory, outside the installed package. Create the directory once after workspace initialization.
 
 ```bash
-BSTACK_CLI='/absolute/package/workspace/cli.py'
-BSTACK_PROJECT='/absolute/consumer/project'
 BSTACK_REQUESTS='/absolute/workspace/root/.bstack/workspace/artifacts/requests/session-id'
 mkdir -p "$BSTACK_REQUESTS"
-python3 "$BSTACK_CLI" --project "$BSTACK_PROJECT" request workspace.read
-python3 "$BSTACK_CLI" --project "$BSTACK_PROJECT" request map.create \
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . request workspace.read
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . request map.create \
   --actor session-id --input-file "$BSTACK_REQUESTS/map-input.json" \
   --receipt "$BSTACK_REQUESTS/map-created.json"
 ```
@@ -42,10 +40,10 @@ Use a successful receipt as `--basis`. The helper copies the target ID and revis
 For a question created or read into `question.json`:
 
 ```bash
-python3 "$BSTACK_CLI" --project "$BSTACK_PROJECT" request claim.acquire \
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . request claim.acquire \
   --actor session-id --basis "$BSTACK_REQUESTS/question.json" \
   --receipt "$BSTACK_REQUESTS/question-claimed.json"
-python3 "$BSTACK_CLI" --project "$BSTACK_PROJECT" request question.update \
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . request question.update \
   --actor session-id --basis "$BSTACK_REQUESTS/question-claimed.json" \
   --input-file "$BSTACK_REQUESTS/progress-input.json" \
   --receipt "$BSTACK_REQUESTS/question-updated.json"
@@ -77,7 +75,7 @@ Do not put `expectedRev`, endpoint revisions, `claimToken`, or `fence` in input 
 The helper saves the exact request before executing it. If execution is interrupted or its result is uncertain, replay that receipt:
 
 ```bash
-python3 "$BSTACK_CLI" --project "$BSTACK_PROJECT" replay \
+sh .bstack/package/runtime/launch.sh . workspace/cli.py --project . replay \
   --receipt "$BSTACK_REQUESTS/map-created.json"
 ```
 

@@ -19,7 +19,7 @@ Use the host's skill prefix, such as `$bstack-auto` in Codex or `/bstack-auto` i
 With a valid argument, resolve the [controller](../../scripts/bstack.py) to its absolute path and run it for the requested project:
 
 ```sh
-python3 <absolute-package-path>/scripts/bstack.py auto status --project <project-root>
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py auto status --project <project-root>
 ```
 
 Replace `status` with the requested mode. Report the configured mode and the controller's `notice`. Only request a fresh session when `fresh_session_required` is true. A read-only status check or an unchanged mode does not require a new session.

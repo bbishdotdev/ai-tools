@@ -11,17 +11,17 @@ Pass the consumer's absolute `--project` path, even when the helper itself lives
 From the consumer project, start one command with the Bash tool's `run_in_background` option. These examples assume the official GitHub MCP server and a local installation. Substitute the actual repository, branch or PR.
 
 ```sh
-python3 .bstack/package/github/pr.py scan --project "$PWD" --repo owner/repo --base main --head feature/change --out .bstack/pr/scan.json --transport mcp --bridge-mode file
+sh .bstack/package/runtime/launch.sh . github/pr.py scan --project "$PWD" --repo owner/repo --base main --head feature/change --out .bstack/pr/scan.json --transport mcp --bridge-mode file
 ```
 
 ```sh
-python3 .bstack/package/engineering/review-pr/scripts/review.py run --project "$PWD" --pr https://github.com/owner/repo/pull/123 --transport mcp --source local --bridge-mode file
+sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py run --project "$PWD" --pr https://github.com/owner/repo/pull/123 --transport mcp --source local --bridge-mode file
 ```
 
 Read the background task's output file as it grows. For each new `request` frame, open its `file` and call the indicated tool once as described below. Keep the helper running. Use a separate Bash call to return the raw tool result as JSON. Replace `RUN-SEQUENCE` with the exact frame ID and point `--result` at the private file containing that result.
 
 ```sh
-python3 .bstack/package/shared/github/bridge.py respond --project "$PWD" --id RUN-SEQUENCE --result /private/tool-result.json
+sh .bstack/package/runtime/launch.sh . shared/github/bridge.py respond --project "$PWD" --id RUN-SEQUENCE --result /private/tool-result.json
 ```
 
 Omit `--result` to pipe JSON through stdin. Pass `--call-id` when the host exposes the actual call ID. Otherwise the helper uses the native reservation if present. It writes the envelope privately and signals the waiting process. Delete any temporary raw result you saved. A `delivered` response confirms local delivery only. Continue until the helper prints a `result` frame, then read its file.
