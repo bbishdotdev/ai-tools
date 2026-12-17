@@ -1,0 +1,56 @@
+bstack/scripts/test_pr_guard.py
+  s_45ae739f01fae4::t_be24993c104ad8 141
+bstack/engineering/to-pr/references/visuals.md
+  s_45ae739f01fae4::t_95e75d05908fc7 39-41
+bstack/shared/github/bridge.py
+  s_45ae739f01fae4::t_9263cd9dcdae74 166-167,171
+  s_45ae739f01fae4::t_899f35051518f6 160-165,168-170,172-183
+bstack/github/tests/test_flexible.py
+  s_45ae739f01fae4::t_be24993c104ad8 198-221
+  s_45ae739f01fae4::t_716b5ac6f2127b 99-100,129-137
+  s_45ae739f01fae4::t_9aae4f288d7a83 143-153,167-188
+  s_45ae739f01fae4::t_8571235a0be422 38-98,101-128,138-142,154-166
+  s_45ae739f01fae4::t_abd56501c36747 1-37
+  s_45ae739f01fae4::t_693e5f09b6bf77 278-282
+  s_45ae739f01fae4::t_53f43fccc8372e 222-264
+  s_45ae739f01fae4::t_8a219eba1950f3 265-277
+  s_45ae739f01fae4::t_c1677545b4cc0e 189-197
+bstack/engineering/to-pr/SKILL.md
+  s_45ae739f01fae4::t_8f916791c7cf25 51,57-59,65
+bstack/shared/github/pr_guard.py
+  s_45ae739f01fae4::t_899f35051518f6 132
+bstack/github/tests/test_pr.py
+  s_45ae739f01fae4::t_c1677545b4cc0e 1124
+bstack/github/pr.py
+  s_45ae739f01fae4::t_6920a255f7f104 34,793,873-876,878-879,960-962,965-966,970-973,975-979,981-983,1056-1057,1101-1173,1175-1198,1203-1204,1214-1218,1235-1265,1365,1369,1617,1640,1732,1840-1841,1868-1869,1906,1933,1979
+  s_45ae739f01fae4::t_531dfa55638ad2 140-143,154-157,176-199,201,235-249,260-262,280-286,297,300,311-312,340-341,380-383,397-399,408,1925-1926,1951,1954,1988-1989
+  s_45ae739f01fae4::t_f359d08f2dd445 298-299,313-314,326,329-338,959,1224,1226-1231,1366,1946-1947,1953
+  s_45ae739f01fae4::t_9aae4f288d7a83 1373-1420,1426-1427,1545,1646,1654,1664,1712,1786,1836
+  s_45ae739f01fae4::t_19f5aeba969570 1202,1219-1223,1225,1232-1234,1362,1364
+  s_45ae739f01fae4::t_949ca512e174a7 221,224-226,228,366-368,415-420,450-454,1174
+  s_45ae739f01fae4::t_a8c20a202ccc6b 212,967-969,974,980,1205-1213,1278-1282,1435-1436,1637-1638
+  s_45ae739f01fae4::t_693e5f09b6bf77 302
+  s_45ae739f01fae4::t_d654ea15fe9898 37
+  s_45ae739f01fae4::t_d64fc44db93114 1199-1200,1288,1352-1361,1363,1367-1368,1370-1372,1501-1502,1636,1771
+bstack/engineering/to-pr/references/publishing.md
+  s_45ae739f01fae4::t_dc8e6601e2cef2 3,34,36,38,40,42,44,46,64,66-68,71,74-76,80-85,89,91,93,95-96,177,199,205
+  s_45ae739f01fae4::t_042b3c0706c1a3 87
+bstack/engineering/to-pr/references/host-bridge.md
+  s_45ae739f01fae4::t_a69c1f94419243 3,11,14,29,44,68,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "458258d3e4c5595fbd33c39063e2fe8ccb27f371",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
