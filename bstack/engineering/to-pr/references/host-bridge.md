@@ -1,6 +1,6 @@
 # Dispatch through the current host
 
-The PR and review helpers keep their calls alive while the host invokes MCP tools or uploads an asset. There is one outstanding request. The bridge has no daemon, saved replay queue, provider credentials, or automatic route fallback.
+The PR and review helpers stay alive while the host invokes an MCP tool or uploads an asset. Each bridge request names one method and must be answered exactly once. The calling helper chooses any alternate method after checking the prior result. The bridge never replays a request or switches tools.
 
 Pass the consumer's absolute `--project` path, even when the helper itself lives in another checkout. The default `--bridge-mode stdio` needs open stdin. It supports a PTY and restores terminal settings on exit. Use `--bridge-mode file` when the host closes stdin.
 
@@ -8,10 +8,10 @@ Pass the consumer's absolute `--project` path, even when the helper itself lives
 
 ## Use Claude Code in the background
 
-From the consumer project, start one command with the Bash tool's `run_in_background` option. These examples assume the official GitHub MCP server and a local installation. Substitute the actual repository, branch or PR.
+From the consumer project, start one command with the Bash tool's `run_in_background` option. These examples assume the official GitHub MCP server and a local installation. Substitute the actual repository, branch or PR. For `pr.py`, `--with-mcp` adds this session's supported tools to the available methods. Follow [capability discovery](publishing.md#select-methods-for-github-operations) before adding `--mcp-artifacts`.
 
 ```sh
-sh .bstack/package/runtime/launch.sh . github/pr.py scan --project "$PWD" --repo owner/repo --base main --head feature/change --out .bstack/pr/scan.json --transport mcp --bridge-mode file
+sh .bstack/package/runtime/launch.sh . github/pr.py scan --project "$PWD" --repo owner/repo --base main --head feature/change --out .bstack/pr/scan.json --with-mcp --bridge-mode file
 ```
 
 ```sh
@@ -26,7 +26,7 @@ sh .bstack/package/runtime/launch.sh . shared/github/bridge.py respond --project
 
 Omit `--result` to pipe JSON through stdin. Pass `--call-id` when the host exposes the actual call ID. Otherwise the helper uses the native reservation if present. It writes the envelope privately and signals the waiting process. Delete any temporary raw result you saved. A `delivered` response confirms local delivery only. Continue until the helper prints a `result` frame, then read its file.
 
-For an authorized publication, pass `--bridge-mode file` again on `publish` or PR `refresh`. Keep the selected routes and the usual `--write` gate.
+For an authorized publication, pass `--bridge-mode file` again on `publish` or PR `refresh`. Preserve the discovered capabilities, explicit restrictions and usual `--write` gate.
 
 ## Handle one request
 
@@ -41,7 +41,7 @@ A request frame has this shape:
 {"kind":"request","id":"RUN-SEQUENCE","file":"/private/request-1.json","response_file":"/private/response-1.json"}
 ```
 
-For manual stdio responses, copy `id`, `tool` and `arguments` from the request. Use the actual native tool-call ID when exposed, otherwise use `null`. The envelope requires exactly these keys.
+For stdio responses, preserve `id`, `tool` and `arguments` directly from the request. Do not retype large bodies or truncate results. Use the actual native tool-call ID when exposed, otherwise use `null`. The envelope requires exactly these keys.
 
 ```json
 {"id":"RUN-SEQUENCE","tool":"mcp__github__create_pull_request","arguments":{},"call_id":null,"result":{}}
@@ -65,9 +65,9 @@ A hosted tool environment without native hook delivery can still execute the exa
 
 ## Host asset uploads
 
-A request with `tool: "host.upload_asset"` is a host operation, not an MCP tool name. Its arguments identify the prepared file, asset ID, SHA-256, target repository, GitHub host and any approved media hosts. Use a permitted browser upload or an available upload tool whose real schema and destination have been checked. Do not assume either supported GitHub MCP profile can upload files; neither currently binds an uploader.
+A `pull_request_artifact_write` request delivers one document containing Markdown or self-contained HTML through the official GitHub binding. Pass the exact body and pinned `commit_oid`. Only offer this capability if the host can transfer these fields and the real readback without manual transcription. A `host.upload_asset` request instead needs a file upload. Its arguments identify the prepared file, asset ID, SHA-256, repository, GitHub host and any approved media hosts. Neither bundled MCP profile binds a general uploader.
 
-Select `host` only when the calling host has an approved upload capability, including a browser or an actual discovered MCP tool. BStack has no attachment HTTP client or upload service. The host supplies the attachment URL for the selected PR writer to embed without committing the image. If the host has no permitted uploader, report that limitation and keep the prepared screenshot local.
+Use `--media-method host` only with a permitted browser or upload tool whose schema and destination have been checked. The host supplies the attachment URL so the PR writer can embed it without committing the image. If no permitted uploader exists, check [other evidence delivery methods](publishing.md#deliver-evidence).
 
 Return the observed asset binding as `result`: `id`, `sha256`, `url`, and either `verification: "readback"` with a file downloaded from that URL, or `verification: "host-receipt"` with a bounded receipt description. The [publishing guide](publishing.md) defines destination and verification requirements. The bridge's `call_id` is the actual upload call ID if exposed, otherwise `null`. This host upload is workflow-validated; it is not a native PR mutation guard receipt.
 

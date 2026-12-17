@@ -129,7 +129,7 @@ def mcp_publication_denied(host, payload):
     if not isinstance(project, str):
         project = None
     operation = MCP_MUTATIONS.get(tool)
-    guarded = (operation in ("create", "ready", "draft") or
+    guarded = (operation in ("create", "ready", "draft") or tool.endswith("__pull_request_artifact_write") or
                operation == "update" and ("body" in detail or "draft" in detail) or
                project is not None and pending_tool(project, tool))
     if not guarded:

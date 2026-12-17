@@ -157,6 +157,30 @@ def valid_publication(request):
                 suffix = "mark_pull_request_ready_for_review" if operation == "ready" else "convert_pull_request_to_draft"
             else:
                 expected["draft"] = operation == "draft"
+        elif operation == "artifact":
+            if (codex or stage != "publishing_artifact" or attempt.get("method") != "mcp"
+                    or attempt != state.get("artifactPending") or state.get("supersededBy")
+                    or attempt.get("disposition") != "unknown" or not state.get("pr")
+                    or request.get("body_file") != "artifact.json" or "artifact.json" not in request["bundle"]["files"]):
+                return False
+            root = Path(__file__).resolve().parents[2]
+            sys.path[:0] = [str(root / "github"), str(root / "shared")]
+            try:
+                from pr_artifacts import mcp_arguments, report, TransportError
+            finally:
+                del sys.path[:2]
+            head = read_payload(directory / "scan.json")["target"]["head"]["sha"]
+            doc = read_payload(directory / "artifact.json")
+            if doc["type"] == "generic" and "report.md" not in bundle["files"]:
+                return False
+            markdown = (directory / "report.md").read_text() if doc["type"] == "generic" else None
+            try:
+                if doc != report(directory, bundle, head, markdown=markdown) or doc["name"] != attempt["name"]:
+                    return False
+                expected = mcp_arguments(bundle["repo"], number, doc, attempt["mode"])
+            except TransportError:
+                return False
+            suffix = "pull_request_artifact_write"
         elif operation != "body":
             return False
     prefix = "mcp__codex_apps__github_" if codex else f"mcp__{binding['server']}__"

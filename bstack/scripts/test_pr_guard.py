@@ -138,6 +138,7 @@ class PullRequestGuardTests(unittest.TestCase):
             ("update_pull_request", {"pullNumber": 42, "body": "Updated description"}),
             ("update_pull_request", {"pullNumber": 42, "body": ""}),
             ("update_pull_request", {"pullNumber": 42, "draft": False}),
+            ("pull_request_artifact_write", {"pull_number": 42, "method": "publish", "body": "changed"}),
         )
         for host in ("codex", "claude"):
             for tool, arguments in cases:
