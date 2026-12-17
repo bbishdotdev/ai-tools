@@ -1,0 +1,52 @@
+bstack/github/tests/test_review.py
+  s_45ae739f01fae4::t_f1ec70bbb42100 96-98
+  s_45ae739f01fae4::t_de0be4dd736c6d 53-55,57-59
+  s_45ae739f01fae4::t_db6046f9aeb437 952-955
+bstack/github/tests/test_review_transports.py
+  s_45ae739f01fae4::t_c424f1c3336e8f 7,20,59
+  s_45ae739f01fae4::t_e6eb3f152a5d30 459,462-463,465-466,472
+  s_45ae739f01fae4::t_be24993c104ad8 28-39
+  s_45ae739f01fae4::t_f1ec70bbb42100 56-58,60-69,211-212
+  s_45ae739f01fae4::t_de0be4dd736c6d 221-223,297-365
+  s_45ae739f01fae4::t_9c98e3f3b013ab 366
+bstack/engineering/review-pr/references/running.md
+  s_45ae739f01fae4::t_a4b73ef5379d36 13-17,34,39
+bstack/engineering/review-pr/scripts/review.py
+  s_45ae739f01fae4::t_6a7db63d4d94ec 132-134,219,245-247,517,566,581-584,586
+  s_45ae739f01fae4::t_186bcd6c65ff93 185,192-197,234,243,261,296,585
+bstack/github/reviews.py
+  s_45ae739f01fae4::t_d88ad6617475c3 482,509-511,739-740
+  s_45ae739f01fae4::t_19f5aeba969570 13,285,287-290
+  s_45ae739f01fae4::t_c424f1c3336e8f 463-465,467-473,532-538,557-558,561-562,564-567
+  s_45ae739f01fae4::t_ed14e44a753f35 15,44-51,241,286,345-346,352
+  s_45ae739f01fae4::t_215e968a654152 25-35,230-231,308,336
+  s_45ae739f01fae4::t_c3d63e50da5442 5,14,21-24,70,187,192-195,218-229,232-240,242-261,283,298,309,333,337,355-356,358,388-390,398,418-420,428-430,528-530,541-543,571-573
+  s_45ae739f01fae4::t_6a7db63d4d94ec 594-603,607-608,610-614,616-622,640-649,659-661,688-689
+bstack/engineering/review-pr/SKILL.md
+  s_45ae739f01fae4::t_a4b73ef5379d36 32,36
+bstack/engineering/review-pr/scripts/preflight.py
+  s_45ae739f01fae4::t_6a7db63d4d94ec 23,114-115
+bstack/engineering/review-pr/scripts/publication.py
+  s_45ae739f01fae4::t_ed14e44a753f35 9,296-300,350-423,504
+bstack/github/graphql.py
+  s_45ae739f01fae4::t_d88ad6617475c3 206,208-209,232-234
+bstack/engineering/review-pr/scripts/models.py
+  s_45ae739f01fae4::t_6a7db63d4d94ec 76-78,80-81,120-123
+  s_45ae739f01fae4::t_effbbf70ab1eb2 253-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "27a59ea58b71a01447afe271122ac6f67ab5e9f3",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
