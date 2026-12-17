@@ -323,6 +323,7 @@ class RuntimeTests(unittest.TestCase):
             check({"tool_name": "mcp__github__pull_request_read", "tool_input": {"method": "get"}}, True)
             with self.subTest(tool="unrelated"):
                 check({"tool_name": "mcp__docs__search", "tool_input": {"query": "gh pr create"}}, True)
+                check({"tool_name": "mcp__codex_apps__calendar_list_events", "tool_input": {}}, True)
             for command in ("gh pr create", "pwd\ngh pr ready", "ls $(gh pr edit --body x)", "unknown",
                             "make test && gh pr create", "go test ./...; gh pr ready", "npm test `gh pr create`",
                             "make --eval=anything", "go test -exec helper", "npm test\ngh pr edit", "git log --output=x",
@@ -331,7 +332,11 @@ class RuntimeTests(unittest.TestCase):
             for tool in ("mcp__github__create_pull_request", "mcp__team__update_pull_request",
                          "mcp__codex_apps__github_convert_pull_request_to_draft", "mcp__team__pull_request_artifact_write"):
                 check({"tool_name": tool, "tool_input": {}}, False)
-            check({"tool_name": "mcp__shell__run", "tool_input": {"command": "gh pr create"}}, False)
+            for tool, detail in (("mcp__shell__run", {"cmd": "gh pr create"}), ("mcp__gh__graphql", {"query": "mutation"}),
+                                 ("mcp__tools__api", {"method": "POST"}), ("mcp__git__createPR", {}),
+                                 ("mcp__docs__read", {"command": "gh pr edit"})):
+                with self.subTest(tool=tool):
+                    check({"tool_name": tool, "tool_input": detail}, False)
             check({"tool_name": "mcp__github__get_me", "toolName": "Bash", "tool_input": {"command": "gh pr ready"}}, False)
             check('{"tool_name":"Bash","tool_input":{"command":"gh pr ready","command":"pwd"}}', False)
             check('{"tool_name":"Bash"', False)

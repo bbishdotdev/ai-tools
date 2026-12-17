@@ -88,7 +88,8 @@ class BridgeTests(unittest.TestCase):
                 relay_result(root, tool, {}, "second", "codex", {"structuredContent": {"login": "wrong"}})
                 self.assertFalse(Path(frame["response_file"]).exists())
                 for call in ("second", "first"):
-                    relay_result(root, tool, {}, call, "claude", {"structuredContent": {"login": call}})
+                    result = {"login": call} if call == "first" else {"structuredContent": {"login": call}}
+                    relay_result(root, tool, {}, call, "claude", result)
 
             def overlap(frame):
                 self.assertTrue(authorize_pending(root, tool, {}, "first", "claude", write=False))

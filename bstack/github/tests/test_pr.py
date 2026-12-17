@@ -103,7 +103,7 @@ class FakeGitHub:
         if command == "create":
             if self.create_does_nothing:
                 return subprocess.CompletedProcess(args, 1, "", "uncertain connection failure")
-            item = raw_pr(99, "feature", Path(args[args.index("--body-file") + 1]).read_text())
+            item = raw_pr(99, "feature", Path(args[args.index("--body-file") + 1]).read_bytes().decode())
             item["draft"] = True
             item["head"]["sha"] = "head-sha"
             item["title"] = args[args.index("--title") + 1]
@@ -113,7 +113,7 @@ class FakeGitHub:
                 self.after_create(self)
         elif command == "edit":
             number = int(args[2])
-            body = Path(args[args.index("--body-file") + 1]).read_text()
+            body = Path(args[args.index("--body-file") + 1]).read_bytes().decode()
             if "--attach" in args:
                 for index, arg in enumerate(args):
                     if arg == "--attach":
@@ -122,7 +122,7 @@ class FakeGitHub:
                         body = body.replace("](" + file + ")", "](https://github.com/user-attachments/assets/fixture)")
                 if self.partial_upload:
                     result = 1
-                    original = Path(args[args.index("--body-file") + 1]).read_text()
+                    original = Path(args[args.index("--body-file") + 1]).read_bytes().decode()
                     body = body.split("\n", 1)[0] + "\n" + original[original.index("<!-- bstack-pr:"):]
             self.raw[number]["body"] = body
             if self.after_edit:
@@ -624,6 +624,19 @@ class PRTests(unittest.TestCase):
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
         self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
 
+    def test_interrupted_promotion_reports_changed_context_on_recovery(self):
+        gh = FakeGitHub([raw_pr()])
+        gh.compare_files = [dict(FILE, filename="independent.py")]
+        self.prepare(gh)
+        gh.after_ready = lambda fake: setattr(fake, "fail_next_pulls", True)
+        with self.assertRaisesRegex(pr.Error, "interrupted read"):
+            pr.publish_bundle(self.bundle, True, gh)
+        gh.raw[7]["body"] += " Updated documentation."
+        recovered = pr.publish_bundle(self.bundle, True, gh)
+        self.assertTrue(recovered["reused"])
+        self.assertIn("#7", " ".join(recovered["limitations"]))
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
+
     def test_text_change_still_blocks_related_renamed_or_incomplete_work(self):
         for case in ("related", "rename", "incomplete"):
             with self.subTest(case=case):
@@ -650,6 +663,7 @@ class PRTests(unittest.TestCase):
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
         self.assertIn("user-attachments", gh.raw[99]["body"])
         self.assertTrue(gh.raw[99]["body"].endswith(suffix))
+        self.assertEqual(gh.raw[99]["body"].count("[BUG-23]:"), 1)
         self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
         self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
         previous, self.bundle = self.bundle, self.root / "new"
@@ -664,6 +678,31 @@ class PRTests(unittest.TestCase):
             pr.publish_bundle(self.bundle, True, gh)
         self.assertEqual(error.exception.code, "body_changed")
         self.assertEqual([args[1] for args, _ in gh.calls], ["create", "edit", "ready", "edit"])
+
+    def test_create_only_ticket_references_survive_upload_and_interrupted_recovery(self):
+        for interrupted, newline in ((False, "\n"), (True, "\r\n")):
+            with self.subTest(interrupted=interrupted):
+                self.bundle = self.root / f"bundle-{interrupted}"
+                self.scan_path = self.root / f"scan-{interrupted}.json"
+                self.body_path.write_text("Fix BUG-23 and BUG-24.\n")
+                gh, _ = self.prepare(media=True, ticket_hosts=["tickets.example"])
+                suffix = newline + "[BUG-23]: https://tickets.example/browse/BUG-23?atlOrigin=abc-123"
+                if interrupted:
+                    suffix += "\r\n\r\n[BUG-24]: https://tickets.example/browse/BUG-24\r\n"
+                gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + suffix)
+                if interrupted:
+                    gh.after_edit = lambda fake: self.reject_next(fake, "edit")
+                    with self.assertRaisesRegex(pr.Error, "rejected"):
+                        pr.publish_bundle(self.bundle, True, gh)
+                    self.assertTrue(gh.raw[99]["draft"])
+                    gh.after_edit = None
+                self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
+                self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+                body = gh.raw[99]["body"]
+                self.assertTrue(body.endswith(suffix))
+                self.assertIn("user-attachments", body)
+                self.assertEqual((self.bundle / "body.resolved.md").read_bytes(), body.encode())
+                self.assertEqual(sum("--attach" in args for args, _ in gh.calls), 1)
 
     def test_ticket_references_can_arrive_after_the_initial_readback(self):
         self.body_path.write_text("Fix BUG-23.\n")

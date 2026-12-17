@@ -86,10 +86,13 @@ import json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from test_transports import OfficialConnection, FakeGitHub
+import os
 state = Path(__file__).with_name("remote.json")
 forge = FakeGitHub(json.loads(state.read_text()) if state.exists() else [])
 connection = OfficialConnection(forge)
 tools = ["get_commit", "get_me", "list_branches", "list_pull_requests", "create_pull_request", "pull_request_read", "update_pull_request"]
+if os.environ.get("LIMITED"):
+    tools.remove("create_pull_request")
 for line in sys.stdin:
     message = json.loads(line)
     method = message["method"]
@@ -98,7 +101,10 @@ for line in sys.stdin:
     elif method == "notifications/initialized":
         continue
     elif method == "tools/list":
-        result = {"tools":[{"name":tool, "inputSchema":{"type":"object"}} for tool in tools]}
+        if "cursor" not in message["params"]:
+            result = {"tools":[], "nextCursor":"next"}
+        else:
+            result = {"tools":[{"name":tool, "inputSchema":{"type":"object"}} for tool in tools]}
     elif method == "tools/call":
         call = message["params"]
         result = connection.exchange(call["name"],call["arguments"])
@@ -106,6 +112,8 @@ for line in sys.stdin:
             with state.with_suffix(".writes").open("a") as stream:
                 print(call["name"],file=stream)
             state.write_text(json.dumps(list(forge.raw.values())))
+            if os.environ.get("INTERRUPT"):
+                sys.exit(0)
         if call["name"] == "list_pull_requests":
             result["padding"] = "x" * 100000
     print(json.dumps({"jsonrpc":"2.0", "id":message["id"],"result":result}), flush=True)
@@ -114,8 +122,17 @@ for line in sys.stdin:
         env = {"BSTACK_GITHUB_MCP_STDIO":json.dumps(command), "PATH":""}
         args = [sys.executable, "-B", pr.__file__, "publish", "--bundle", str(self.fixture.bundle),
                 "--write", "--project", str(root), "--bridge-timeout", "4"]
+        def publish(**extra):
+            return subprocess.run(args, env={**env, **extra}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
+        limited = publish(LIMITED="1")
+        self.assertNotEqual(limited.returncode, 0)
+        self.assertEqual(json.loads(limited.stdout)["error"]["code"], "unsupported_capability")
+        self.assertFalse((root / "remote.writes").exists())
+        interrupted = publish(INTERRUPT="1")
+        self.assertNotEqual(interrupted.returncode, 0)
+        self.assertEqual((root / "remote.writes").read_text().splitlines(), ["create_pull_request"])
         for _ in range(2):
-            run = subprocess.run(args, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
+            run = publish()
             self.assertEqual(run.returncode, 0, (run.stdout, run.stderr))
             self.assertEqual(json.loads(run.stdout)["value"]["status"], "ready")
         saved, = json.loads((root / "remote.json").read_text())
