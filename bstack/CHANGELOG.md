@@ -4,14 +4,11 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
-- PR creation, review and author replies can use a different permitted GitHub method at each step. BStack remembers verified methods locally for 14 days and checks for interrupted writes before continuing.
-- Publish screenshots and Markdown reports as commit-specific PR artifacts on supported hosts. Reviewers can inspect bounded summaries for the current head.
-- Doctor names conflicting Claude hooks and the affected checkout. Preview targeted cleanup with `cleanup-claude-hooks`. Guard errors explain how to repair Python outside the agent, and live review checks identify the CLI for each role.
-
 ## Published releases
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.3.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.0) | 2026-12-17 | [Choose a GitHub method for each PR step and verify evidence](release-notes/4.3.0.md) |
 | [4.2.4](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.4) | 2026-12-16 | [Repair shared upgrades and respect project settings](release-notes/4.2.4.md) |
 | [4.2.3](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.3) | 2026-12-16 | [Preserve script permissions during folder installs](release-notes/4.2.3.md) |
 | [4.2.2](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.2) | 2026-12-15 | [Start guided setup from the BStack folder skill](release-notes/4.2.2.md) |

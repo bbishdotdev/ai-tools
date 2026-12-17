@@ -18,7 +18,7 @@ The controller requires Python 3.11+ on macOS or Linux. It installs the full col
 
 Copy `bstack/release/bstack/` intact into a repository or skill catalog. Its root `SKILL.md` is named `bstack`, so an importer can expose `/bstack` or `$bstack` as the setup entry. All required package files travel inside that folder. Individual bundled workflows use `INSTRUCTIONS.md`; recursive skill discovery sees only the installer until setup creates the project's public skills.
 
-Preserve file permissions when copying the folder. Setup checks each file’s contents and permissions against `manifest.json`. If setup reports `Package file mode changed`, refresh the [complete folder](https://github.com/bbishdotdev/ai-tools/tree/v4.2.4/bstack/release/bstack) or use the [offline installer](#from-a-download-or-clone).
+Preserve file permissions when copying the folder. Setup checks each file’s contents and permissions against `manifest.json`. If setup reports `Package file mode changed`, refresh the [complete folder](https://github.com/bbishdotdev/ai-tools/tree/v4.3.0/bstack/release/bstack) or use the [offline installer](#from-a-download-or-clone).
 
 From a target project, a folder-aware distributor can install that one entry:
 
@@ -84,10 +84,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.2.4:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.3.0:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v4.2.4' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.3.0' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.
