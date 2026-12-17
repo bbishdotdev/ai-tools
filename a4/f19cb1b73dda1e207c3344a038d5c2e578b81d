@@ -1,0 +1,48 @@
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_e99a8244551503 42,44,1168,1170,1508,1510,1762,1764,1786,1788,2163,2165,2287,2289
+bstack/release-notes/4.3.1.md
+  s_45ae739f01fae4::t_a61b81891c6897 15
+  s_45ae739f01fae4::t_f25017cef2f7c0 21
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_45ae739f01fae4::t_e99a8244551503 50,56
+bstack/shared/skills/verify-bstack/features/pull-requests.md
+  s_45ae739f01fae4::t_a61b81891c6897 52
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_a61b81891c6897 155
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_e99a8244551503 243
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_e99a8244551503 155
+bstack/release/bstack/github/pr.py
+  s_45ae739f01fae4::t_e99a8244551503 1082-1086,1182-1187,1656
+bstack/release/bstack/shared/github/routes.py
+  s_45ae739f01fae4::t_e99a8244551503 120
+bstack/release/bstack/github/reviews.py
+  s_45ae739f01fae4::t_e99a8244551503 600-605,607-608,653
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_a61b81891c6897 243
+bstack/release/bstack/engineering/resolve-pr/scripts/feedback.py
+  s_45ae739f01fae4::t_e99a8244551503 327-328,349-350,368-372
+bstack/INSTALL.md
+  s_45ae739f01fae4::t_a61b81891c6897 227
+bstack/engineering/to-pr/references/publishing.md
+  s_45ae739f01fae4::t_a61b81891c6897 74
+bstack/release/bstack/engineering/to-pr/references/publishing.md
+  s_45ae739f01fae4::t_e99a8244551503 74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a4f19cb1b73dda1e207c3344a038d5c2e578b81d",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
