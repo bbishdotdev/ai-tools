@@ -1,0 +1,36 @@
+bstack/shared/skills/verify-bstack/features/pull-requests.md
+  s_45ae739f01fae4::t_df11caa2763a30 56,58
+bstack/release-notes/4.3.2.md
+  s_45ae739f01fae4::t_df11caa2763a30 9
+  s_45ae739f01fae4::t_b1d776e8018a0b 17
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_b11d958a4591d6 1762,1764,1786,1788
+bstack/release/bstack/github/pr.py
+  s_45ae739f01fae4::t_b11d958a4591d6 316-318,1420,1438-1450,1452,1463,1705-1711,2190-2191
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_45ae739f01fae4::t_df11caa2763a30 54
+bstack/github/pr.py
+  s_45ae739f01fae4::t_dbbad1c4e65fd4 2190-2191
+  s_45ae739f01fae4::t_1e949ccf39d923 1420,1438-1450,1452,1463,1705-1711
+  s_45ae739f01fae4::t_df11caa2763a30 316-318
+bstack/release/bstack/github/reviews.py
+  s_45ae739f01fae4::t_b11d958a4591d6 638-643
+bstack/github/reviews.py
+  s_45ae739f01fae4::t_66d6d33024773d 638-643
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc950668dd126438fd99c161c960777d8b9a3956",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
