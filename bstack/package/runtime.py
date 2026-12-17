@@ -35,6 +35,7 @@ DEFAULT_HOSTS = ("codex", "claude", "cursor", "grok")
 STATE = ".bstack/config.json"
 PACKAGE = ".bstack/package"
 PYTHON = ".bstack/python.path"
+CLAUDE_LOCAL = ".claude/settings.local.json"
 SHARED_STATE = ("config.json", "instructions.md", "package/")
 BASELINE = "shared/references/baseline-agents.md"
 PR_TEMPLATE = "github/pull_request_template.md"
@@ -552,21 +553,20 @@ def local_claude_hooks(project, changes=None):
             raise ValueError("Duplicate key in private Claude settings")
         return obj
 
-    relative = ".claude/settings.local.json"
-    path = safe_path(project, relative)
-    warning = (f"Review {path} manually. BStack could not verify ownership of the local hooks.", False)
+    path = safe_path(project, CLAUDE_LOCAL)
+    warning = f"BStack could not verify ownership of the local hooks in {path}."
     try:
         before = snapshot(path)
         if not before:
-            return
+            return [], None
         obj = json.loads(text_snapshot(before, path), object_pairs_hook=unique_keys)
     except (ValueError, OSError):
-        return warning
+        return [], warning
     hooks = obj.get("hooks", {}) if isinstance(obj, dict) else None
     if not isinstance(hooks, dict) or any(not isinstance(entries, list) for entries in hooks.values()):
-        return warning
+        return [], warning
     prefix = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/.bstack/hooks/'
-    removed = False
+    removed = []
     for event in ("PreToolUse", "SessionStart", "UserPromptSubmit", "SubagentStart"):
         guard = event == "PreToolUse"
         command = prefix + ('guard.sh"' if guard else 'reminder.sh"')
@@ -576,17 +576,49 @@ def local_claude_hooks(project, changes=None):
         entries = hooks.get(event, [])
         if entries.count(entry) == 1:
             entries.remove(entry)
-            removed = True
+            removed.append(event)
             if not entries:
                 hooks.pop(event)
-    if removed:
-        if changes is None:
-            return f"Run setup in {project} to remove legacy BStack hooks from {path}.", True
+    if removed and changes is not None:
         if not hooks:
             obj.pop("hooks")
-        changes[relative] = (before, {**before, "data": (json.dumps(obj, indent=2) + "\n").encode()})
-    if ".bstack/" in json.dumps(hooks):
-        return warning
+        changes[CLAUDE_LOCAL] = (before, {**before, "data": (json.dumps(obj, indent=2) + "\n").encode()})
+    return removed, warning if ".bstack/" in json.dumps(hooks) else None
+
+
+def cleanup_claude_hooks(project, capsule, write):
+    if project != Path.cwd().resolve() or capsule != project / PACKAGE:
+        raise Conflict(f"Run cleanup-claude-hooks from {project} with its installed package.")
+    with project_lock(project):
+        current = state_read(project)
+        if (not current or current["schema"] != SCHEMA or CLAUDE_LOCAL in current["managed"]
+                or any(os.path.lexists(project / ".bstack/hooks" / name) for name in ("guard.sh", "reminder.sh"))):
+            raise Conflict("Finish the BStack upgrade in this checkout before removing legacy hooks.")
+        if (project / ".claude").is_symlink():
+            raise Conflict("Review the symlinked .claude directory manually.")
+        manifest = package_check(capsule)
+        changes = {}
+        events, warning = local_claude_hooks(project, changes)
+        if warning:
+            raise Conflict(warning + " Review the file manually.")
+        if events:
+            tracked = subprocess.run(["git", "-C", str(project), "ls-files", "--", CLAUDE_LOCAL], capture_output=True)
+            if tracked.returncode or tracked.stdout:
+                raise Conflict(f"Cannot confirm {project / CLAUDE_LOCAL} is untracked. Review the file manually.")
+            if "claude" in current["hosts"]:
+                from host_hooks import configuration
+                shared = ".claude/settings.json"
+                path = safe_path(project, shared)
+                plan = hook_commands(["claude"], current["auto"], manifest["entrypoints"]["controller"])["claude"]
+                expected = configuration("claude", plan["reminder"], plan["guard"], current["auto"])
+                record = current["managed"].get(shared, {})
+                if not isinstance(record, dict) or record.get("entries") != expected["hooks"]:
+                    raise Conflict(f"Run setup in {project} to upgrade the shared Claude hooks first.")
+                json_reconcile(text_snapshot(snapshot(path), path), record, None, path)
+            if write:
+                apply(project, changes)
+        return {"project": str(project), "mode": "apply" if write else "preview", "events": events,
+                "changes": list(changes), **({"notice": RELOAD} if write and changes else {})}
 
 
 def local_ignores(project, records, old, public):
@@ -633,20 +665,31 @@ def claude_hook_issues(project):
                 roots.append(main)
     for root in roots:
         try:
-            issue = local_claude_hooks(root)
+            events, warning = local_claude_hooks(root)
         except (Conflict, OSError) as error:
-            issue = (f"Check Claude settings in {root}: {error}", False)
-        if issue:
-            yield issue
+            events, warning = [], str(error)
+        path = root / CLAUDE_LOCAL
+        if events:
+            remedy = (f"In {root}, preview with sh .bstack/package/runtime/launch.sh . scripts/bstack.py "
+                      "cleanup-claude-hooks and add --apply after review. If this checkout still uses legacy hooks, "
+                      "upgrade it with setup first.")
+            if warning:
+                remedy = f"Review ambiguous hooks in {path} manually before running setup in {root}."
+            yield {"type": "legacy_claude_hooks", "path": str(path), "checkout": str(root),
+                   "cause": f"Legacy BStack hooks remain in {path} for {', '.join(events)}.", "remedy": remedy}
+        elif warning:
+            yield {"type": "unverified_claude_hooks", "path": str(path), "checkout": str(root),
+                   "cause": warning, "remedy": f"Review {path} manually."}
 
 
 def report_sharing(result, project, records, hosts):
     result["sharing"] = sharing_status(project, records, hosts)
     issues = list(claude_hook_issues(project))
     if issues:
-        result["claude_hook_warnings"] = [message for message, _ in issues]
+        result["binding_issues"] = issues
+        result["claude_hook_warnings"] = [f"{item['cause']} {item['remedy']}" for item in issues]
         result["sharing"]["local_claude_hooks"] = " ".join(result["claude_hook_warnings"])
-        if any(legacy for _, legacy in issues):
+        if any(item["type"] == "legacy_claude_hooks" for item in issues):
             result["bindings"] = "conflict"
 
 
@@ -721,7 +764,10 @@ def sharing_status(project, records, hosts):
             "tracked_private_paths": tracked_private,
             "tracked_generated_paths": tracked, "mixed_host_settings": mixed,
             "ignore_rules_need_setup": needs_setup, **({"ignore_policy_error": policy_error} if policy_error else {}),
-            "guidance": "Review and commit the shared paths so teammates receive BStack with the repository. "
+            "guidance": "Before sharing, tell teammates the PR guard requires Python 3.11 or newer even when automatic "
+                        "routing is off. Without it, guarded tools can be blocked. To repair, open a terminal outside "
+                        f"the agent, run {SETUP_COMMAND} from the project root with a supported interpreter and restart the agent. "
+                        "Review and commit the shared paths so teammates receive BStack with the repository. "
                         "Stage only reviewed paths. Check any installer folders and distributor lockfiles separately. "
                         "Review unrelated content in mixed host settings before committing. "
                         "Keep local Python selection, model launchers, credentials and work records private. "
@@ -1144,8 +1190,8 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
             if repairs.keys() & (old.keys() | desired.keys()):
                 raise Conflict("Cannot retire a managed binding")
             changes = {**repairs, **changes}
-        if action == "setup" and ".claude/settings.local.json" not in old:
-            if "claude" in chosen_hosts or local_claude_path(project) and (project / ".claude/settings.local.json").is_file():
+        if action == "setup" and CLAUDE_LOCAL not in old:
+            if "claude" in chosen_hosts or local_claude_path(project) and (project / CLAUDE_LOCAL).is_file():
                 local_claude_hooks(project, changes)
         template_status = None
         if action == "setup" and PR_TEMPLATE in {entry["path"] for entry in manifest["files"]}:
@@ -1470,6 +1516,8 @@ def main():
     doctor = commands.add_parser("doctor")
     doctor.add_argument("--live", action="store_true", help="Run short inference checks for the selected workflow")
     doctor.add_argument("--workflow", choices=("review-pr", "grilling", "to-pr"))
+    cleanup = commands.add_parser("cleanup-claude-hooks", allow_abbrev=False, help="Preview legacy Claude hook removal in this checkout")
+    cleanup.add_argument("--apply", action="store_true", help="Remove only recognized, inactive private hooks")
     commands.add_parser("uninstall")
     hook = commands.add_parser("hook")
     hook.add_argument("--host", required=True, choices=HOSTS)
@@ -1502,6 +1550,8 @@ def main():
             result = install_offline(project, capsule, hosts=args.hosts,
                                      mode=None if args.auto is None else args.auto == "on",
                                      verification=args.verification)
+        elif args.command == "cleanup-claude-hooks":
+            result = cleanup_claude_hooks(project, capsule, args.apply)
         elif args.command == "uninstall":
             result = uninstall_package(project, capsule)
         elif args.command == "doctor":
