@@ -1,0 +1,25 @@
+bstack/engineering/review-pr/scripts/review.py
+  s_45ae739f01fae4::t_782685f31c384f 180
+bstack/engineering/review-pr/references/running.md
+  s_45ae739f01fae4::t_782685f31c384f 73,79,156
+bstack/shared/model_cli.py
+  s_45ae739f01fae4::t_782685f31c384f 23
+bstack/shared/pr_policy.py
+  s_45ae739f01fae4::t_782685f31c384f 27,29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98413cd9d6889869adebfca1a3a825a382124f73",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
