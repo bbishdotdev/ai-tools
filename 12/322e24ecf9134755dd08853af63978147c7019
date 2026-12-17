@@ -1,0 +1,31 @@
+bstack/github/tests/test_pr_artifacts.py
+  s_45ae739f01fae4::t_1907ec3fcc0ba1 1-128
+bstack/github/pr_artifacts.py
+  s_45ae739f01fae4::t_7950db7d1310ae 10,91-95,130,183,185-187,189-190
+  s_45ae739f01fae4::t_7256bfe1872744 218-221
+  s_45ae739f01fae4::t_af4ff91cf26819 1-9,11-90,96-129,131-182,184,188,191-217
+bstack/github/forge.py
+  s_45ae739f01fae4::t_19f5aeba969570 225-243,247,272
+  s_45ae739f01fae4::t_949ca512e174a7 20,23,382
+bstack/shared/github/routes.py
+  s_45ae739f01fae4::t_949ca512e174a7 279-280
+  s_45ae739f01fae4::t_379cb2df7ec3a8 2,4,6-8,15-16,165,172-184,203-236,241-278,281-294
+  s_45ae739f01fae4::t_a8c20a202ccc6b 237-240
+  s_45ae739f01fae4::t_d654ea15fe9898 5,185-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "12322e24ecf9134755dd08853af63978147c7019",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
