@@ -1,0 +1,27 @@
+bstack/github/pr.py
+  s_45ae739f01fae4::t_9704f5ccd15649 1084-1086,1182-1187,1656
+  s_45ae739f01fae4::t_4f76819b7055d8 1082-1083
+bstack/shared/github/routes.py
+  s_45ae739f01fae4::t_a0be5bbca95244 120
+bstack/github/reviews.py
+  s_45ae739f01fae4::t_8434aedf8ea8ce 600-605,607-608,653
+bstack/engineering/resolve-pr/scripts/feedback.py
+  s_45ae739f01fae4::t_6e24248247b5fc 327-328,349-350,368,371-372
+  s_45ae739f01fae4::t_7a51d4bfef405b 369-370
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd793ecbab234770141f47344a6a0a8dcded2cda",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
