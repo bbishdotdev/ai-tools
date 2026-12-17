@@ -1,0 +1,54 @@
+bstack/github/tests/test_review.py
+  s_45ae739f01fae4::t_6bf04402dd98f3 60
+  s_45ae739f01fae4::t_bda16bcd8a7cbf 36
+bstack/github/tests/test_reviewer_cli.py
+  s_45ae739f01fae4::t_53fad8d1dcdbc0 201-202,214-215
+  s_45ae739f01fae4::t_7e8cd320a4a78a 230-236
+bstack/github/tests/test_pr.py
+  s_45ae739f01fae4::t_efca7f685f9d2b 714-728
+  s_45ae739f01fae4::t_789101f3293fd0 609,630
+bstack/github/tests/test_write_policy.py
+  s_45ae739f01fae4::t_ceec818472a0cc 1-46
+bstack/github/tests/test_review_transports.py
+  s_45ae739f01fae4::t_15b1b6190df05a 389-395
+  s_45ae739f01fae4::t_39a2b3d80532f4 545-551
+bstack/github/tests/test_review_runtime.py
+  s_45ae739f01fae4::t_819f479f6b450f 48
+bstack/github/tests/test_review_publication.py
+  s_45ae739f01fae4::t_9591941f160e2d 295-306
+bstack/github/tests/test_flexible.py
+  s_45ae739f01fae4::t_992e8e8e3f1620 57-66
+  s_45ae739f01fae4::t_643ed9567e4610 128-143
+  s_45ae739f01fae4::t_e6d49f47cb0785 69-83
+  s_45ae739f01fae4::t_25797781dd58de 67-68
+bstack/github/tests/test_transports.py
+  s_45ae739f01fae4::t_ca38c42e4badc5 305
+  s_45ae739f01fae4::t_06f2fccf849438 762-773
+  s_45ae739f01fae4::t_819f479f6b450f 250-253
+  s_45ae739f01fae4::t_e3a8fd822ebecc 153-176
+bstack/github/tests/test_feedback.py
+  s_45ae739f01fae4::t_181ce491903466 195-207
+bstack/package/test_runtime.py
+  s_45ae739f01fae4::t_9591941f160e2d 1023-1024,1027-1028,1040
+  s_45ae739f01fae4::t_6434619fd4af93 316-339
+bstack/scripts/test_pr_guard.py
+  s_45ae739f01fae4::t_7c8f76226d7a18 206
+bstack/github/tests/test_bridge.py
+  s_45ae739f01fae4::t_4668b99c222b7d 1,19-22,81-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "178c08e428e00dbf42766ca5255bf5338d677e69",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
