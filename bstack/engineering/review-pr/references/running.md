@@ -70,13 +70,13 @@ sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py p
 
 ## Roles
 
-Defaults are Opus 5.5 at medium effort, Codex Astra at medium effort, and a fresh Opus 5.5 adjudicator at high effort. Override only the roles you want in the project's private `.bstack/review.json`, or pass `--config /path/to/config.json` to the runner:
+Defaults are Opus 5.5 at medium effort, Codex GPT-6.3 Astra at high effort, and a fresh Opus 5.5 adjudicator at high effort. Override only the roles you want in the project's private `.bstack/review.json`, or pass `--config /path/to/config.json` to the runner:
 
 ```json
 {
   "roles": {
     "reviewer_a": {"cli": "claude", "model": "claude-opus-5-5", "effort": "medium"},
-    "reviewer_b": {"cli": "codex", "model": "gpt-6-astra", "effort": "medium"},
+    "reviewer_b": {"cli": "codex", "model": "gpt-6.3-astra", "effort": "high"},
     "adjudicator": {"cli": "claude", "model": "claude-opus-5-5", "effort": "high"}
   },
   "timeout_seconds": 900,
@@ -153,7 +153,7 @@ The runner first checks the full pinned diff, PR description, linked issues and 
 
 A valid hold retains its explanations privately and prepares a comment with fixed descriptions of the attempted reviewer action and verified source links. Invalid evidence or missing explanations make the check incomplete; they do not produce a security comment or start reviewers. After a pass, reviewers read captured source as data. A preflight pass does not permit executing PR code, and it cannot prove every attack will be detected or every conclusion correct. Explicit model metadata is withheld from the judge; prose may still reveal stylistic clues.
 
-The runner warns about a diff above 640 KiB, collected review context above 768 KiB, more than 1,000 changed paths, or extra preflight batches before extracting trees or starting models. When GitHub's file or changed-line counts already establish a large workload, it warns before collecting discussion or fetching Git objects. Counts describe workload, not a token or currency estimate. A warning returns `consent_required` and a continuation command with `--allow-large-pr HEAD`. Run that command after the requester approves. Approval names the current head and captures its base for that invocation; automatic refresh cannot carry it to a changed base or head. Exact sizing does not introduce another confirmation after approval.
+The runner warns about a diff above 640 KiB, collected review context above 768 KiB, more than 2,500 changed paths, or extra preflight batches before extracting trees or starting models. When GitHub's file or changed-line counts already establish a large workload, it warns before collecting discussion or fetching Git objects. Counts describe workload, not a token or currency estimate. A warning returns `consent_required` and a continuation command with `--allow-large-pr HEAD`. Run that command after the requester approves. Approval names the current head and captures its base for that invocation; automatic refresh cannot carry it to a changed base or head. Exact sizing does not introduce another confirmation after approval.
 
 Large reviews retain the same two reviewers and adjudicator. Tool-free preflight uses bounded batches covering all supplied diff and discussion text, including oversized records and single lines. The saved source ledger records sizes and hashes. Every batch must pass before reviewers run; a hold or failed batch stops them. Neighboring fragments provide limited context across batch boundaries. Complete delivery is not proof that a model can detect every instruction spanning those boundaries.
 
