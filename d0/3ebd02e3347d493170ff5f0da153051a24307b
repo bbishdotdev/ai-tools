@@ -1,0 +1,29 @@
+.codex/hooks.json
+  s_45ae739f01fae4::t_6bf04402dd98f3 47-58
+bstack/shared/github/bridge.py
+  s_45ae739f01fae4::t_95c0e57153e21b 18,283,285-289
+  s_45ae739f01fae4::t_7c8f76226d7a18 104-107,203,253-254,259-265,267-271,274-276,281,301-317,325,334,337-339,427,436
+  s_45ae739f01fae4::t_3dd7ddedc17835 282,297-300
+.claude/settings.json
+  s_45ae739f01fae4::t_6bf04402dd98f3 47-58
+bstack/shared/github/pr_guard.py
+  s_45ae739f01fae4::t_389053e94123b3 13,136-137,178,191-197
+bstack/shared/host_hooks.py
+  s_45ae739f01fae4::t_0a975ead0a39d4 6-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d03ebd02e3347d493170ff5f0da153051a24307b",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
