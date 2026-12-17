@@ -1,0 +1,23 @@
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_4a0aad550c6584 11
+bstack/INSTALL.md
+  s_45ae739f01fae4::t_4a0aad550c6584 21,87,90
+bstack/release-notes/4.3.1.md
+  s_45ae739f01fae4::t_4a0aad550c6584 1-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f6405e9cf728d38e6ff35f5db1b8f97db90e2937",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
