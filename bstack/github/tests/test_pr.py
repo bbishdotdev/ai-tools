@@ -156,7 +156,7 @@ class PRTests(unittest.TestCase):
     def scan(self, gh):
         return pr.scan_repository(gh, "main", "feature", self.scan_path)
 
-    def prepare(self, gh=None, disposition="clear", evidence=None, draft=False, media=False, skip_reviews=False):
+    def prepare(self, gh=None, disposition="clear", evidence=None, draft=False, media=False, skip_reviews=False, **options):
         gh = gh or FakeGitHub([raw_pr()])
         self.scan(gh)
         scan = pr.read_json(self.scan_path)
@@ -174,7 +174,7 @@ class PRTests(unittest.TestCase):
             pr.write_json(media_path, [{"id": "flow", "file": "image with spaces.svg", "alt": "Routing flow",
                                         "fallback": "```mermaid\nflowchart LR\n A --> B\n```"}])
         result = pr.prepare_bundle(self.scan_path, self.review_path, "Fix behavior $(do-not-run)", self.body_path,
-                                   self.bundle, media_path, draft)
+                                   self.bundle, media_path, draft, **options)
         return gh, result
 
     def mutations(self, gh, command):
@@ -586,6 +586,54 @@ class PRTests(unittest.TestCase):
         gh, prepared = self.prepare(gh)
         self.assertTrue(prepared["retainDraft"])
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+
+    def test_timestamp_only_does_not_invalidate_overlap_or_retry(self):
+        gh, _ = self.prepare()
+        gh.raw[7]["updated_at"] = "2026-02-01T00:00:00Z"
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
+        gh.raw[7]["title"] += " and an overlapping change"
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+        self.assertEqual(len(self.mutations(gh, "create")), 1)
+
+    def test_ticket_expansion_on_create_attachment_refresh_and_readiness(self):
+        self.body_path.write_text("Fix BUG-23.\n")
+        gh, _ = self.prepare(draft=True, ticket_hosts=["tickets.example"], media=True)
+        def decorate(fake):
+            item = fake.raw[99]
+            item["body"] = item["body"].replace("Fix BUG-23.", "Fix [BUG-23](https://tickets.example/browse/BUG-23).")
+        gh.after_create = gh.after_edit = decorate
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
+        previous, self.bundle = self.bundle, self.root / "new"
+        self.body_path.write_text("Fix BUG-23. Updated.\n")
+        self.prepare(gh, ticket_hosts=["tickets.example"])
+        self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "ready")
+        self.assertTrue(pr.refresh_bundle(self.bundle, previous, True, gh)["reused"])
+        self.assertIn("browse/BUG-23). Updated.", gh.raw[99]["body"])
+        self.assertEqual(pr.read_json(self.bundle / "publication.json")["lastBodyHash"], pr.digest(gh.raw[99]["body"]))
+        gh.raw[99]["body"] = (self.bundle / "body.fallback.md").read_text()
+        with self.assertRaises(pr.Error) as error:
+            pr.refresh_bundle(self.bundle, previous, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertEqual(len(self.mutations(gh, "create")), 1)
+        self.assertEqual(len(self.mutations(gh, "edit")), 2)
+
+    def test_ticket_readback_never_accepts_another_edit(self):
+        self.body_path.write_text("Fix BUG-23.\n")
+        for index, link in enumerate(("[BUG-23](https://tickets.example.evil/browse/BUG-23)",
+                                      "[BUG-23](https://tickets.example/browse/BUG-24)",
+                                      "[BUG-23](https://tickets.example/browse/BUG-23) plus changes")):
+            with self.subTest(link=link):
+                self.bundle = self.root / str(index)
+                gh, _ = self.prepare(ticket_hosts=["tickets.example"])
+                gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"].replace("BUG-23", link))
+                for _ in range(2):
+                    with self.assertRaises(pr.Error) as error:
+                        pr.publish_bundle(self.bundle, True, gh)
+                    self.assertEqual(error.exception.code, "body_changed")
+                self.assertTrue(gh.raw[99]["draft"])
+                self.assertEqual(len(gh.calls), 1)
 
     def test_stale_target_prevents_any_mutation(self):
         gh, _ = self.prepare()

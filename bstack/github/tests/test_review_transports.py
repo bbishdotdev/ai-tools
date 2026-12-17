@@ -254,6 +254,14 @@ class MCPReviewTests(unittest.TestCase):
             raise AssertionError(tool)
         return {"structuredContent": value}
 
+    def hook(self, event, request, call_id, **fields):
+        payload = {"hook_event_name": event, "cwd": str(self.project), "tool_name": request["tool"],
+                   "tool_input": request["arguments"], "tool_use_id": call_id, **fields}
+        command = [sys.executable, "-B", str(RUNNER.parents[3] / "shared/github/pr_guard.py"), "--host", "claude"]
+        if event == "PostToolUse":
+            command.append("--relay")
+        subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, check=True, timeout=5)
+
     def bridge_cli(self, *args, success=True, mode="stdio"):
         process = subprocess.Popen([sys.executable, "-B", str(RUNNER), "--project", str(self.project), *args, "--bridge-mode", mode],
                                    env=self.env, stdin=subprocess.DEVNULL if mode == "file" else subprocess.PIPE,
@@ -272,7 +280,10 @@ class MCPReviewTests(unittest.TestCase):
                 break
             request = json.loads(Path(frame["file"]).read_text())
             call_id = None
-            if request["write"]:
+            if mode == "file":
+                call_id = "native-" + frame["id"]
+                self.hook("PreToolUse", request, call_id)
+            elif request["write"]:
                 call_id = "fixture-native-call-" + str(len(self.requests))
                 self.assertFalse(authorize_pending(self.project, request["tool"], {**request["arguments"], "extra": "changed"}, call_id, "codex"))
                 self.assertTrue(authorize_pending(self.project, request["tool"], request["arguments"], call_id, "codex"))
@@ -280,10 +291,14 @@ class MCPReviewTests(unittest.TestCase):
                 self.native_reservations += 1
             response = self.response(request)
             if mode == "file":
-                if call_id:
+                if request["write"]:
                     with self.assertRaisesRegex(BridgeError, "reserved native call"):
                         respond(self.project, frame["id"], response, "another-call")
-                respond(self.project, frame["id"], response)
+                    self.hook("PostToolUse", request, "wrong-call", tool_response=response)
+                    self.hook("PostToolUse", request, call_id, tool_response=response, tool_input={})
+                    self.assertTrue(Path(frame["file"]).exists())
+                    self.assertFalse(Path(frame["response_file"]).exists())
+                self.hook("PostToolUse", request, call_id, tool_response=response)
                 continue
             envelope = {"id": request["id"], "tool": request["tool"], "arguments": request["arguments"], "call_id": call_id, "result": response}
             Path(frame["response_file"]).write_text(json.dumps(envelope))

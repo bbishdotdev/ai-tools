@@ -182,6 +182,7 @@ class AttributionTests(unittest.TestCase):
 
     def test_literal_shell_forms_keep_attribution_and_argument_values(self):
         forms = (
+            ("no-bytecode", lambda command: command.replace(shlex.quote(sys.executable), "python3 -B", 1), "Fix ; preserve shell"),
             ("quoted", lambda command: command.replace("'Fix ; preserve shell'", "'Fix `$VALUE` title'"), "Fix `$VALUE` title"),
             ("continued", lambda command: command.replace(" prepare ", " pre\\\npare "), "Fix ; preserve shell"),
             ("redirect", lambda command: command + " 2>&1", "Fix ; preserve shell"),
@@ -206,6 +207,8 @@ class AttributionTests(unittest.TestCase):
     def test_shell_expansion_and_nested_shell_syntax_are_not_rewritten(self):
         command = self.command("unsupported")
         forms = (
+            command.replace(shlex.quote(sys.executable), "python3 -c", 1),
+            command.replace(shlex.quote(sys.executable), "python3 -B -m", 1),
             command.replace("'Fix ; preserve shell'", '"$VARIABLE"'),
             command.replace("'Fix ; preserve shell'", '"$(printf title)"'),
             command.replace("'Fix ; preserve shell'", "*.md"),

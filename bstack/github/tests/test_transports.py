@@ -136,6 +136,20 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(any(context.get("write") for _, _, context in connection.calls))
         self.assertNotIn("mermaid", (fixture.bundle / "body.media.md").read_text())
 
+    def test_pinned_writes_offer_local_evidence_without_an_upload(self):
+        from routes import Routes, project_settings
+        fixture, fake, connection, forge = self.required_image()
+        (fixture.root / ".bstack/config.json").write_text('{"github_writes":"mcp"}')
+        forge.routes = Routes.from_settings(project_settings(fixture.root, {}, {"transport":"mcp", "mcp_profile":"codex"}))
+        with mock.patch("subprocess.run", side_effect=AssertionError("Forbidden CLI")):
+            for method in ("auto", "host"):
+                with self.subTest(method=method), self.assertRaises(pr.Error) as error:
+                    pr.publish_bundle(fixture.bundle, True, forge, media_method=method, bridge=connection)
+                self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+                self.assertEqual(error.exception.details["localEvidence"], [str(fixture.bundle / "assets/screen.svg")])
+        self.assertFalse(any(ctx["write"] for _, _, ctx in connection.calls))
+        self.assertFalse(fake.raw)
+
     def test_required_image_delivery_accepts_verified_large_host_assets(self):
         for method in ("host", "existing"):
             with self.subTest(method=method):
@@ -277,6 +291,10 @@ class TransportTests(unittest.TestCase):
         forge = pr.GitHub("acme/tool", "forge.example", transport="mcp", bridge=Official())
         fixture.body_path.write_text(fixture.body_path.read_text() + "\n```mermaid\nflowchart LR\n A --> B\n```\n")
         with mock.patch("subprocess.run", side_effect=AssertionError("Unexpected gh")):
+            with self.assertRaises(pr.Error) as error:
+                forge.pulls()
+            self.assertEqual(error.exception.code, "github_read_failed")
+            blank["body"] = None
             fixture.prepare(gh=forge)
             scan = pr.read_json(fixture.scan_path)
             self.assertEqual(scan["openPrs"][0]["body"], "")

@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from test_pr import pr
-from routes import Method, Planner, Routes, apply_write_policy
+from routes import Method, Planner, Routes
 
 
 class FlexibleRoutes(unittest.TestCase):
@@ -26,8 +26,8 @@ class FlexibleRoutes(unittest.TestCase):
         self.assertEqual(self.plan(repo="org/other").candidates("create")[0].name, "cli")
         self.assertEqual(self.plan(mcp=False).candidates("create")[0].name, "cli")
         self.assertEqual(self.plan({"routes":{"create":"cli"}}).candidates("create"), (Method("cli"),))
-        self.assertEqual(self.plan(apply_write_policy({}, True)).candidates("ready"), (Method("mcp"),))
-        self.assertFalse(self.plan(apply_write_policy({}, True)).candidates("attach"))
+        self.assertEqual(self.plan({"github_writes":"mcp"}).candidates("ready"), (Method("mcp"),))
+        self.assertFalse(self.plan({"github_writes":"mcp"}).candidates("attach"))
         selected = self.plan({"exclude_methods":["gh-rest","cli","gh-graphql","mcp"]})
         self.assertFalse(any(x.name in ("cli","mcp","gh-rest","gh-graphql") for x in selected.candidates("metadata")))
         for path in self.root.rglob("*.json"):
@@ -53,6 +53,50 @@ class WorkflowTests(unittest.TestCase):
         gh = pr.GitHub(self.fake.repo, bridge=self.connection, **options)
         gh.planner = Planner(self.fixture.root, gh.host, gh.repo, gh.routes, mcp=True)
         return gh
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("shutil.which", return_value="/bin/gh")
+    def test_incomplete_readbacks_switch_only_the_reader_after_create(self, _):
+        from subprocess import CompletedProcess
+        gh = self.controller(routes={"refs": "mcp", "create": "mcp", "ready": "mcp"})
+        gh.planner.preferred.update(metadata="mcp", inventory="mcp")
+        exchange = self.connection.exchange
+        def intercept(tool, args, **context):
+            if 99 in self.fake.raw:
+                if tool.endswith("pull_request_read"):
+                    return {"content": [None]}
+                if tool.endswith("list_pull_requests"):
+                    return {"structuredContent": [{k:v for k,v in self.fake.raw[99].items() if k != "body"}]}
+            return exchange(tool, args, **context)
+        self.connection.exchange = intercept
+        def run(args, cwd=None, data=None):
+            self.assertEqual(args[0], "api")
+            value = self.connection.read(args[3].split("acme/tool/")[1], "--paginate" in args)
+            return CompletedProcess(args, 0, json.dumps(value), "")
+        gh.run = run
+        self.assertEqual(pr.publish_bundle(self.fixture.bundle, True, gh)["status"], "ready")
+        self.assertEqual([ctx["operation"] for _, _, ctx in self.connection.calls if ctx["write"]], ["create", "ready"])
+        self.assertEqual(self.controller().choices("inventory")[0].name, "cli")
+        self.assertEqual(self.controller().choices("metadata")[0].name, "cli")
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("shutil.which", return_value="/bin/gh")
+    def test_html_policy_denial_and_ambiguous_forbidden_stop_automatic_writes(self, _):
+        from subprocess import CompletedProcess
+        gh = self.controller(routes={"read": "mcp"})
+        for detail in ("HTTP 403: Forbidden", "HTTP 403: integration not permitted\n<html><body>Blocked by policy</body></html>"):
+            with self.subTest(detail=detail):
+                def run(args, cwd=None, data=None):
+                    if args[0] == "api":
+                        value = {"login": "fixture-writer"} if args[3] == "user" else self.connection.identity
+                        return CompletedProcess(args, 0, json.dumps(value), "")
+                    return CompletedProcess(args, 1, "", detail)
+                gh.run = run
+                with self.assertRaises(pr.Error) as error:
+                    pr.publish_bundle(self.fixture.bundle, True, gh)
+                self.assertEqual(error.exception.code, "mutation_rejected")
+                self.assertNotIn("Blocked by policy", json.dumps(error.exception.details))
+                self.assertFalse(any(ctx["write"] for _, _, ctx in self.connection.calls))
 
     @patch.dict("os.environ", {}, clear=True)
     @patch("shutil.which", return_value="/bin/gh")
@@ -239,7 +283,7 @@ class WorkflowTests(unittest.TestCase):
                 return {"structuredContent": {"list": {"artifacts": records}}}
             if tool.endswith("_artifact_write"):
                 calls.append("rejected")
-                return {"isError": True, "structuredContent": {"status": 403}}
+                return {"isError": True, "structuredContent": {"status": 403, "message": "Resource not accessible by integration"}}
             return exchange(tool, args, **context)
         self.connection.exchange = intercept
         def request(req, timeout):

@@ -95,14 +95,17 @@ class FeedbackTests(unittest.TestCase):
         self.assertTrue(authorize_pending(self.project, tool, args, call, "codex"))
         self.assertFalse(authorize_pending(self.project, tool, args, call, "codex"))
         codex = self.profile == "codex"
-        if tool.endswith("add_comment_to_issue"):
+        body = args["comment" if codex else "body"]
+        if tool in {"mcp__codex_apps__github_add_comment_to_issue", "mcp__github__add_issue_comment"}:
             kind = "comment"
-            self.assertEqual(args["pr_number" if codex else "issue_number"], 12)
+            self.assertEqual(tool, "mcp__codex_apps__github_add_comment_to_issue" if codex else "mcp__github__add_issue_comment")
+            self.assertEqual(args, {"repo_full_name": "team/project", "pr_number": 12, "comment": body} if codex else
+                             {"owner": "team", "repo": "project", "issue_number": 12, "body": body})
         else:
             kind = "inline"
-            self.assertTrue(tool.endswith("reply_to_review_comment" if codex else "add_reply_to_pull_request_comment"))
-            self.assertEqual(args["comment_id" if codex else "commentId"], 101)
-        body = args["comment" if codex else "body"]
+            self.assertEqual(tool, "mcp__codex_apps__github_reply_to_review_comment" if codex else "mcp__github__add_reply_to_pull_request_comment")
+            self.assertEqual(args, {"repo_full_name": "team/project", "pr_number": 12, "comment_id": 101, "comment": body} if codex else
+                             {"owner": "team", "repo": "project", "pullNumber": 12, "commentId": 101, "body": body})
         self.writes.append(kind)
         identity = 400 + len(self.writes)
         fragment = "discussion_r" if kind == "inline" else "issuecomment-"
@@ -110,8 +113,10 @@ class FeedbackTests(unittest.TestCase):
                                  "author": self.login, "in_reply_to_id": 101 if kind == "inline" else None})
         if self.lost and kind == "comment":
             respond(self.project, frame["id"], {"isError": True, "content": [{"type": "text", "text": "Connection lost"}]})
-        else:
+        elif codex:
             respond(self.project, frame["id"], {"structuredContent": {"id": identity}})
+        else:
+            respond(self.project, frame["id"], {"content": [{"type": "text", "text": json.dumps(self.items[kind][-1])}]})
 
     def invoke(self, *args, error=None):
         self.result = None
@@ -137,6 +142,15 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(feedback.main(), 2)
         self.assertIn("MCP", stderr.getvalue())
         self.assertEqual(self.writes, [])
+
+    def test_policy_changes_after_capture_preserve_preview_and_prevent_partial_writes(self):
+        self.capture()
+        for settings in ({"github_writes": "off"}, {"github_write_methods": {"reply": ["mcp"], "comment": []}}):
+            (self.folder / "config.json").write_text(json.dumps(settings))
+            args = [*self.answer, "--route", "read=mcp", "--route", "comment=mcp"]
+            self.assertEqual(self.invoke(*args)["status"], "preview")
+            self.invoke(*args, "--write", error="github_writes")
+            self.assertEqual(self.writes, [])
 
     def test_automatic_comment_retry_after_rejection_preserves_the_pinned_inline_writer(self):
         self.capture()
@@ -168,6 +182,10 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(attempted, ["cli"])
             attempted.clear()
             rejection = "HTTP 403"
+            self.invoke(*args, error="HTTP 403")
+            self.assertEqual(attempted, ["cli"])
+            attempted.clear()
+            rejection = "HTTP 403: Resource not accessible by integration"
             result = self.invoke(*args)
         self.assertEqual(result["hostBridge"]["nativeVerifiedWrites"], 0)
         self.assertEqual(self.writes, ["inline"])
@@ -246,6 +264,13 @@ class FeedbackTests(unittest.TestCase):
         result = self.invoke(*self.answer, "--write")
         self.assertEqual(self.writes, ["inline", "comment"])
         self.assertEqual([item["status"] for item in result["actions"]], ["already_posted", "already_posted"])
+
+    def test_github_posts_verified_thread_and_timeline_replies(self):
+        self.capture()
+        result = self.invoke(*self.answer, "--write")
+        self.assertEqual(self.writes, ["inline", "comment"])
+        self.assertEqual(result["hostBridge"]["nativeVerifiedWrites"], 2)
+        self.assertIn("#issuecomment-402", result["actions"][1]["url"])
 
     def test_codex_posts_verified_thread_and_timeline_replies(self):
         self.profile = "codex"
