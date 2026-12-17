@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from accounts import valid_login
+from routes import write_policy
 
 
 def digest(value):
@@ -29,7 +30,7 @@ def action_request(binding, target, action, head, stale=False):
         args.update({"pr_number" if codex else "pullNumber": target["number"],
                      "comment_id" if codex else "commentId": destination["id"], "comment" if codex else "body": action["body"]})
     elif kind == "comment":
-        tool = "add_comment_to_issue"
+        tool = "add_comment_to_issue" if codex else "add_issue_comment"
         args.update({"pr_number" if codex else "issue_number": target["number"], "comment" if codex else "body": action["body"]})
     elif kind == "reaction" and codex and destination["kind"] in {"comments", "inline"}:
         tool = "add_reaction_to_issue_comment" if destination["kind"] == "comments" else "add_reaction_to_pr_review_comment"
@@ -80,6 +81,8 @@ def valid(request):
     actions = [item for item in journal["actions"] if item["id"] == saved["action_id"]]
     if len(actions) != 1 or actions[0]["status"] != "sending" or journal["status"] != "sending":
         return False
+    if not write_policy(saved["project"]).allows(actions[0]["kind"], "mcp"):
+        return False
     attempt = actions[0].get("attempt")
     if attempt is None:
         saved_connection = journal.get("connection", connection)
@@ -90,5 +93,5 @@ def valid(request):
         return False
     tool, args = action_request(binding, result["snapshot"]["target"], actions[0], result["snapshot"]["pr"]["head"]["sha"], result.get("stale_exhausted", False))
     compiled = {"tool": tool, "arguments": args, "binding": binding}
-    return (request["operation"] == "review_action" and request["tool"] == tool and request["arguments"] == args
+    return (request["operation"] == "review_action" and request["tool"] == tool and digest(request["arguments"]) == digest(args)
             and ("request_digest" not in attempt or attempt["request_digest"] == digest(compiled)))

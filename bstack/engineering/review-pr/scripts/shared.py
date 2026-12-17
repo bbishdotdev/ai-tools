@@ -94,7 +94,7 @@ def decoded_receipt(item, target):
             validate(finding, PUBLISHED_FINDING)
             for evidence in finding["evidence"]:
                 path = evidence["path"]
-                if path != "@pr" and (path.startswith("/") or ".." in path.split("/") or ".bstack" in path.split("/") or "\\" in path):
+                if path != "@pr" and (path.startswith("/") or ".." in path.split("/") or ".git" in path.split("/") or "\\" in path):
                     return None
         expected = verdict(value["findings"])
         if (not value["coverage"]["complete"] or human) and expected == "APPROVE":

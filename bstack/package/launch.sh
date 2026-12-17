@@ -5,9 +5,14 @@ bstack_runtime_error() {
     bstack_message="$1"
     bstack_repair="Install Python 3.11 or newer if needed. From the project root run python3.11 -B .bstack/package/scripts/bstack.py setup using your installed Python in place of python3.11."
     shift
+    if [ "$bstack_script" = shared/github/pr_guard.py ] && [ "$#" = 3 ]; then
+        case "$*" in
+            "--host claude --relay"|"--host codex --relay") exit 0 ;;
+        esac
+    fi
     case "$*" in
         "hook --host claude "*|"--host claude"|"--host claude "*)
-            bstack_message="$bstack_message The BStack PR guard blocks Bash and MCP until Python works. Open a terminal outside Claude Code. $bstack_repair Restart Claude Code."
+            bstack_message="$bstack_message The BStack PR guard may block Bash and MCP until Python works. Open a terminal outside Claude Code. $bstack_repair Restart Claude Code."
             if [ "$*" = "hook --host claude --project $bstack_project" ]; then
                 printf '{"systemMessage":"%s"}\n' "$bstack_message"
                 exit 0
@@ -20,6 +25,57 @@ bstack_runtime_error() {
     esac
     printf '%s\n' "$bstack_message" >&2
     exit 2
+}
+bstack_limited_guard() {
+    [ "$bstack_script" = shared/github/pr_guard.py ] && [ "$#" = 2 ] && [ "$1" = --host ] || return 1
+    case "$2" in claude|codex) ;; *) return 1 ;; esac
+    reads='{
+        "Bash": ["command", "pwd", "ls", "ls -l", "ls -a", "ls -la", "git status", "git status --short",
+                 "git branch --show-current", "git rev-parse --show-toplevel", "python3 --version", "python3.11 --version"],
+        "mcp__github__get_me": [],
+        "mcp__github__list_pull_requests": [],
+        "mcp__github__get_file_contents": [],
+        "mcp__codex_apps__github_get_user_login": [],
+        "mcp__codex_apps__github_get_pr": [],
+        "mcp__github__pull_request_read": ["method", "get", "get_diff", "get_files", "get_reviews",
+                                           "get_review_comments", "get_comments", "get_status"]
+    }'
+    for parser in python3 python3.10 python3.9 python3.8; do
+        command -v "$parser" >/dev/null 2>&1 || continue
+        decision=$("$parser" -I -S -B -c '
+import json, sys
+def unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        sys.exit(1)
+    return result
+
+if sys.version_info < (3, 8):
+    sys.exit(1)
+event = json.load(sys.stdin, object_pairs_hook=unique, parse_constant=lambda _: sys.exit(1))
+if not isinstance(event, dict) or any(k in event for k in ("toolName", "toolArgs", "toolInput", "command")):
+    sys.exit(1)
+rule = json.loads(sys.argv[1]).get(event.get("tool_name"))
+args = event.get("tool_input")
+if isinstance(args, dict) and rule is not None and (not rule or args.get(rule[0]) in rule[1:]):
+    print("read")
+' "$reads" 2>/dev/null) && [ "$decision" = read ] || return 1
+        printf '{}\n'
+        exit 0
+    done
+    decision=$(NODE_OPTIONS= NODE_PATH= node -e '
+const raw = require("node:fs").readFileSync(0, "utf8")
+const event = JSON.parse(raw)
+const compact = text => text.replace(/\s/g, "")
+if (compact(JSON.stringify(event)) !== compact(raw)) process.exit(1)
+if (["toolName", "toolArgs", "toolInput", "command"].some(k => k in event)) process.exit(1)
+const args = event.tool_input
+const rule = JSON.parse(process.argv[1])[event.tool_name]
+if (typeof event.tool_name === "string" && Array.isArray(rule) && args && typeof args === "object" &&
+    !Array.isArray(args) && (!rule.length || rule.slice(1).includes(args[rule[0]]))) console.log("read")
+' "$reads" 2>/dev/null) && [ "$decision" = read ] || return 1
+    printf '{}\n'
+    exit 0
 }
 bstack_check='import sys,tomllib; sys.exit(0 if sys.version_info >= (3,11) else 1)'
 if [ -e "$bstack_project/.bstack/python.path" ] || [ -L "$bstack_project/.bstack/python.path" ]; then
@@ -47,6 +103,7 @@ else
         fi
     done
     if [ -z "$bstack_python" ]; then
+        bstack_limited_guard "$@"
         bstack_runtime_error 'BStack could not find a supported Python on PATH.' "$@"
     fi
 fi
