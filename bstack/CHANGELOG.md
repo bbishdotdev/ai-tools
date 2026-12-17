@@ -4,16 +4,11 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
-- PR review uses GPT-6.3 Astra at high effort by default for the Codex reviewer. The changed-path warning starts above 2,500. Projects can require a human for committed `.bstack/` changes.
-- Projects can turn GitHub writes off or limit each operation. Publication checks incomplete readbacks, stops on unclear access denials and reports local evidence when image delivery is unavailable.
-- The file bridge can collect MCP results through Claude Code and Codex hooks. Timeline replies use each connector’s own tool. Direct Python preparation with `-B` retains attribution.
-- Timestamp-only updates no longer invalidate other PR scans. Preparation can allow specific issue trackers to link ticket keys.
-- Basic diagnostics remain available with a fallback parser when Python 3.11+ is missing. Legacy Claude hook cleanup recognizes leftover generated scripts.
-
 ## Published releases
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.3.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.1) | 2026-12-17 | [Restrict GitHub writes and recover interrupted PRs](release-notes/4.3.1.md) |
 | [4.3.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.0) | 2026-12-17 | [Choose a GitHub method for each PR step and verify evidence](release-notes/4.3.0.md) |
 | [4.2.4](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.4) | 2026-12-16 | [Repair shared upgrades and respect project settings](release-notes/4.2.4.md) |
 | [4.2.3](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.3) | 2026-12-16 | [Preserve script permissions during folder installs](release-notes/4.2.3.md) |
