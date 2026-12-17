@@ -479,7 +479,6 @@ def publish_result(result, directory, github, write, reviewed=None, policy_base=
             event = None
         else:
             actions, event = plan_actions(result, user, github.supports_reaction)
-        github.require_actions(actions)
         journal = {"version": 1, "actor": user, "run_id": result["run_id"], "result_digest": result["digest"], "status": "planned", "event": event, "actions": actions, "connection": result["config"].get("github", {})}
     for item in journal["actions"]:
         if item["kind"] == "review" and item["status"] == "pending":
@@ -492,6 +491,7 @@ def publish_result(result, directory, github, write, reviewed=None, policy_base=
         return {**preview, "body": "\n\n".join(item["visible_body"] for item in journal["actions"] if item.get("visible_body")), "actions": [{key: value for key, value in item.items() if key not in {"body", "marker", "source", "receipt"}} for item in journal["actions"]],
                 "safety_hold": bool(result.get("safety_hold")),
                 "next_step": "This is only a preview. Publish the safety comment if authorized, then tell the requester to inspect it." if result.get("safety_hold") else None}
+    github.require_actions(item for item in journal["actions"] if item["status"] != "done")
     write_json(saved, journal)
     for item in journal["actions"]:
         if item["status"] == "done":

@@ -10,9 +10,9 @@ from accounts import rejected_value, valid_login
 from bridge import BridgeError
 from cli_output import command_failure
 from contracts import ReviewError, canonical
-from forge import MAX_BYTES, CLITransport, GraphQLTransport, MCPTransport, RESTTransport, TransportError, mcp_failure, mcp_value
+from forge import MAX_BYTES, CLITransport, GraphQLTransport, MCPTransport, RESTTransport, TransportError, mcp_failure, mcp_value, write_failure
 from pr_artifacts import ArtifactClient
-from routes import METHODS, Planner, Routes, alternate_allowed, method, settings_overrides
+from routes import METHODS, Planner, Routes, alternate_allowed, method, project_settings, settings_overrides
 from graphql import GraphQLError
 from host import CommandFailure, command
 from review_actions import action_request
@@ -51,7 +51,7 @@ def retryable_write(error):
 
 def connection_settings(value=None):
     value = {} if value is None else value
-    if not isinstance(value, dict) or set(value) - {"transport", "mcp_profile", "mcp_server", "bridge_timeout", "routes", "exclude_methods"}:
+    if not isinstance(value, dict) or set(value) - {"transport", "mcp_profile", "mcp_server", "bridge_timeout", "routes", "exclude_methods", "github_writes", "github_write_methods"}:
         raise ReviewError("github accepts transport, routes, exclude_methods, mcp_profile, mcp_server and bridge_timeout")
     result = {"transport": "cli", "mcp_profile": "github", "mcp_server": "github", "bridge_timeout": 180, **value}
     if result["transport"] not in METHODS or result["mcp_profile"] not in {"github", "codex"}:
@@ -186,6 +186,8 @@ def check_writer_revision(current, item, result):
 class ReviewGitHub:
     def __init__(self, target, connection=None, bridge=None, *, project=None):
         self.target = target
+        if project is not None:
+            connection = project_settings(project, connection, {})
         self.connection = connection_settings(connection)
         self.bridge = bridge
         self.routes = Routes.from_settings(self.connection)
@@ -212,7 +214,8 @@ class ReviewGitHub:
             raise ReviewError(f"GitHub method {selected.name} is excluded; select an allowed route for reconciliation")
         if selected not in self.clients:
             self.clients[selected] = ReviewGitHub(self.target, {"transport": selected.name, "mcp_profile": selected.profile,
-                                                              "mcp_server": selected.server, "exclude_methods": sorted(self.routes.excluded)}, self.bridge)
+                                                              "mcp_server": selected.server, "exclude_methods": sorted(self.routes.excluded),
+                                                              **self.routes.policy.record()}, self.bridge)
         return self.clients[selected]
 
     def choices(self, operation):
@@ -327,10 +330,9 @@ class ReviewGitHub:
         try:
             status, body = executor.request("POST" if data is not None else "GET", path, data, global_path)
             if status >= 300:
-                detail = f"HTTP {status}: {command_failure(body, '')}"
                 if data is not None and 400 <= status < 500 and status not in {408, 429}:
-                    raise WriteRejected(detail)
-                raise ReadUnavailable(detail)
+                    raise WriteRejected(f"HTTP {status}: {write_failure(body, '', status)}")
+                raise ReadUnavailable(f"HTTP {status}: {command_failure(body, '')}")
             return json.loads(body)
         except (TransportError, ValueError) as exc:
             check_read_failure(exc)
@@ -590,14 +592,17 @@ class ReviewGitHub:
         return {"checks": [{key: item.get(key) for key in ("name", "status", "conclusion", "details_url")} for item in checks],
                 "statuses": [{key: item.get(key) for key in ("context", "state", "description", "target_url")} for item in statuses]}
 
+    @staticmethod
+    def reaction_supported(route, kind):
+        return ((route.name not in {"rest", "gh-rest"} or kind != "reviews")
+                and (route.name != "mcp" or route.profile == "codex" and kind != "reviews"))
+
     def supports_reaction(self, kind):
-        return any((route.name not in {"rest", "gh-rest"} or kind != "reviews")
-                   and (route.name != "mcp" or route.profile == "codex" and kind != "reviews")
-                   for route in self.choices("reaction"))
+        return any(self.reaction_supported(route, kind) for route in self.choices("reaction"))
 
     def writers(self, item):
         routes = []
-        error = f"No permitted GitHub method supports {item['kind']}"
+        error = f"No permitted GitHub method supports {item['kind']}. Check github_writes and the available connections."
         for route in self.choices(item["kind"]):
             selected = self.connection_for(route)
             if route.name == "mcp":
@@ -606,7 +611,7 @@ class ReviewGitHub:
                 except (KeyError, ValueError) as exc:
                     error = str(exc)
                     continue
-            if item["kind"] == "reaction" and not selected.supports_reaction(item["destination"]["kind"]):
+            if item["kind"] == "reaction" and not self.reaction_supported(route, item["destination"]["kind"]):
                 continue
             routes.append(route)
         if not routes:
@@ -638,7 +643,10 @@ class ReviewGitHub:
 
     def reaction_present(self, item, user):
         if self.planner:
-            candidates = self.writers(item)
+            kind = item["destination"]["kind"]
+            candidates = [route for route in self.choices(kind) if self.reaction_supported(route, kind)]
+            if not candidates:
+                raise ReviewError("No permitted GitHub reader can confirm this reaction")
             attempt = item.get("attempt", {})
             candidates.sort(key=lambda route: route.name != attempt.get("method"))
             for route in candidates:
@@ -686,7 +694,10 @@ class ReviewGitHub:
                 raise ReviewError("GitHub returned incomplete reaction pagination")
 
     def submit_action(self, item, result, directory, route=None):
-        selected = self.connection_for(route) if route else self.for_operation(item["kind"], bound=True)
+        route = route or self.routes.for_operation(item["kind"])
+        if not self.routes.allows(item["kind"], route.name):
+            raise ReviewError(f"Project github_writes forbids {route.name} for {item['kind']}")
+        selected = self.connection_for(route)
         if selected is not self:
             selected.before_write = getattr(self, "before_write", None)
         response = selected._submit_action(item, result, directory)

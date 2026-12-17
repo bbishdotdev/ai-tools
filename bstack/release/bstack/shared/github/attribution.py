@@ -123,14 +123,16 @@ def literal_word(raw):
 
 def prepare_index(words, helper, cwd):
     match words:
-        case [python, script, "prepare", *_] if re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(python).name):
+        case [python, "-B", script, "prepare", *_] | [python, script, "prepare", *_]:
+            if not re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(python).name):
+                return None
             path = Path(script)
             if not path.is_absolute():
                 if cwd is None:
                     return None
                 path = cwd / path
             if path.resolve() == helper:
-                return 2
+                return 3 if words[1] == "-B" else 2
         case ["sh", launcher, project, "github/pr.py", "prepare", *_]:
             if project == "." and launcher == ".bstack/package/runtime/launch.sh":
                 root = cwd

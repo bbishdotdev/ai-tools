@@ -324,6 +324,9 @@ def respond(snapshot, responses, feedback, write=False, check_head=False):
     if write and snapshot["limits"]:
         raise FeedbackError("Capture complete feedback before replying. " + " ".join(snapshot["limits"]))
     if write:
+        for operation in {"reply" if action["kind"] == "inline" else "comment" for action in actions}:
+            if not feedback.planner.candidates(operation):
+                raise FeedbackError(f"No permitted method for {operation}. Check github_writes and the available connections.")
         if "actor" in feedback.routes.overrides:
             actor = feedback.actor()
             if actor.casefold() != snapshot["pr"]["author"].casefold():

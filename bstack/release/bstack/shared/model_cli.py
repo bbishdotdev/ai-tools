@@ -20,7 +20,7 @@ from wayfinder.core import DomainError, workspace_binding
 CLIENTS = {"codex": "codex", "claude": "claude", "cursor": "cursor-agent", "grok": "grok"}
 REVIEW_DEFAULTS = {
     "reviewer_a": {"cli": "claude", "model": "claude-opus-5-5", "effort": "medium"},
-    "reviewer_b": {"cli": "codex", "model": "gpt-6-astra", "effort": "medium"},
+    "reviewer_b": {"cli": "codex", "model": "gpt-6.3-astra", "effort": "high"},
     "adjudicator": {"cli": "claude", "model": "claude-opus-5-5", "effort": "high"},
 }
 READY = "BSTACK_MODEL_READY"
