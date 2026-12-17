@@ -166,6 +166,14 @@ for line in sys.stdin:
                 "--write", "--project", str(root), "--bridge-timeout", "4"]
         def publish(**extra):
             return subprocess.run(args, env={**env, **extra}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
+        with self.subTest("probe"):
+            probe = subprocess.run([*args[:3], "capabilities", "--repo", self.fake.repo, "--project", str(root), "--probe"],
+                                   env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
+            self.assertEqual(probe.returncode, 0, (probe.stdout, probe.stderr))
+            entries = {row["operation"]: row for row in json.loads(probe.stdout)["value"]["operations"]}
+            for operation in ("artifact", "artifact_read"):
+                self.assertEqual([item["method"] for item in entries[operation]["candidates"]], ["mcp"])
+                self.assertEqual(entries[operation]["probe"]["actor"], "fixture-writer")
         limited = publish(LIMITED="1")
         self.assertNotEqual(limited.returncode, 0)
         self.assertEqual(json.loads(limited.stdout)["error"]["code"], "unsupported_capability")
@@ -184,6 +192,21 @@ for line in sys.stdin:
         self.assertIn((bundle / "body.fallback.md").read_text().splitlines()[0], saved["body"])
         self.assertFalse(saved["draft"])
         self.assertEqual((root / "remote.writes").read_text().splitlines(), ["create_pull_request", "update_pull_request", "update_pull_request"])
+
+        (root / ".bstack/config.json").write_text("{}")
+        self.fake.raw[99] = {**saved, "draft": True}
+        def read(suffix, pages=False, global_path=False):
+            if suffix == "user":
+                return {"login": "fixture-writer"}
+            if suffix.startswith("commits/"):
+                return self.connection.identity
+            return self.connection.read(suffix, pages)
+        out = io.StringIO()
+        with patch.dict("os.environ", env, clear=True), contextlib.redirect_stdout(out), \
+                patch.object(pr.CLITransport, "read", side_effect=read), patch.object(pr.GitHub, "run", self.fake.run):
+            result = pr.main(["readiness", "ready", *args[4:], "--transport", "cli", "--route", "artifact_read=mcp"])
+        self.assertEqual(result, 0, out.getvalue())
+        self.assertFalse(self.fake.raw[99]["draft"])
 
     def test_automatic_promotion_requires_a_permitted_return_to_draft(self):
         gh = self.controller(transport="mcp")
@@ -321,11 +344,11 @@ for line in sys.stdin:
         f = self.fixture
         (f.root / "proof.png").write_bytes(PNG)
         (f.root / "report.md").write_text("Checked the updated screen.")
-        f.body_path.write_text("Updated view.\n\n<!-- bstack-visual:after -->\n")
+        f.body_path.write_text("Updated view for BUG-12 and BUG-13.\n\n<!-- bstack-visual:after -->\n")
         pr.write_json(f.root / "media.json", [{"id": "after", "alt": "New view", "file": "proof.png"}])
         folder = f.root / "with-images"
         pr.prepare_bundle(f.scan_path, f.review_path, "Updated view", f.body_path, folder,
-                          f.root / "media.json", artifact_path=f.root / "report.md")
+                          f.root / "media.json", artifact_path=f.root / "report.md", ticket_hosts=["tickets.example"])
         records, calls = [], []
         exchange = self.connection.exchange
         def intercept(tool, args, **context):
@@ -358,7 +381,12 @@ for line in sys.stdin:
             pr.publish_bundle(folder, True, gh)
         self.assertTrue(self.fake.raw[99]["draft"])
         self.assertTrue(pr.read_json(folder / "publication.json")["artifactPending"])
+        suffix = "\r\n[BUG-12]: https://tickets.example/browse/BUG-12?atlOrigin=abc-123\r\n"
+        inline = "[BUG-13](https://tickets.example/browse/BUG-13)"
+        linked = self.fake.raw[99]["body"].replace("BUG-13", inline) + suffix
         def change_evidence(tool, args, **context):
+            if tool.endswith("_artifact_read") and len(records) == 1:
+                self.fake.raw[99]["body"] = linked
             response = intercept(tool, args, **context)
             if tool.endswith("_update_pull_request") and "body" in args:
                 records[0]["commit_oid"] = "different"
@@ -372,11 +400,13 @@ for line in sys.stdin:
         result = pr.publish_bundle(folder, True, gh)
         self.assertEqual((result["status"], result["media"]), ("ready", "artifact"))
         body = self.fake.raw[99]["body"]
+        self.assertTrue(body.endswith(suffix))
+        self.assertIn(inline, body)
         self.assertNotIn("pending", body)
         self.assertIn("data:image/png;base64,", records[0]["body"])
         self.assertEqual(records[1]["body"], "Checked the updated screen.")
         for i in (1, 2):
-            self.assertIn(f"/pull/99/artifacts/{i}", body)
+            self.assertEqual(body.count(f"/pull/99/artifacts/{i}"), 1)
         self.assertTrue(pr.publish_bundle(folder, True, gh)["reused"])
         records[0]["commit_oid"] = "stale"
         with self.assertRaises(pr.TransportError):

@@ -154,6 +154,27 @@ class FeedbackTests(unittest.TestCase):
         self.assertIn("comment", json.loads(output.getvalue())["message"])
         self.assertFalse(any(call.args[0].startswith("add_") for call in calls.call_args_list))
 
+    def test_local_comment_requires_writer_lookups_before_a_cli_reply(self):
+        self.capture()
+        (self.folder / "config.json").write_text('{"github_write_methods":{"reply":["cli"],"comment":["mcp"]}}')
+        args = [str(SCRIPT), *self.answer, "--write", "--route", "reply=cli", "--route", "comment=mcp"]
+        pr = self.read({"arguments": {"method": "get", "pullNumber": 12}, "tool": "pull_request_read"})
+
+        def cli(args, **kwargs):
+            if "POST" in args:
+                self.writes.append(args)
+                raise CommandFailure("gh", 1, "HTTP 403 blocked by policy")
+            return json.dumps({"login": self.login} if args[-1] == "user" else pr)
+
+        for missing in ("get_me", "pull_request_read"):
+            with self.subTest(missing=missing), patch("mcp_stdio.StdioClient.supports", side_effect=lambda name: name != missing), \
+                    patch.dict(os.environ, {"BSTACK_GITHUB_MCP_STDIO": json.dumps([sys.executable])}), \
+                    patch.object(feedback.Feedback, "collect", return_value=feedback.read_json("snapshot.json")), \
+                    patch("reviews.command", side_effect=cli), patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(feedback.main(), 2)
+                self.assertEqual(self.writes, [])
+                self.assertIn(missing, json.loads(output.getvalue())["message"])
+
     def test_cli_feedback_stops_before_writing_under_an_mcp_only_policy(self):
         self.capture()
         stderr = io.StringIO()
