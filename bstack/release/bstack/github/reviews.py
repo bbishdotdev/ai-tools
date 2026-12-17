@@ -597,8 +597,15 @@ class ReviewGitHub:
         return ((route.name not in {"rest", "gh-rest"} or kind != "reviews")
                 and (route.name != "mcp" or route.profile == "codex" and kind != "reviews"))
 
+    def reaction_readers(self, kind):
+        readers = [route for route in self.choices(kind) if self.reaction_supported(route, kind)]
+        if readers or kind in self.routes.overrides or "read" in self.routes.overrides:
+            return readers
+        return [route for route in self.choices("reaction") if self.reaction_supported(route, kind)]
+
     def supports_reaction(self, kind):
-        return any(self.reaction_supported(route, kind) for route in self.choices("reaction"))
+        return (any(self.reaction_supported(route, kind) for route in self.choices("reaction"))
+                and (not self.planner or bool(self.reaction_readers(kind))))
 
     def writers(self, item):
         routes = []
@@ -643,8 +650,7 @@ class ReviewGitHub:
 
     def reaction_present(self, item, user):
         if self.planner:
-            kind = item["destination"]["kind"]
-            candidates = [route for route in self.choices(kind) if self.reaction_supported(route, kind)]
+            candidates = self.reaction_readers(item["destination"]["kind"])
             if not candidates:
                 raise ReviewError("No permitted GitHub reader can confirm this reaction")
             attempt = item.get("attempt", {})

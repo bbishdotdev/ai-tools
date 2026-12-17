@@ -71,7 +71,7 @@ Omit `--transport` and `--route` for normal use. The helper chooses independentl
 sh .bstack/package/runtime/launch.sh . github/pr.py capabilities --project "$PWD" --repo owner/repo --host github.com
 ```
 
-Check the shared write policy first. With `github-writes off`, finish at preview. With per-operation limits, use only the allowed methods. Do not substitute a host upload for a restricted writer. If delivery is unavailable, retain the bundle and show the local evidence paths from `localEvidence` privately. An enabled preview alone cannot supply a missing upload tool. Resume with approved verified links or an available permitted method.
+Check the shared write policy first. With `github-writes off`, finish at preview. With per-operation limits, use only the allowed methods. Separate host uploads require automatic writes with no restriction on `attach`. A restriction on another operation, such as `reaction`, leaves host uploads available. If delivery is unavailable, retain the bundle and show the local evidence paths from `localEvidence` privately. An enabled preview alone cannot supply a missing upload tool. Resume with approved verified links or an available permitted method.
 
 Use explicit overrides only for a real constraint. `--route OP=METHOD` pins a single operation. `--route read=METHOD` or `--read-transport METHOD` pins reads unless a more specific route applies. An explicit `--transport METHOD` disables automatic alternatives and sets the default for operations without overrides. CLI attachments use their own `attach` route. A project requiring MCP writes also restricts artifact writes. Keep reads independent where allowed.
 

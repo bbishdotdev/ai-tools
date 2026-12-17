@@ -224,7 +224,7 @@ sh .bstack/package/runtime/launch.sh . scripts/bstack.py github-writes status
 
 Use `github-writes off` for local preparation, reads and previews only. Use `github-writes mcp` to require MCP for every BStack GitHub write, including reviews, replies and artifacts. Reads stay independent. Neither setting permits a separate host upload. Credentials and hook trust stay local.
 
-For a narrower policy, `github-writes auto --allow create=rest,mcp --allow body=mcp --allow attach=off` limits creation and body edits and disables CLI attachments. Unlisted operations still use automatic selection. Each change replaces the previous policy. Plain `github-writes auto` clears all restrictions. A cached method or command-line override cannot relax the project policy. These rules apply to BStack helpers only.
+For a narrower policy, `github-writes auto --allow create=rest,mcp --allow body=mcp --allow attach=off` limits creation and body edits and disables attachments. Any limit on `attach` also blocks a separate host upload. Limits on unrelated operations leave uploads alone. Each change replaces the previous policy. Plain `github-writes auto` clears all restrictions. A cached method or command-line override cannot relax the project policy. These rules apply to BStack helpers only.
 
 ### PR images and supporting evidence
 

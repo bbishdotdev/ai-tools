@@ -117,7 +117,7 @@ class Routes:
 
     @property
     def host_upload_allowed(self):
-        return self.policy.mode == "auto" and not self.policy.allowed_by_operation
+        return self.policy.mode == "auto" and "attach" not in self.policy.allowed_by_operation
 
     def allows(self, operation, name):
         return name not in self.excluded and self.policy.allows(operation, name)
