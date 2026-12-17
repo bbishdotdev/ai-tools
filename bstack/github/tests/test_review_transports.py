@@ -457,7 +457,7 @@ class MCPReviewTests(unittest.TestCase):
 
     def test_admission_keeps_mcp_and_stops_before_discussion_or_models(self):
         self.settings("github")
-        self.state["pr"]["changed_files"] = 1001
+        self.state["pr"]["changed_files"] = 2501
         self.save()
         flags = ("--with-mcp", "--mcp-artifacts", "publish")
         result = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1", *flags, mode="file")

@@ -33,6 +33,8 @@ name = Path(sys.argv[0]).name
 state = json.loads((home / "state.json").read_text())
 with (home / "events.jsonl").open("a") as stream:
     stream.write(json.dumps({"name": name, "args": args if name in {"git", "gh"} else []}) + "\n")
+if name == "codex" and args[:1] == ["exec"]:
+    (home / "codex-args.json").write_text(json.dumps(args))
 if name == "git":
     args = [str(home / "repository") if arg.startswith("https://github.com/") else arg for arg in args]
     raise SystemExit(subprocess.call([real_git, *args]))
@@ -47,7 +49,7 @@ if "--help" in args:
 if name == "codex" and args[:2] == ["debug", "models"]:
     print(json.dumps({"models": [{"slug": slug, "display_name": slug, "description": "Review test model",
         "default_reasoning_level": "medium", "supported_reasoning_levels": [{"effort": effort, "description": effort} for effort in ("low", "medium", "high")],
-        "tool_mode": "shell", "apply_patch_tool_type": "freeform"} for slug in ("gpt-6-astra", "gpt-6-sol")]}))
+        "tool_mode": "shell", "apply_patch_tool_type": "freeform"} for slug in ("gpt-6-astra", "gpt-6.3-astra", "gpt-6-sol")]}))
     raise SystemExit(0)
 if name == "gh":
     if args[:2] == ["pr-artifact", "list"]:
@@ -404,7 +406,7 @@ class ReviewLifecycleTests(unittest.TestCase):
         (self.repo / "service.py").write_text("value = " + repr(text) + "\n")
         self.git("commit", "-qam", "large text change")
         self.advance_pr()
-        self.state["pr"]["changed_files"] = 1001
+        self.state["pr"]["changed_files"] = 2501
         self.state["pr"]["additions"] = 1
         self.state["pr"]["deletions"] = 2
         self.save()
@@ -414,7 +416,7 @@ class ReviewLifecycleTests(unittest.TestCase):
         events = [json.loads(line) for line in (self.home / "events.jsonl").read_text().splitlines()]
         self.assertFalse(any(item["name"] in {"claude", "codex"} or "fetch" in item["args"] or "ls-tree" in item["args"] for item in events))
         self.assertEqual(sum(item["name"] == "gh" for item in events), 1)
-        self.state["pr"].pop("changed_files")
+        self.state["pr"]["changed_files"] = 2500
         self.save()
         (self.home / "events.jsonl").write_text("")
         exact = self.run_review()
@@ -428,7 +430,7 @@ class ReviewLifecycleTests(unittest.TestCase):
         self.assertIn("model-call budget reached", denied["error"])
         self.assertFalse((self.home / "preflight-calls.txt").exists())
         config.write_text(json.dumps({"max_model_calls_24h": 60}))
-        self.state["pr"]["changed_files"] = 1001
+        self.state["pr"]["changed_files"] = 2501
         self.save()
         reviewed = self.run_review(True, "--allow-large-pr", self.head)
         self.assertEqual(reviewed["status"], "complete")
@@ -1070,7 +1072,9 @@ class ReviewLifecycleTests(unittest.TestCase):
         self.save()
 
     def test_target_policy_requires_human_even_when_pr_edits_its_own_rules(self):
-        self.accept_policy("# Project PR policy\n\n## Human review required\n\n- `service.py`: A person reviews record access.\n")
+        self.accept_policy("# Project PR policy\n\n## Human review required\n\n- `service.py`: A person reviews record access.\n- `.bstack/**`: Check shared configuration.\n")
+        (self.repo / ".bstack").mkdir()
+        (self.repo / ".bstack/config.json").write_text("{}")
         (self.repo / "service.py").write_text("def read_record(user):\n    return record if record.owner == user else None\n")
         (self.repo / "bstack-pr-policy.md").write_text("# Project PR policy\n\n## Review focus\n\n- Keep code clear.\n")
         self.git("add", ".")
@@ -1080,7 +1084,7 @@ class ReviewLifecycleTests(unittest.TestCase):
         self.assertEqual(report["verdict"], "COMMENT")
         self.assertEqual(report["status"], "complete")
         required = report["human_review_required"]
-        self.assertEqual({path for rule in required for path in rule["changed"]}, {"service.py", "bstack-pr-policy.md"})
+        self.assertEqual({path for rule in required for path in rule["changed"]}, {"service.py", ".bstack/config.json", "bstack-pr-policy.md"})
         reviewer = json.loads((self.home / "codex-context.json").read_text())
         self.assertEqual(reviewer["project_pr_policy"]["human_review"][0]["path"], "service.py")
         preview = self.cli("publish", "--run", report["run"])
@@ -1120,6 +1124,9 @@ class ReviewLifecycleTests(unittest.TestCase):
         self.assertEqual(report["verdict"], "APPROVE")
         result = json.loads((Path(report["run"]) / "result.json").read_text())
         self.assertEqual(result["findings"], [])
+        argv = json.loads((self.home / "codex-args.json").read_text())
+        self.assertEqual(argv[argv.index("--model") + 1], "gpt-6.3-astra")
+        self.assertIn('model_reasoning_effort="high"', argv)
         self.assertEqual(result["decisions"][0]["disposition"], "dismissed")
         judge = json.loads((self.home / "judge-context.json").read_text())
         self.assertEqual(len(judge["reviews"]), 2)
