@@ -135,6 +135,15 @@ class FeedbackTests(unittest.TestCase):
         Path("responses.json").write_text(json.dumps({"version": 1, "head": result["head"], "snapshot_id": result["snapshot_id"], "replies": replies}))
         return result
 
+    def test_private_write_restrictions_stop_before_preview_or_dispatch(self):
+        self.capture()
+        (self.folder / "review.json").write_text('{"github":{"github_writes":"off"}}')
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), patch.object(sys, "argv", [str(SCRIPT), *self.answer, "--write"]):
+            self.assertEqual(feedback.main(), 2)
+        self.assertIn(".bstack/config.json", stderr.getvalue())
+        self.assertEqual(self.writes, [])
+
     def test_cli_feedback_stops_before_writing_under_an_mcp_only_policy(self):
         self.capture()
         stderr = io.StringIO()

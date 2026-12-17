@@ -136,6 +136,17 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(any(context.get("write") for _, _, context in connection.calls))
         self.assertNotIn("mermaid", (fixture.bundle / "body.media.md").read_text())
 
+    def test_unembeddable_required_image_reports_the_local_file_before_create(self):
+        fixture, fake, connection, forge = self.required_image()
+        forge = pr.GitHub(fake.repo, transport="mcp", bridge=OfficialConnection(fake), exclude_methods=["cli"])
+        forge.mcp_artifacts = "publish"
+        for method in ("artifact", "auto"):
+            with self.subTest(method=method), self.assertRaises(pr.Error) as error:
+                pr.publish_bundle(fixture.bundle, True, forge, media_method=method)
+            self.assertEqual(error.exception.details["localEvidence"], [str(fixture.bundle / "assets/screen.svg")])
+            self.assertIn("PNG", str(error.exception))
+        self.assertFalse(fake.raw)
+
     def test_pinned_writes_offer_local_evidence_without_an_upload(self):
         from routes import Routes, project_settings
         fixture, fake, connection, forge = self.required_image()

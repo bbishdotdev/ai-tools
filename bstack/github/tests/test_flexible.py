@@ -1,4 +1,8 @@
+import contextlib
+import io
 import json
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -53,6 +57,71 @@ class WorkflowTests(unittest.TestCase):
         gh = pr.GitHub(self.fake.repo, bridge=self.connection, **options)
         gh.planner = Planner(self.fixture.root, gh.host, gh.repo, gh.routes, mcp=True)
         return gh
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("shutil.which", return_value="/bin/gh")
+    def test_reply_only_policy_keeps_publication_on_the_normal_channel(self, _):
+        (self.fixture.root / ".bstack/config.json").write_text('{"github_write_methods":{"reply":["mcp"]}}')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(pr, "publish_bundle", return_value={"status":"draft"}):
+            self.assertEqual(pr.main(["publish", "--bundle", str(self.fixture.bundle), "--project", str(self.fixture.root), "--write"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["value"]["status"], "draft")
+        self.assertFalse((self.fixture.root / ".bstack/publication/bridges").exists())
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("shutil.which", return_value="/bin/gh")
+    def test_advertised_mcp_can_write_first_while_cli_handles_reads(self, _):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(pr.GitHub, "supports", return_value=False):
+            self.assertEqual(pr.main(["capabilities", "--repo", self.fake.repo, "--with-mcp", "--project", str(self.fixture.root)]), 0)
+        choices = {row["operation"]:row["selected"]["method"] for row in json.loads(out.getvalue())["value"]["operations"]}
+        self.assertEqual([choices[key] for key in ("metadata", "create", "body", "ready")], ["cli", "mcp", "mcp", "mcp"])
+
+    def test_local_mcp_publishes_the_prepared_body_once_without_host_frames(self):
+        root = self.fixture.root
+        (root / ".bstack/config.json").write_text('{"github_writes":"mcp"}')
+        server = root / "server.py"
+        server.write_text("""
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from test_transports import OfficialConnection, FakeGitHub
+state = Path(__file__).with_name("remote.json")
+forge = FakeGitHub(json.loads(state.read_text()) if state.exists() else [])
+connection = OfficialConnection(forge)
+tools = ["get_commit", "get_me", "list_branches", "list_pull_requests", "create_pull_request", "pull_request_read", "update_pull_request"]
+for line in sys.stdin:
+    message = json.loads(line)
+    method = message["method"]
+    if method == "initialize":
+        result = {"protocolVersion":message["params"]["protocolVersion"],"capabilities":{"tools":{}}, "serverInfo":{"name":"fixture","version":"1"}}
+    elif method == "notifications/initialized":
+        continue
+    elif method == "tools/list":
+        result = {"tools":[{"name":tool, "inputSchema":{"type":"object"}} for tool in tools]}
+    elif method == "tools/call":
+        call = message["params"]
+        result = connection.exchange(call["name"],call["arguments"])
+        if call["name"] in ("create_pull_request", "update_pull_request"):
+            with state.with_suffix(".writes").open("a") as stream:
+                print(call["name"],file=stream)
+            state.write_text(json.dumps(list(forge.raw.values())))
+        if call["name"] == "list_pull_requests":
+            result["padding"] = "x" * 100000
+    print(json.dumps({"jsonrpc":"2.0", "id":message["id"],"result":result}), flush=True)
+""")
+        command = [sys.executable, "-B", str(server), str(Path(__file__).resolve().parent)]
+        env = {"BSTACK_GITHUB_MCP_STDIO":json.dumps(command), "PATH":""}
+        args = [sys.executable, "-B", pr.__file__, "publish", "--bundle", str(self.fixture.bundle),
+                "--write", "--project", str(root), "--bridge-timeout", "4"]
+        for _ in range(2):
+            run = subprocess.run(args, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
+            self.assertEqual(run.returncode, 0, (run.stdout, run.stderr))
+            self.assertEqual(json.loads(run.stdout)["value"]["status"], "ready")
+        saved, = json.loads((root / "remote.json").read_text())
+        self.assertEqual(saved["body"], (self.fixture.bundle / "body.fallback.md").read_text())
+        self.assertFalse(saved["draft"])
+        self.assertEqual((root / "remote.writes").read_text().splitlines(), ["create_pull_request", "update_pull_request"])
 
     def test_automatic_promotion_requires_a_permitted_return_to_draft(self):
         gh = self.controller(transport="mcp")

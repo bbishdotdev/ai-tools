@@ -117,6 +117,27 @@ class ReviewPublicationTests(unittest.TestCase):
         value["digest"] = digest(value)
         return value
 
+    def test_reaction_receipt_matches_the_same_node_across_readers(self):
+        self.source("reviews", 10)
+        feedback = [{"kind":"reviews", "id":10, "relation":"agree", "finding_ids":["F-one"], "body":"The finding holds.", "evidence":[]}]
+        result = self.result([self.finding], feedback)
+        class Mixed(FakeGitHub):
+            def submit_action(self, *args):
+                response = super().submit_action(*args)
+                return {**response, "id":31, "node_id":self.node}
+        for node in ("reactionnode10", "other"):
+            github = Mixed(self.snapshot)
+            github.node = node
+            directory = self.directory / node
+            directory.mkdir()
+            if node == "other":
+                with self.assertRaisesRegex(ReviewError, "uncertain"):
+                    publish_result(result, directory, github, True)
+            else:
+                self.assertEqual(publish_result(result, directory, github, True)["status"], "published")
+                self.assertEqual(publish_result(result, directory, github, True)["status"], "already_published")
+            self.assertEqual(github.writes, [("reaction", "node10")])
+
     def test_existing_blocker_agreement_reacts_without_repeating_status_and_retries_cleanly(self):
         self.source("reviews", 10)
         self.source("comments", 20)

@@ -202,6 +202,20 @@ class PRTests(unittest.TestCase):
         self.assertEqual(saved["comparison"]["files"][0], FILE)
         self.assertEqual(saved["scanId"], pr.validate_scan(saved)["scanId"])
 
+    def test_scan_presents_current_text_if_the_reviewed_revisions_still_match(self):
+        gh = FakeGitHub([raw_pr()])
+        original = gh.api
+        def update(suffix, pages=False):
+            if suffix == "pulls/7":
+                gh.raw[7].update(title="Revised scope", body="Check compatibility.")
+            return original(suffix, pages)
+        gh.api = update
+        result = self.scan(gh)
+        self.assertTrue(result["coverage"]["complete"])
+        saved = pr.read_json(self.scan_path)
+        for item in (saved["openPrs"][0], saved["pullRequests"][0]):
+            self.assertEqual((item["title"], item["body"]), ("Revised scope", "Check compatibility."))
+
     def test_large_scans_keep_verifiable_patch_data_in_the_bundle(self):
         gh = FakeGitHub([raw_pr(7), raw_pr(8)])
         gh.compare_files = [{**FILE, "patch": "@@ -1 +1 @@\n-old\n+" + ("long" * 3000)}]
@@ -594,6 +608,90 @@ class PRTests(unittest.TestCase):
         gh.raw[7]["title"] += " and an overlapping change"
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
+
+    def test_unrelated_text_changes_use_the_reviewed_diff_and_report_changed_context(self):
+        gh = FakeGitHub([raw_pr()])
+        gh.compare_files = [dict(FILE, filename="independent.py")]
+        self.prepare(gh, draft=True)
+        gh.raw[7]["body"] += " Revised instructions."
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        gh.raw[7]["title"] += " with tests"
+        result = pr.readiness(self.bundle, "ready", True, gh)
+        self.assertEqual(result["status"], "ready")
+        self.assertIn("#7", " ".join(result["limitations"]))
+        self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        gh.raw[7]["head"]["sha"] = "new-revision"
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
+
+    def test_text_change_still_blocks_related_renamed_or_incomplete_work(self):
+        for case in ("related", "rename", "incomplete"):
+            with self.subTest(case=case):
+                self.scan_path = self.root / f"{case}.json"
+                self.bundle = self.root / case
+                gh = FakeGitHub([raw_pr()])
+                gh.compare_files = [dict(FILE, filename="independent.py")]
+                if case == "rename":
+                    gh.compare_files[0].update(status="renamed", previous_filename="shared.py")
+                gh.missing_patch = case == "incomplete"
+                self.prepare(gh, disposition="related" if case == "related" else "clear")
+                gh.raw[7]["body"] += " Changed requirements."
+                self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+                self.assertEqual(gh.calls, [])
+
+    def test_appended_ticket_references_survive_attachment_readiness_and_refresh(self):
+        self.body_path.write_text("Fix BUG-23 and BUG-24.\n")
+        gh, _ = self.prepare(draft=True, media=True, ticket_hosts=["tickets.example"])
+        suffix = ("\n\n[BUG-23]: https://tickets.example/browse/BUG-23?atlOrigin=YXNkZA==\n"
+                  "[BUG-24]: https://tickets.example/browse/BUG-24\n")
+        def decorate(fake):
+            fake.raw[99]["body"] += suffix
+        gh.after_create = gh.after_edit = decorate
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        self.assertIn("user-attachments", gh.raw[99]["body"])
+        self.assertTrue(gh.raw[99]["body"].endswith(suffix))
+        self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
+        previous, self.bundle = self.bundle, self.root / "new"
+        self.scan_path = self.root / "second.json"
+        self.body_path.write_text("Update BUG-23 and BUG-24.\n")
+        self.prepare(gh, ticket_hosts=["tickets.example"])
+        self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "ready")
+        self.assertTrue(pr.refresh_bundle(self.bundle, previous, True, gh)["reused"])
+        self.assertEqual((self.bundle / "body.linked.md").read_text(), gh.raw[99]["body"])
+        gh.raw[99]["body"] = gh.raw[99]["body"].replace("YXNkZA==", "changed")
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "edit", "ready", "edit"])
+
+    def test_ticket_references_can_arrive_after_the_initial_readback(self):
+        self.body_path.write_text("Fix BUG-23.\n")
+        gh, _ = self.prepare(draft=True, ticket_hosts=["tickets.example"])
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        gh.raw[99]["body"] += "\n[BUG-23]: https://tickets.example/browse/BUG-23?atlOrigin=abc-123"
+        self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
+        self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        self.assertEqual((self.bundle / "body.linked.md").read_text(), gh.raw[99]["body"])
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
+
+    def test_appended_references_must_be_trusted_unambiguous_and_match_the_body(self):
+        self.body_path.write_text("Fix BUG-23.\n")
+        reference = "\n[BUG-23]: https://tickets.example/browse/BUG-23"
+        for index, suffix in enumerate((reference, reference.replace("example", "example.evil"),
+                                        reference.replace("23", "24"), reference[:-1] + "4",
+                                        reference + "?atlOrigin=value&x=1", reference + reference,
+                                        reference + "\nOther changes.")):
+            with self.subTest(suffix=suffix):
+                self.bundle = self.root / str(index)
+                self.scan_path = self.root / f"scan-{index}.json"
+                gh, _ = self.prepare(ticket_hosts=["tickets.example"] if index else [])
+                gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + suffix)
+                with self.assertRaises(pr.Error) as error:
+                    pr.publish_bundle(self.bundle, True, gh)
+                self.assertEqual(error.exception.code, "body_changed")
+                self.assertTrue(gh.raw[99]["draft"])
+                self.assertEqual(len(gh.calls), 1)
 
     def test_ticket_expansion_on_create_attachment_refresh_and_readiness(self):
         self.body_path.write_text("Fix BUG-23.\n")

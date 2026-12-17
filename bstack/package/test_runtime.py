@@ -314,13 +314,24 @@ class RuntimeTests(unittest.TestCase):
                 self.assertIn("Python 3.11", result.stderr)
 
         def verify_guard():
-            for command in ("pwd", "git status --short", "ls -la", "python3 --version"):
-                check({"tool_name": "Bash", "tool_input": {"command": command}}, True)
+            for command in ("pwd", "git status --short", "ls -la", "python3 --version", "git diff --stat", "git log --oneline -5",
+                            "make", "make -j4 test", "go test ./...", "go test -run TestExample ./...", "npm test",
+                            "npm run test:unit -- --coverage", "cargo test --workspace"):
+                with self.subTest(command=command):
+                    check({"tool_name": "Bash", "tool_input": {"command": command}}, True)
             check({"tool_name": "mcp__github__get_me", "tool_input": {}}, True)
             check({"tool_name": "mcp__github__pull_request_read", "tool_input": {"method": "get"}}, True)
-            for command in ("gh pr create", "pwd\ngh pr ready", "ls $(gh pr edit --body x)", "unknown"):
+            with self.subTest(tool="unrelated"):
+                check({"tool_name": "mcp__docs__search", "tool_input": {"query": "gh pr create"}}, True)
+            for command in ("gh pr create", "pwd\ngh pr ready", "ls $(gh pr edit --body x)", "unknown",
+                            "make test && gh pr create", "go test ./...; gh pr ready", "npm test `gh pr create`",
+                            "make --eval=anything", "go test -exec helper", "npm test\ngh pr edit", "git log --output=x",
+                            "git diff --ext-diff", "npm test --script-shell sh", "make \"a\nb\""):
                 check({"tool_name": "Bash", "tool_input": {"command": command}}, False)
-            check({"tool_name": "mcp__github__create_pull_request", "tool_input": {}}, False)
+            for tool in ("mcp__github__create_pull_request", "mcp__team__update_pull_request",
+                         "mcp__codex_apps__github_convert_pull_request_to_draft", "mcp__team__pull_request_artifact_write"):
+                check({"tool_name": tool, "tool_input": {}}, False)
+            check({"tool_name": "mcp__shell__run", "tool_input": {"command": "gh pr create"}}, False)
             check({"tool_name": "mcp__github__get_me", "toolName": "Bash", "tool_input": {"command": "gh pr ready"}}, False)
             check('{"tool_name":"Bash","tool_input":{"command":"gh pr ready","command":"pwd"}}', False)
             check('{"tool_name":"Bash"', False)
@@ -332,8 +343,14 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
         verify_guard()
+        if old_python:
+            (binaries / "python3").rename(binaries / "python3.9")
+        (binaries / "python3").write_text("#!/bin/sh\nexit 1\n")
+        (binaries / "python3").chmod(0o755)
+        with self.subTest(parser="versioned"):
+            check({"tool_name": "Bash", "tool_input": {"command": "pwd"}}, True)
         if node := shutil.which("node"):
-            (binaries / ("python3" if old_python else "python3.9")).unlink()
+            (binaries / "python3.9").unlink()
             (binaries / "node").symlink_to(node)
             env["NODE_OPTIONS"] = "--require=missing-module"
             verify_guard()

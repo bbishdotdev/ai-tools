@@ -112,7 +112,7 @@ class AttributionTests(unittest.TestCase):
         bundle = json.loads((self.root / "versioned/bundle.json").read_text())
         self.assertEqual(bundle["authorModel"], "selected-versioned-runtime")
 
-    def test_installed_launcher_attributes_only_literal_prepare_in_this_project(self):
+    def test_installed_launcher_attributes_prepare_only_in_this_project(self):
         project = self.root / "installed project"
         package = project / ".bstack/package"
         launcher = package / "runtime/launch.sh"
@@ -128,26 +128,42 @@ class AttributionTests(unittest.TestCase):
         relative = "sh .bstack/package/runtime/launch.sh . github/pr.py prepare"
         absolute = shlex.join(["sh", str(launcher), str(project), "github/pr.py", "prepare"])
         helper = package / "github/pr.py"
-        for other in (relative.replace("launch.sh", "other.sh"), relative.replace(" . ", ' "$PWD" '),
+        quoted = 'sh "$PWD/.bstack/package/runtime/launch.sh" "$PWD" github/pr.py prepare'
+        for other in (relative.replace("launch.sh", "other.sh"), relative.replace(" . ", ' "$PROJECT" '),
+                      quoted.replace("$PWD/", "$PWD/other/"), quoted.replace("$PWD/", "$PWD_SUFFIX/"),
+                      quoted.replace('"$PWD"', '"$(pwd)"'), quoted.replace('"$PWD"', '$PWD'),
+                      "cd elsewhere && " + quoted, 'PWD=/tmp; ' + quoted,
                       "cd elsewhere && " + relative, absolute.replace(str(launcher), "other.sh"),
                       relative.replace("github/pr.py", "other.py"), relative + ' --title "$TITLE"'):
             self.assertEqual(helper_positions(other, helper, project), [])
         self.assertEqual(helper_positions(relative, helper, self.root), [])
         with self.assertRaises(ExistingContext):
             helper_positions(relative + " --host-context=stale", helper, project)
-        for name, cwd, start in (("relative", project, relative), ("absolute", self.root, absolute)):
-            command = self.command(name, start)
-            payload = self.payload("codex", command)
-            payload.update(cwd=str(cwd), model="fixture-model")
-            result = subprocess.run([sys.executable, package / "shared/github/pr_guard.py", "--host", "codex"],
-                                    input=json.dumps(payload), capture_output=True, text=True, check=True)
-            updated = json.loads(result.stdout)["hookSpecificOutput"]["updatedInput"]["command"]
-            result = subprocess.run(updated, cwd=cwd, env={**os.environ, "PATH": str(binaries)}, shell=True,
-                                    capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            bundle = json.loads((self.root / name / "bundle.json").read_text())
-            self.assertEqual(bundle["authorModel"], "fixture-model")
-            self.assertEqual(bundle["title"], "Fix ; preserve shell")
+        forms = (
+            ("relative", project, relative),
+            ("absolute", self.root, absolute),
+            ("project", project, relative.replace(" . ", ' "$PWD" ')),
+            ("quoted", project, quoted),
+            ("braced", project, 'sh "${PWD}"/.bstack/package/runtime/launch.sh . github/pr.py prepare'),
+            ("dot", project, relative.replace("sh .bstack", "sh ./.bstack")),
+            ("newline", project, relative),
+        )
+        for name, cwd, start in forms:
+            with self.subTest(form=name):
+                host = "codex" if name in ("relative", "absolute") else "claude"
+                command = self.command(name, start) + ("\n" if name == "newline" else "")
+                payload = self.payload(host, command)
+                payload["cwd"] = str(cwd)
+                model = self.evidence(host, payload)
+                result = subprocess.run([sys.executable, package / "shared/github/pr_guard.py", "--host", host],
+                                        input=json.dumps(payload), capture_output=True, text=True, check=True)
+                updated = json.loads(result.stdout).get("hookSpecificOutput", {}).get("updatedInput", {}).get("command", command)
+                result = subprocess.run(updated, cwd=cwd, env={**os.environ, "PATH": str(binaries)}, shell=True,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                bundle = json.loads((self.root / name / "bundle.json").read_text())
+                self.assertEqual(bundle["authorModel"], model)
+                self.assertEqual(bundle["title"], "Fix ; preserve shell")
         self.assertFalse((project / ".bstack/python.path").exists())
         self.assertFalse(list(package.rglob("*.pyc")))
 
@@ -158,8 +174,13 @@ class AttributionTests(unittest.TestCase):
         self.assertIsNone(guard.attributed_input("claude", payload, command))
         payload["cwd"] = str(ROOT)
         self.evidence("claude", payload)
-        override = {**payload, "tool_input": {**payload["tool_input"], "workdir": str(self.root)}}
-        self.assertIsNone(guard.attributed_input("claude", override, command))
+        for override in ({"workdir": str(self.root)}, {"cwd": "."},
+                         {"workdir": str(ROOT), "working_directory": str(self.root)}):
+            changed = {**payload, "tool_input": {**payload["tool_input"], **override}}
+            self.assertIsNone(guard.attributed_input("claude", changed, command))
+        payload["tool_input"]["workdir"] = str(ROOT)
+        self.assertIsNotNone(guard.attributed_input("claude", payload, command))
+        del payload["tool_input"]["workdir"]
         self.assertEqual(helper_positions("cd elsewhere && " + command, guard.HELPER, ROOT), [])
         response = guard.attributed_input("claude", payload, command)
         rewritten = response["hookSpecificOutput"]["updatedInput"]["command"]
