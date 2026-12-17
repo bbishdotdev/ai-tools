@@ -143,7 +143,9 @@ def attributed_input(host, payload, command):
     if not isinstance(command, str) or host == "cursor" and payload.get("hook_event_name") != "preToolUse":
         return None
     detail = arguments(payload.get("tool_input", payload.get("toolInput", payload.get("toolArgs"))))
-    cwd = None if any(key in detail for key in ("workdir", "cwd", "working_directory")) else payload.get("cwd")
+    cwd = payload.get("cwd")
+    if any(key in detail and detail[key] != cwd for key in ("workdir", "cwd", "working_directory")):
+        cwd = None
     positions = helper_positions(command, HELPER, cwd)
     if not positions:
         return None

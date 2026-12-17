@@ -4,6 +4,10 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
+- Preserve approved tracker references through image uploads and retries. Report text edits on independently reviewed, disjoint PRs without requiring a new scan.
+- Send prepared GitHub requests directly to a configured local MCP server. Check reply tools before posting and show local evidence when delivery is unavailable.
+- Capture model attribution through the installed launcher with a quoted working directory. Allow common builds and tests during Python recovery while guarding PR writes.
+
 ## Published releases
 
 | Version | Date | Notes |

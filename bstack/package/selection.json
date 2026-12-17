@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "bstack",
-  "version": "4.3.1",
+  "version": "4.3.2",
   "skills": [
     "architect",
     "arena",
@@ -127,6 +127,7 @@
     "shared/github/accounts.py",
     "shared/github/pr_guard.py",
     "shared/github/bridge.py",
+    "shared/github/mcp_stdio.py",
     "shared/github/attribution.py",
     "shared/github/attribution_hosts.py",
     "workspace/cli.py",

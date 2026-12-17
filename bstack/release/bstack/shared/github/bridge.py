@@ -142,7 +142,7 @@ def valid_publication(request):
         body_file = directory / request["body_file"]
         if str(body_file.relative_to(directory)) not in request["bundle"]["files"]:
             return False
-        body = body_file.read_text()
+        body = body_file.read_bytes().decode("utf-8")
         body_hash = hashlib.sha256(json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         if state.get("lastMutation", {}).get("bodyHash") != body_hash:
             return False
@@ -307,9 +307,14 @@ def relay_result(project, tool, arguments, call_id, host, result):
         if isinstance(result, str):
             result = json.loads(result)
         if isinstance(result, list):
-            result = {"content": result}
-        if not isinstance(result, dict) or not {"content", "structuredContent", "isError"}.intersection(result):
+            rows = all(isinstance(row, dict) and "type" not in row and "error" not in row for row in result)
+            result = {"structuredContent" if rows else "content": result}
+        if not isinstance(result, dict) or not result:
             return
+        if not {"content", "structuredContent", "isError"}.intersection(result):
+            if "error" in result:
+                return
+            result = {"structuredContent": result}
         respond(project, request["id"], result, call_id, native_host=host)
     except (OSError, ValueError, KeyError, TypeError):
         return
@@ -348,8 +353,32 @@ def respond(project, identity, result, call_id=None, *, native_host=None):
                                "call_id": call_id, "result": result}, exclusive=True)
 
 
+def local_mcp(host, routes, args, operations, connection):
+    raw = os.environ.get("BSTACK_GITHUB_MCP_STDIO")
+    if (not raw or args.with_mcp or getattr(args, "media_method", None) == "host"
+            or "mcp" in routes.excluded or routes.default.profile != "github" or routes.default.server != "github"
+            or any(route.name == "mcp" and (route.profile, route.server) != ("github", "github")
+                   for route in routes.overrides.values())):
+        return None
+    required = routes.needs_bridge(operations)
+    if "transport" in connection and not required:
+        return None
+    if host.lower() != os.environ.get("BSTACK_GITHUB_MCP_HOST", "github.com").lower():
+        if required:
+            raise BridgeError("The local GitHub MCP server is configured for another host")
+        return None
+    try:
+        argv = json.loads(raw)
+    except ValueError:
+        argv = None
+    if (not isinstance(argv, list) or not argv or any(not isinstance(arg, str) or "\0" in arg for arg in argv)
+            or not Path(argv[0]).is_absolute()):
+        raise BridgeError("BSTACK_GITHUB_MCP_STDIO must be a JSON argument array starting with an absolute executable path")
+    return host, argv
+
+
 class HostBridge:
-    def __init__(self, project, timeout=180, stdin=None, stdout=None, mode="stdio"):
+    def __init__(self, project, timeout=180, stdin=None, stdout=None, mode="stdio", *, local=None):
         if mode not in ("stdio", "file"):
             raise BridgeError("Expected stdio or file bridge mode")
         self.mode = mode
@@ -361,6 +390,12 @@ class HostBridge:
         self.native_writes = 0
         self.workflow_writes = 0
         self.run_id = uuid.uuid4().hex
+        self.local = None
+        if local:
+            from mcp_stdio import StdioClient
+            self.local_host, argv = local
+            self.local = StdioClient(argv, timeout, MAX_BYTES)
+            return
         root = bridge_root(project)
         self.directory = root / self.run_id
         self.directory.mkdir(parents=True, mode=0o700)
@@ -376,6 +411,9 @@ class HostBridge:
             termios.tcsetattr(self.stdin.fileno(), termios.TCSANOW, settings)
 
     def close(self):
+        if self.local:
+            self.local.close()
+            return
         (self.directory / "pending.json").unlink(missing_ok=True)
         if self.lifetime is not None:
             os.close(self.lifetime)
@@ -412,12 +450,24 @@ class HostBridge:
     def exchange(self, tool, arguments, *, operation, write=False, bundle=None, body_file=None, binding=None, review=None):
         self.sequence += 1
         identity = f"{self.run_id}-{self.sequence}"
-        request_file = self.directory / f"request-{self.sequence}.json"
-        response_file = self.directory / f"response-{self.sequence}.json"
         request = {"version": 1, "id": identity, "pid": os.getpid(), "expires": time.time() + self.timeout,
                    "operation": operation, "tool": tool, "arguments": arguments, "write": write,
                    "bundle": review_actions.identity(review["directory"], review["action_id"], self.project) if review else bundle_identity(bundle, body_file), "reserved": None, "binding": binding,
                    "body_file": str(Path(body_file).resolve().relative_to(Path(bundle).resolve())) if body_file else None}
+        if self.local:
+            prefix = "mcp__github__"
+            if (not binding or binding.get("host") != self.local_host or binding.get("server") != "github"
+                    or binding.get("profile") != "github" or not tool.startswith(prefix)):
+                raise BridgeError("Unexpected binding for the local GitHub MCP server")
+            if write and (not valid_publication(request)
+                          or not review and not write_policy(self.project).allows(operation, "mcp")):
+                raise BridgeError("Local MCP write does not match the permitted publication")
+            result = self.local.call(tool[len(prefix):], arguments)
+            if write and not intact_identity(request["bundle"]):
+                raise BridgeError("Prepared publication changed during the local MCP call")
+            return result
+        request_file = self.directory / f"request-{self.sequence}.json"
+        response_file = self.directory / f"response-{self.sequence}.json"
         if review and not valid_publication(request):
             raise BridgeError("Review action does not match the intact assessment and sending journal")
         if self.mode == "file":
@@ -454,6 +504,9 @@ class HostBridge:
                 response_file.unlink(missing_ok=True)
 
     def finish(self, result):
+        if self.local:
+            self.frame(result)
+            return
         result = {**result, "hostBridge": {"nativeVerifiedWrites": self.native_writes,
                                             "workflowVerifiedWrites": self.workflow_writes}}
         path = self.directory / "result.json"

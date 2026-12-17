@@ -142,9 +142,11 @@ For project-specific priorities, invoke [configure-pr](shared/configure-pr/INSTR
 
 The [template](github/pull_request_template.md) and [Python helper](github/pr.py) ship here. Setup copies the template to `.github/pull_request_template.md` when the project has no PR template. That copy belongs to the project: edit it freely, and upgrades or uninstall will leave it alone. Existing templates in the root, `docs`, or `.github` take precedence. Setup reports every existing location and leaves those files untouched. To switch, compare the bundled template with the existing file, save the old contents, and replace the specific file you choose. For a multi-template directory, choose a file to replace or add BStack as a named option. Commit the chosen template to the default branch for GitHub to show it in the PR form. The helper supports pushed branches within the same GitHub repository through permitted CLI, REST, GraphQL and MCP operations. It prepares locally, checks freshness and the writer's target, and writes only with `publish --write` or `refresh --write`. Read the [publication guide](engineering/to-pr/references/publishing.md) for each route's requirements and limits.
 
+A configured [local GitHub MCP server](engineering/to-pr/references/host-bridge.md#use-an-approved-local-server) can send the prepared body and read full results without a manual handoff. With no saved preference, BStack tries an available advertised MCP writer first and keeps reads independent. A host-only connector still needs the agent to call its tools.
+
 ### Restrict GitHub writes
 
-By default BStack chooses a working method for each operation. If the repository restricts writes, check the policy **before the first publication after an upgrade**. Run the controller from the project root and commit the resulting `.bstack/config.json` with the installation. Existing restrictions survive upgrades.
+By default BStack chooses a working method for each operation. If the repository restricts writes, check the policy **before the first publication after an upgrade**. Run the controller from the project root and commit the resulting `.bstack/config.json` with the installation. Existing restrictions survive upgrades. Put write restrictions in the shared configuration. Review and reply commands reject misplaced restrictions in private `.bstack/review.json`.
 
 ```sh
 sh .bstack/package/runtime/launch.sh . scripts/bstack.py github-writes status

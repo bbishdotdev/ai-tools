@@ -260,11 +260,12 @@ def alternate_allowed(attempt):
 
 
 class Planner:
-    def __init__(self, project, host, repo, routes, *, automatic=True, mcp=False):
+    def __init__(self, project, host, repo, routes, *, automatic=True, mcp=False, prefer_mcp_writes=False):
         self.root = Path(project).resolve() / ".bstack" / "publication" / "routes"
         self.routes = routes
         self.automatic = automatic
         self.mcp = mcp
+        self.prefer_mcp_writes = prefer_mcp_writes
         self.host = host
         self.context = (host.lower(), repo.lower(), routes.default.profile, routes.default.server)
         self.trace = []
@@ -307,7 +308,8 @@ class Planner:
         default = self.routes.default
         hint = self._hint(operation)
         result = []
-        for name in dict.fromkeys((hint, default.name, "rest", "graphql", "mcp", "cli", "gh-graphql", "gh-rest")):
+        preferred = "mcp" if self.prefer_mcp_writes and operation in WRITES else None
+        for name in dict.fromkeys((hint, preferred, default.name, "rest", "graphql", "mcp", "cli", "gh-graphql", "gh-rest")):
             if not name or not self.routes.allows(operation, name):
                 continue
             if name in GH_METHODS and not shutil.which("gh"):
