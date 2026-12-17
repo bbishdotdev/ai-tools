@@ -24,9 +24,9 @@ class PolicyError(ValueError):
 def valid_path(value, glob=False):
     path = PurePosixPath(value)
     if (not value or len(value) > 240 or path.is_absolute() or "\\" in value or
-            any(part in ("", ".", "..", ".git", ".bstack") for part in value.split("/")) or
+            any(part in ("", ".", "..", ".git") for part in value.split("/")) or
             any(char in value for char in "[]{}!") or
-            (not glob and any(char in value for char in "*?"))):
+            (not glob and (".bstack" in path.parts or any(char in value for char in "*?")))):
         raise PolicyError(f"Invalid repository-relative {'glob' if glob else 'path'}: {value}")
     return value
 

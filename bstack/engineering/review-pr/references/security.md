@@ -10,6 +10,8 @@ The controller captures complete Git trees without running project hooks or code
 
 BStack asks each client for its read-only mode and turns off what a review does not need. Claude roles get `Read`, `Grep`, and `Glob` in `dontAsk` mode with hooks, memory, custom instructions, plugins, and MCP servers off; Claude Code denies reads outside the working directory. Codex roles run with `--sandbox read-only`, user config and project instructions ignored, and web search off. Codex has no read-only file tool, so its shell stays on; every other optional capability is turned off: connected apps, plugins, browser and computer use, subagents, hooks, memories, goals, image tools, and skill discovery. That sandbox blocks writes and network access. It does not stop Codex from running read-only commands, including code from the PR, or from reading any file your user can read, such as credential files in your home directory.
 
+Codex may expose a local progress message tool to GPT-6.3 Astra. The review controller captures the subprocess output privately and reads the structured answer file for the review. The native inventory check allows only a message string for that tool and rejects destination parameters.
+
 Each CLI starts with only its own provider's credentials in its environment; a Codex role does not receive Anthropic or Claude variables, and a Claude role does not receive OpenAI or Codex ones. Commands Codex runs get a minimal environment with no provider variables at all.
 
 A passing `doctor --live` shows that each role signs in, answers, and can read the snapshot. It does not show that reads outside the snapshot are blocked. For Codex they are not.

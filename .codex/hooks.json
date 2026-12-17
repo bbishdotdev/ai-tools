@@ -44,6 +44,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__.+$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/bstack/shared/github/pr_guard.py\" --host codex --relay",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

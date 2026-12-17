@@ -291,6 +291,53 @@ class RuntimeTests(unittest.TestCase):
             self.assertIn("outside", message)
             self.assertIn("bstack.py setup", message)
 
+    def test_shared_guard_limits_older_python_to_known_read_only_requests(self):
+        self.run_cli("install", "--hosts", "claude")
+        hooks = json.loads((self.project / ".claude/settings.json").read_text())["hooks"]
+        guard = hooks["PreToolUse"][0]["hooks"][0]["command"]
+        (self.project / ".bstack/python.path").unlink()
+        binaries = self.root / "shell"
+        binaries.mkdir()
+        (binaries / "sh").symlink_to(shutil.which("sh"))
+        old_python = shutil.which("python3.9")
+        (binaries / ("python3" if old_python else "python3.9")).symlink_to(old_python or sys.executable)
+        env = {"PATH": str(binaries), "CLAUDE_PROJECT_DIR": str(self.project)}
+
+        def check(payload, allowed):
+            result = subprocess.run(guard, shell=True, cwd=self.project, env=env, text=True,
+                                    input=payload if isinstance(payload, str) else json.dumps(payload), capture_output=True)
+            if allowed:
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {})
+            else:
+                self.assertEqual((result.returncode, result.stdout), (2, ""))
+                self.assertIn("Python 3.11", result.stderr)
+
+        def verify_guard():
+            for command in ("pwd", "git status --short", "ls -la", "python3 --version"):
+                check({"tool_name": "Bash", "tool_input": {"command": command}}, True)
+            check({"tool_name": "mcp__github__get_me", "tool_input": {}}, True)
+            check({"tool_name": "mcp__github__pull_request_read", "tool_input": {"method": "get"}}, True)
+            for command in ("gh pr create", "pwd\ngh pr ready", "ls $(gh pr edit --body x)", "unknown"):
+                check({"tool_name": "Bash", "tool_input": {"command": command}}, False)
+            check({"tool_name": "mcp__github__create_pull_request", "tool_input": {}}, False)
+            check({"tool_name": "mcp__github__get_me", "toolName": "Bash", "tool_input": {"command": "gh pr ready"}}, False)
+            check('{"tool_name":"Bash","tool_input":{"command":"gh pr ready","command":"pwd"}}', False)
+            check('{"tool_name":"Bash"', False)
+
+            check(json.dumps({"tool_name": "Bash", "tool_input": {"command": "pwd"}}, indent=4), True)
+            relay = hooks["PostToolUse"][0]["hooks"][0]["command"]
+            result = subprocess.run(relay, shell=True, cwd=self.project, env=env, text=True,
+                                    input='{"hook_event_name":"PostToolUse"}', capture_output=True)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+        verify_guard()
+        if node := shutil.which("node"):
+            (binaries / ("python3" if old_python else "python3.9")).unlink()
+            (binaries / "node").symlink_to(node)
+            env["NODE_OPTIONS"] = "--require=missing-module"
+            verify_guard()
+
     def test_claude_can_explain_runtime_repair_without_disabling_the_guard(self):
         self.run_cli("install", "--hosts", "claude")
         hooks = json.loads((self.project / ".claude/settings.json").read_text())["hooks"]
@@ -484,6 +531,10 @@ console.log("plugin callbacks passed")
         refused("upgrade")
         state.write_bytes(current)
         active_guard = self.write(".bstack/hooks/guard.sh", "exit 2")
+        preview = self.run_cli("cleanup-claude-hooks", cwd=self.project)
+        self.assertEqual(preview["events"], ["PreToolUse"])
+        self.assertIn("guard.sh", preview["blocked"])
+        self.assertEqual(preview["changes"], [])
         refused("upgrade")
         active_guard.unlink()
         shared = self.project / ".claude/settings.json"
@@ -494,6 +545,35 @@ console.log("plugin callbacks passed")
         self.assertEqual(self.run_cli("cleanup-claude-hooks", cwd=self.project)["events"], ["PreToolUse"])
         subprocess.run(["git", "-C", str(self.project), "add", "--force", ".claude/settings.local.json"], check=True)
         refused("tracked")
+
+    def test_cleanup_recognizes_inactive_generated_launchers_after_upgrade(self):
+        subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
+        self.run_cli("install", "--hosts", "claude")
+        package = self.project / ".bstack/package"
+        hooks = {}
+        for event, purpose, args in (
+            ("PreToolUse", "guard", [str(package / "shared/github/pr_guard.py"), "--host", "claude"]),
+            ("SessionStart", "reminder", [str(package / "scripts/bstack.py"), "hook", "--host", "claude",
+                                          "--project", str(self.project)]),
+        ):
+            path = f".bstack/hooks/{purpose}.sh"
+            self.write(path, "exec " + shlex.join(["/opt/python3", *args]) + ' "$@"\n')
+            command = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/' + path + '"'
+            entry = {"hooks": [{"type": "command", "command": command, "timeout": 5}]}
+            if event == "PreToolUse":
+                entry["matcher"] = "Bash"
+            hooks[event] = [entry]
+        local = self.write(".claude/settings.local.json", json.dumps({"hooks": hooks, "keep": True}))
+        before = self.files()
+        preview = self.run_cli("cleanup-claude-hooks", cwd=self.project)
+        self.assertEqual(self.files(), before)
+        self.assertEqual(preview["events"], ["PreToolUse", "SessionStart"])
+        result = self.run_cli("cleanup-claude-hooks", "--apply", cwd=self.project)
+        self.assertEqual(result["changes"], [".claude/settings.local.json"])
+        self.assertEqual(json.loads(local.read_text()), {"keep": True})
+        before[".claude/settings.local.json"] = ("file", local.read_bytes())
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
 
     def test_sharing_separates_installer_from_generated_skills(self):
         source = self.project / ".claude/skills/bstack"
@@ -898,11 +978,13 @@ console.log("plugin callbacks passed")
         installed = self.run_cli("install", "--auto", "off")
         self.assertFalse(installed["auto"])
         hooks = json.loads((self.project / ".codex/hooks.json").read_text())["hooks"]
-        self.assertEqual(set(hooks), {"PreToolUse"})
+        self.assertEqual(set(hooks), {"PreToolUse", "PostToolUse"})
         for tool in ("Bash", "mcp__github__create_pull_request", "mcp__github__update_pull_request",
                      "mcp__team-github__create_pull_request", "mcp__codex_apps__github_create_pull_request"):
             self.assertRegex(tool, hooks["PreToolUse"][0]["matcher"])
         self.assertIn("pr_guard.py", hooks["PreToolUse"][0]["hooks"][0]["command"])
+        self.assertIn("--relay", hooks["PostToolUse"][0]["hooks"][0]["command"])
+        self.assertNotRegex("Bash", hooks["PostToolUse"][0]["matcher"])
         self.assertIn("Engineering routing is manual", (self.project / ".bstack/instructions.md").read_text())
         self.assertFalse(self.run_cli("install")["auto"])
         self.assertTrue(self.run_cli("install", "--auto", "on")["auto"])
@@ -938,12 +1020,12 @@ console.log("plugin callbacks passed")
         self.run_cli("install", "--auto", "off")
         paths = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json",
                  "cursor": ".cursor/hooks.json", "grok": ".grok/hooks/bstack.json"}
-        expected_events = {"codex": "PreToolUse", "claude": "PreToolUse",
-                           "cursor": "beforeShellExecution", "grok": "PreToolUse"}
+        expected_events = {"codex": {"PreToolUse", "PostToolUse"}, "claude": {"PreToolUse", "PostToolUse"},
+                           "cursor": {"beforeShellExecution", "preToolUse"}, "grok": {"PreToolUse"}}
         for host, relative in paths.items():
             value = json.loads((self.project / relative).read_text())
-            self.assertEqual(set(value["hooks"]), {expected_events[host], "preToolUse"} if host == "cursor" else {expected_events[host]})
-            entry = value["hooks"][expected_events[host]][0]
+            self.assertEqual(set(value["hooks"]), expected_events[host])
+            entry = value["hooks"]["beforeShellExecution" if host == "cursor" else "PreToolUse"][0]
             command = entry["command"] if host == "cursor" else entry["hooks"][0]["command"]
             if host == "claude":
                 self.assertIn("${CLAUDE_PROJECT_DIR", command)
@@ -955,7 +1037,7 @@ console.log("plugin callbacks passed")
         self.run_cli("auto", "off")
         for host, relative in paths.items():
             value = json.loads((self.project / relative).read_text())
-            self.assertEqual(set(value["hooks"]), {expected_events[host], "preToolUse"} if host == "cursor" else {expected_events[host]})
+            self.assertEqual(set(value["hooks"]), expected_events[host])
 
     def test_verification_setting_defaults_ask_and_survives_upgrade(self):
         installed = self.run_cli("install")
@@ -1113,8 +1195,18 @@ console.log("plugin callbacks passed")
         self.run_cli("setup")
         self.assertEqual(self.run_cli("doctor")["github_writes"], "mcp")
         self.assertEqual(self.run_cli("github-writes", "mcp")["changes"], [])
+        self.run_cli("github-writes", "off")
+        self.assertEqual(self.run_cli("setup")["github_writes"], "off")
+        self.run_cli("github-writes", "auto", "--allow", "create=rest,mcp", "--allow", "attach=off")
+        restrictions = {"create": ["rest", "mcp"], "attach": []}
+        self.assertEqual(self.run_cli("setup")["github_write_methods"], restrictions)
+        for invalid in ("read=cli", "create=unknown", "body=", "creat=rest"):
+            self.run_cli("github-writes", "auto", "--allow", invalid, success=False)
+        self.assertEqual(self.run_cli("doctor")["github_write_methods"], restrictions)
         self.run_cli("github-writes", "auto")
-        self.assertEqual(self.run_cli("github-writes", "status")["github_writes"], "auto")
+        status = self.run_cli("github-writes", "status")
+        self.assertEqual(status["github_writes"], "auto")
+        self.assertEqual(status["github_write_methods"], {})
 
     def test_on_off_are_idempotent_and_unslop_survives(self):
         self.run_cli("setup")
@@ -1123,14 +1215,14 @@ console.log("plugin callbacks passed")
         self.assertIn("router/WORKFLOW.md", (self.project / ".bstack/instructions.md").read_text())
         self.assertNotIn("Engineering routing is manual", (self.project / ".bstack/instructions.md").read_text())
         codex = json.loads((self.project / ".codex/hooks.json").read_text())
-        self.assertEqual(set(codex["hooks"]), {"SessionStart", "UserPromptSubmit", "SubagentStart", "PreToolUse"})
+        self.assertEqual(set(codex["hooks"]), {"SessionStart", "UserPromptSubmit", "SubagentStart", "PreToolUse", "PostToolUse"})
         self.assertIn("hook --host codex", codex["hooks"]["SessionStart"][0]["hooks"][0]["command"])
         self.assertEqual(self.run_cli("doctor")["bindings"], "passed")
         self.run_cli("auto", "off")
         self.assertEqual(self.run_cli("auto", "off")["changes"], [])
         self.assertIn("unslop/SKILL.md", (self.project / ".bstack/instructions.md").read_text())
         self.assertNotIn("router/WORKFLOW.md", (self.project / ".bstack/instructions.md").read_text())
-        self.assertEqual(set(json.loads((self.project / ".codex/hooks.json").read_text())["hooks"]), {"PreToolUse"})
+        self.assertEqual(set(json.loads((self.project / ".codex/hooks.json").read_text())["hooks"]), {"PreToolUse", "PostToolUse"})
 
     def test_uninstall_preserves_existing_text_config_and_private_work(self):
         before_agents = "User instructions without final newline"

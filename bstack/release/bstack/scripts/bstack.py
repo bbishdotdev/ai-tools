@@ -286,7 +286,7 @@ def state_read(project):
         raise Conflict(f"Malformed bstack mode or host settings: {path}")
     if state.get("verification", "ask") not in VERIFICATION_MODES:
         raise Conflict(f"Malformed bstack verification setting: {path}")
-    if state.get("github_writes", "auto") not in ("auto", "mcp"):
+    if state.get("github_writes", "auto") not in ("auto", "mcp", "off"):
         raise Conflict(f"Malformed bstack github_writes setting: {path}")
     state.setdefault("verification", "ask")
     if state["schema"] == SCHEMA:
@@ -586,14 +586,40 @@ def local_claude_hooks(project, changes=None):
     return removed, warning if ".bstack/" in json.dumps(hooks) else None
 
 
+def legacy_hook_blocker(project, current, capsule, controller):
+    if not current or current["schema"] != SCHEMA or CLAUDE_LOCAL in current["managed"]:
+        return "Finish the BStack upgrade in this checkout before removing legacy hooks."
+    for name, args in (
+        ("guard.sh", [str(capsule / PR_GUARD), "--host", "claude"]),
+        ("reminder.sh", [str(capsule / controller), "hook", "--host", "claude", "--project", str(project)]),
+    ):
+        relative = ".bstack/hooks/" + name
+        path = project / relative
+        if relative in current["managed"] or path.parent.is_symlink():
+            return f"Check the BStack upgrade and review {path} manually before removing legacy hooks."
+        if not os.path.lexists(path):
+            continue
+        if not path.is_symlink() and path.is_file():
+            data = path.read_bytes()
+            if data == b"printf '{}\\n'\n":
+                continue
+            try:
+                _, executable, *_ = shlex.split(data.decode())
+            except ValueError:
+                executable = ""
+            expected = "exec " + shlex.join([executable, *args]) + ' "$@"\n'
+            if (Path(executable).is_absolute() and re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(executable).name)
+                    and data == expected.encode()):
+                continue
+        return f"Cannot verify {path} after the BStack upgrade. Review the launcher manually before removing legacy hooks."
+    return None
+
+
 def cleanup_claude_hooks(project, capsule, write):
     if project != Path.cwd().resolve() or capsule != project / PACKAGE:
         raise Conflict(f"Run cleanup-claude-hooks from {project} with its installed package.")
     with project_lock(project):
         current = state_read(project)
-        if (not current or current["schema"] != SCHEMA or CLAUDE_LOCAL in current["managed"]
-                or any(os.path.lexists(project / ".bstack/hooks" / name) for name in ("guard.sh", "reminder.sh"))):
-            raise Conflict("Finish the BStack upgrade in this checkout before removing legacy hooks.")
         if (project / ".claude").is_symlink():
             raise Conflict("Review the symlinked .claude directory manually.")
         manifest = package_check(capsule)
@@ -601,6 +627,11 @@ def cleanup_claude_hooks(project, capsule, write):
         events, warning = local_claude_hooks(project, changes)
         if warning:
             raise Conflict(warning + " Review the file manually.")
+        blocked = legacy_hook_blocker(project, current, capsule, manifest["entrypoints"]["controller"])
+        if blocked:
+            if write:
+                raise Conflict(blocked)
+            return {"project": str(project), "mode": "preview", "events": events, "changes": [], "blocked": blocked}
         if events:
             tracked = subprocess.run(["git", "-C", str(project), "ls-files", "--", CLAUDE_LOCAL], capture_output=True)
             if tracked.returncode or tracked.stdout:
@@ -1149,6 +1180,15 @@ def package_repairs(project, current, extras, in_place):
     return changes
 
 
+def github_write_policy(settings):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared/github"))
+    try:
+        from routes import WritePolicy
+        return WritePolicy.from_settings(settings).record()
+    finally:
+        sys.path.pop(0)
+
+
 def configure(project, capsule, action, hosts=None, mode=None, verification=None, installation=None, locked=False,
               executable=None, github_writes=None, manifest=None, repairs=None):
     with nullcontext() if locked else project_lock(project):
@@ -1182,8 +1222,7 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
                     desired.pop(ignore_key, None)
             state = {"schema": SCHEMA, "capsule": PACKAGE, "hosts": chosen_hosts, "auto": enabled,
                      "verification": verification_mode, "managed": desired, "installation": install_kind}
-            if (github_writes or (current or {}).get("github_writes")) == "mcp":
-                state["github_writes"] = "mcp"
+            state.update(github_write_policy(github_writes if github_writes is not None else current or {}))
         restored = missing_instruction_blocks(project, old, desired) if action == "setup" else []
         changes = reconcile(project, old, desired, restore_missing=restored, update_ignore_policy=action in ("setup", "uninstall"))
         if repairs:
@@ -1242,6 +1281,7 @@ def configure(project, capsule, action, hosts=None, mode=None, verification=None
         if state:
             result["python"] = executable
             result["github_writes"] = state.get("github_writes", "auto")
+            result["github_write_methods"] = state.get("github_write_methods", {})
             report_sharing(result, project, desired, state["hosts"])
         elif IGNORE_BEGIN in text_snapshot(snapshot(safe_path(project, ".gitignore", follow_leaf=True)), project / ".gitignore"):
             result["sharing"] = {"retained_ignore_policy": ".gitignore",
@@ -1399,12 +1439,14 @@ def status(project, capsule, check=False):
     result = {"installed": current is not None, "auto": current["auto"] if current else False,
               "verification": current["verification"] if current else "ask",
               "github_writes": (current or {}).get("github_writes", "auto"),
+              "github_write_methods": (current or {}).get("github_write_methods", {}),
               "project": str(project), "hosts": current["hosts"] if current else [],
               "package": current["capsule"] if current else str(capsule),
               **session_guidance(current["auto"] if current else False, current["hosts"] if current else [],
                                  codex_disabled=codex_hooks_disabled(project, current["hosts"]) if current else False)}
     if check:
         manifest = package_check(capsule)
+        github_write_policy(current or {})
         if current:
             if current["capsule"] != str(capsule):
                 raise Conflict("This command is from another package location; run the installed package command")
@@ -1506,7 +1548,9 @@ def main():
     auto = commands.add_parser("auto")
     auto.add_argument("mode", choices=("on", "off", "status"))
     writes = commands.add_parser("github-writes", help="Set the shared GitHub write policy without changing read routes")
-    writes.add_argument("mode", choices=("mcp", "auto", "status"))
+    writes.add_argument("mode", choices=("mcp", "auto", "off", "status"))
+    writes.add_argument("--allow", action="append", default=[], metavar="OP=METHOD,...",
+                        help="Replace write restrictions in auto mode. Repeat for each operation or use OP=off.")
     verification = commands.add_parser("verification")
     verification.add_argument("mode", choices=(*VERIFICATION_MODES, "status"))
     memory = commands.add_parser("memory", help="Set up or inspect optional user-wide memory")
@@ -1567,10 +1611,19 @@ def main():
                     result["models"] = {"status": "needs_setup", "reason": str(error), "live": args.live}
             else:
                 result["models"] = {"status": "needs_setup", "reason": "This package has no model CLI doctor; upgrade BStack.", "live": args.live}
+        elif args.command == "github-writes" and args.allow and args.mode != "auto":
+            raise Conflict("Use --allow with github-writes auto")
         elif args.mode == "status":
             result = status(project, capsule)
         elif args.command == "github-writes":
-            result = configure(project, capsule, args.command, github_writes=args.mode)
+            methods = {}
+            for limit in args.allow:
+                operation, separator, names = limit.partition("=")
+                if not separator or operation in methods:
+                    raise Conflict("Use --allow OP=METHOD,... once per operation")
+                methods[operation] = [] if names == "off" else names.split(",")
+            result = configure(project, capsule, args.command,
+                               github_writes={"github_writes": args.mode, "github_write_methods": methods})
         else:
             result = (configure(project, capsule, "auto", mode=args.mode == "on") if args.command == "auto"
                       else configure(project, capsule, "verification", verification=args.mode))

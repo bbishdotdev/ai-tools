@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,10 @@ import unittest
 
 
 BRIDGE = Path(__file__).resolve().parents[2] / "shared/github"
+
+
+sys.path.insert(0, str(BRIDGE))
+from bridge import HostBridge, authorize_pending, relay_result
 
 
 class BridgeTests(unittest.TestCase):
@@ -72,6 +77,26 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(child.wait(timeout=5), 0)
             child.stdin.close()
             child.stdout.close()
+
+    def test_overlapping_file_reads_return_to_the_reserved_native_calls(self):
+        with tempfile.TemporaryDirectory() as root, closing(HostBridge(root, timeout=2, mode="file")) as first, \
+                closing(HostBridge(root, timeout=2, mode="file")) as second:
+            tool = "mcp__github__get_me"
+
+            def finish_both(frame):
+                self.assertTrue(authorize_pending(root, tool, {}, "second", "claude", write=False))
+                relay_result(root, tool, {}, "second", "codex", {"structuredContent": {"login": "wrong"}})
+                self.assertFalse(Path(frame["response_file"]).exists())
+                for call in ("second", "first"):
+                    relay_result(root, tool, {}, call, "claude", {"structuredContent": {"login": call}})
+
+            def overlap(frame):
+                self.assertTrue(authorize_pending(root, tool, {}, "first", "claude", write=False))
+                result = second.exchange(tool, {}, operation="actor")
+                self.assertEqual(result["structuredContent"]["login"], "second")
+
+            first.frame, second.frame = overlap, finish_both
+            self.assertEqual(first.exchange(tool, {}, operation="actor")["structuredContent"]["login"], "first")
 
     def test_file_bridge_delivers_each_raw_result_once_with_closed_stdin(self):
         with tempfile.TemporaryDirectory() as root:

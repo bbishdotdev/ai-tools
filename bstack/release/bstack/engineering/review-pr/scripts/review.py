@@ -177,7 +177,7 @@ def workload(pr, config, changes=None, patch=None, context=None):
     if context is not None:
         value["context_bytes"] = len(canonical(context).encode())
     lines = sum(pr.get(key) or 0 for key in ("additions", "deletions"))
-    value["large"] = ((value["changed_files"] or 0) > 1000 or lines * 2 > MAX_DIFF_BYTES or
+    value["large"] = ((value["changed_files"] or 0) > 2_500 or lines * 2 > MAX_DIFF_BYTES or
                       value.get("diff_bytes", 0) > MAX_DIFF_BYTES or value.get("context_bytes", 0) > MAX_INPUT_BYTES)
     return value
 

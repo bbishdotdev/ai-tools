@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 import hashlib
 import json
@@ -60,10 +61,45 @@ def parse_routes(values=(), read_transport=None):
 
 
 @dataclass(frozen=True)
+class WritePolicy:
+    mode: str
+    allowed_by_operation: Mapping[str, tuple[str, ...]]
+
+    @classmethod
+    def from_settings(cls, settings):
+        mode = settings.get("github_writes", "auto")
+        allowed = settings.get("github_write_methods", {})
+        if mode not in ("auto", "mcp", "off"):
+            raise ValueError("Invalid github_writes. Use auto, mcp or off.")
+        if not isinstance(allowed, dict) or set(allowed) - WRITES:
+            raise ValueError("github_write_methods must map GitHub write operations to method lists")
+        if any(not isinstance(names, list) or any(name not in METHODS for name in names) for names in allowed.values()):
+            raise ValueError("Use lists of GitHub methods in github_write_methods. Supported methods are " + ", ".join(METHODS))
+        return cls(mode, MappingProxyType({key: tuple(dict.fromkeys(names)) for key, names in allowed.items()}))
+
+    def allows(self, operation, name):
+        if operation not in WRITES:
+            return operation in OPERATIONS
+        return (self.mode != "off" and (self.mode != "mcp" or name == "mcp")
+                and name in self.allowed_by_operation.get(operation, METHODS))
+
+    def requires_mcp(self, operation):
+        return (operation in WRITES and self.allows(operation, "mcp")
+                and (self.mode == "mcp" or self.allowed_by_operation.get(operation) == ("mcp",)))
+
+    def record(self):
+        result = {} if self.mode == "auto" else {"github_writes": self.mode}
+        if self.allowed_by_operation:
+            result["github_write_methods"] = {op: list(names) for op, names in self.allowed_by_operation.items()}
+        return result
+
+
+@dataclass(frozen=True)
 class Routes:
     default: Method
     overrides: object
     excluded: frozenset
+    policy: WritePolicy
 
     @classmethod
     def from_settings(cls, settings=None):
@@ -76,17 +112,32 @@ class Routes:
         if not isinstance(excluded, (list, tuple, set, frozenset)) or any(value not in METHODS for value in excluded):
             raise ValueError("exclude_methods must contain supported GitHub method names")
         return cls(method(settings.get("transport", "cli"), profile, server),
-                   MappingProxyType({operation: method(value, profile, server) for operation, value in supplied.items()}), frozenset(excluded))
+                   MappingProxyType({operation: method(value, profile, server) for operation, value in supplied.items()}),
+                   frozenset(excluded), WritePolicy.from_settings(settings))
 
-    def for_operation(self, operation):
+    @property
+    def host_upload_allowed(self):
+        return self.policy.mode == "auto" and "attach" not in self.policy.allowed_by_operation
+
+    def allows(self, operation, name):
+        return name not in self.excluded and self.policy.allows(operation, name)
+
+    def requested(self, operation):
         if operation not in OPERATIONS:
             raise ValueError(f"Unknown GitHub operation: {operation}")
         fallback = self.overrides.get("read", self.default) if operation in READS else self.default
         if operation == "attach" and "cli" not in self.excluded:
             fallback = Method("cli")
-        selected = self.overrides.get(operation, fallback)
+        if self.policy.requires_mcp(operation):
+            fallback = Method("mcp", self.default.profile, self.default.server)
+        return self.overrides.get(operation, fallback)
+
+    def for_operation(self, operation):
+        selected = self.requested(operation)
         if selected.name in self.excluded:
             raise ValueError(f"GitHub method {selected.name} is excluded for {operation}; select an allowed route")
+        if not self.policy.allows(operation, selected.name):
+            raise ValueError(f"Project github_writes forbids {selected.name} for {operation}")
         return selected
 
     def needs(self, names, operations=OPERATIONS):
@@ -126,7 +177,7 @@ def default_project():
     return Path.cwd()
 
 
-def mcp_writes_required(project):
+def write_policy(project):
     root = Path(project).resolve()
     for directory in (root, *root.parents):
         path = directory / ".bstack/config.json"
@@ -138,26 +189,24 @@ def mcp_writes_required(project):
             if (directory / ".git").exists():
                 break
             continue
-        if not isinstance(settings, dict) or settings.get("github_writes", "auto") not in ("auto", "mcp"):
-            raise ValueError(f"Invalid github_writes in {path}. Use auto or mcp.")
-        return settings.get("github_writes") == "mcp"
-    return False
+        if not isinstance(settings, dict):
+            raise ValueError(f"Invalid GitHub settings in {path}")
+        return WritePolicy.from_settings(settings)
+    return WritePolicy.from_settings({})
 
 
 def project_settings(project, settings, values):
-    return apply_write_policy(settings_overrides(settings, values), mcp_writes_required(project))
-
-
-def apply_write_policy(result, require_mcp):
-    if not require_mcp:
-        return result
-    routes = dict(result.get("routes", {}))
-    if "mcp" in result.get("exclude_methods", ()):
-        raise ValueError("Project github_writes requires MCP, but MCP is excluded")
-    for operation in sorted(WRITES):
-        if method(routes.setdefault(operation, "mcp")).name != "mcp":
-            raise ValueError(f"Project github_writes requires MCP for {operation}. Remove the conflicting route.")
-    result["routes"] = routes
+    result = settings_overrides(settings, values)
+    policy = write_policy(project)
+    result.pop("github_writes", None)
+    result.pop("github_write_methods", None)
+    result.update(policy.record())
+    if policy.mode == "mcp":
+        if "mcp" in result.get("exclude_methods", ()):
+            raise ValueError("Project github_writes requires MCP, but MCP is excluded")
+        for operation, route in result.get("routes", {}).items():
+            if operation in WRITES and method(route).name != "mcp":
+                raise ValueError(f"Project github_writes requires MCP for {operation}. Remove the conflicting route.")
     return result
 
 
@@ -190,16 +239,24 @@ def rejected_response(detail):
 
 
 def alternate_allowed(attempt):
-    if attempt.get("errorCode") in {"gh_missing", "credentials_unavailable", "unsupported_capability"}:
-        return True
-    diagnostic = attempt.get("diagnostic", "")
-    if re.search(r"(?i)rate.limit|abuse|policy|suspended|saml|sso|blocked by (?:your )?organization", diagnostic):
+    if "alternateAllowed" in attempt:
+        return attempt["alternateAllowed"] is True
+    diagnostic = attempt.get("diagnostic") or ""
+    if re.search(r"(?i)rate.limit|abuse|policy|suspended|saml|sso|blocked|access denied|<(!doctype|html|head|body)\b", diagnostic):
         return False
-    status = attempt.get("httpStatus")
-    if status is None:
-        match = re.search(r"(?i)\b(?:HTTP(?:/[12](?:\.\d)?)?|GitHub API error|unexpected status|non-200 OK status code|(?:POST|PUT|PATCH|DELETE) https://\S+)[ :]+([1-5]\d\d)\b", diagnostic)
-        status = int(match[1]) if match else None
-    return status in {401, 403}
+    codes = re.findall(r"(?i)\b(?:HTTP(?:/[12](?:\.\d)?)?|GitHub API error|unexpected status|non-200 OK status code|"
+                       r"(?:POST|PUT|PATCH|DELETE) https://\S+)[ :]+([1-5]\d\d)\b", diagnostic)
+    statuses = {int(code) for code in codes}
+    if attempt.get("httpStatus") is not None:
+        statuses.add(attempt["httpStatus"])
+    if len(statuses) > 1:
+        return False
+    status = next(iter(statuses), None)
+    if status == 403:
+        return bool(re.search(r"(?i)\b(?:integration not permitted|resource not accessible by integration)\b", diagnostic))
+    if status == 401:
+        return bool(re.search(r"(?i)\b(?:no credentials|bad credentials|requires authentication|not logged in)\b", diagnostic))
+    return status is None and attempt.get("errorCode") in {"gh_missing", "credentials_unavailable", "unsupported_capability"}
 
 
 class Planner:
@@ -242,14 +299,16 @@ class Planner:
         if operation not in OPERATIONS:
             raise ValueError(f"Unknown GitHub operation: {operation}")
         pinned = operation in self.routes.overrides or operation in READS and "read" in self.routes.overrides
-        if pinned or not self.automatic:
+        if pinned or not self.automatic or self.routes.policy.requires_mcp(operation):
+            if not self.routes.policy.allows(operation, self.routes.requested(operation).name):
+                return ()
             selected = self.routes.for_operation(operation)
             return (selected,) if supports_operation(operation, selected) else ()
         default = self.routes.default
         hint = self._hint(operation)
         result = []
         for name in dict.fromkeys((hint, default.name, "rest", "graphql", "mcp", "cli", "gh-graphql", "gh-rest")):
-            if not name or name in self.routes.excluded:
+            if not name or not self.routes.allows(operation, name):
                 continue
             if name in GH_METHODS and not shutil.which("gh"):
                 continue

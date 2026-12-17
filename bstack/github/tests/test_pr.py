@@ -156,7 +156,7 @@ class PRTests(unittest.TestCase):
     def scan(self, gh):
         return pr.scan_repository(gh, "main", "feature", self.scan_path)
 
-    def prepare(self, gh=None, disposition="clear", evidence=None, draft=False, media=False, skip_reviews=False):
+    def prepare(self, gh=None, disposition="clear", evidence=None, draft=False, media=False, skip_reviews=False, **options):
         gh = gh or FakeGitHub([raw_pr()])
         self.scan(gh)
         scan = pr.read_json(self.scan_path)
@@ -174,7 +174,7 @@ class PRTests(unittest.TestCase):
             pr.write_json(media_path, [{"id": "flow", "file": "image with spaces.svg", "alt": "Routing flow",
                                         "fallback": "```mermaid\nflowchart LR\n A --> B\n```"}])
         result = pr.prepare_bundle(self.scan_path, self.review_path, "Fix behavior $(do-not-run)", self.body_path,
-                                   self.bundle, media_path, draft)
+                                   self.bundle, media_path, draft, **options)
         return gh, result
 
     def mutations(self, gh, command):
@@ -587,6 +587,56 @@ class PRTests(unittest.TestCase):
         self.assertTrue(prepared["retainDraft"])
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
 
+    def test_timestamp_only_does_not_invalidate_overlap_or_retry(self):
+        gh, _ = self.prepare()
+        gh.raw[7]["updated_at"] = "2026-02-01T00:00:00Z"
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
+        gh.raw[7]["title"] += " and an overlapping change"
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+        self.assertEqual(len(self.mutations(gh, "create")), 1)
+
+    def test_ticket_expansion_on_create_attachment_refresh_and_readiness(self):
+        self.body_path.write_text("Fix BUG-23.\n")
+        gh, _ = self.prepare(draft=True, ticket_hosts=["tickets.example"], media=True)
+        def decorate(fake):
+            item = fake.raw[99]
+            item["body"] = item["body"].replace("Fix BUG-23.", "Fix [BUG-23](https://tickets.example/browse/BUG-23).")
+        gh.after_create = gh.after_edit = decorate
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
+        previous, self.bundle = self.bundle, self.root / "new"
+        self.scan_path = self.root / "second.json"
+        self.body_path.write_text("Fix BUG-23. Updated.\n")
+        self.prepare(gh, ticket_hosts=["tickets.example"])
+        self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "ready")
+        self.assertTrue(pr.refresh_bundle(self.bundle, previous, True, gh)["reused"])
+        self.assertIn("browse/BUG-23). Updated.", gh.raw[99]["body"])
+        self.assertEqual(pr.read_json(self.bundle / "publication.json")["lastBodyHash"], pr.digest(gh.raw[99]["body"]))
+        gh.raw[99]["body"] = (self.bundle / "body.fallback.md").read_text()
+        with self.assertRaises(pr.Error) as error:
+            pr.refresh_bundle(self.bundle, previous, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertEqual(len(self.mutations(gh, "create")), 1)
+        self.assertEqual(len(self.mutations(gh, "edit")), 2)
+
+    def test_ticket_readback_never_accepts_another_edit(self):
+        self.body_path.write_text("Fix BUG-23.\n")
+        for index, link in enumerate(("[BUG-23](https://tickets.example.evil/browse/BUG-23)",
+                                      "[BUG-23](https://tickets.example/browse/BUG-24)",
+                                      "[BUG-23](https://tickets.example/browse/BUG-23) plus changes")):
+            with self.subTest(link=link):
+                self.bundle = self.root / str(index)
+                self.scan_path = self.root / f"scan-{index}.json"
+                gh, _ = self.prepare(ticket_hosts=["tickets.example"])
+                gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"].replace("BUG-23", link))
+                for _ in range(2):
+                    with self.assertRaises(pr.Error) as error:
+                        pr.publish_bundle(self.bundle, True, gh)
+                    self.assertEqual(error.exception.code, "body_changed")
+                self.assertTrue(gh.raw[99]["draft"])
+                self.assertEqual(len(gh.calls), 1)
+
     def test_stale_target_prevents_any_mutation(self):
         gh, _ = self.prepare()
         gh.refs["head"]["sha"] = "new-head"
@@ -660,6 +710,65 @@ class PRTests(unittest.TestCase):
         self.assertNotIn("](assets/", gh.raw[99]["body"])
         edit = self.mutations(gh, "edit")[0]
         self.assertEqual(edit[edit.index("--attach") + 1], "assets/flow.svg")
+
+    def test_partial_create_stays_draft_if_attachments_become_unavailable(self):
+        gh, _ = self.prepare(media=True)
+        with mock.patch.object(gh, "supports", return_value=True), self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "upload_incomplete")
+        self.assertIn("](assets/flow.svg)", gh.raw[99]["body"])
+        gh.supports_attach = False
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "upload_uncertain")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertEqual(len(gh.calls), 1)
+        gh.raw[99]["body"] = gh.raw[99]["body"].replace("](assets/flow.svg)", "](https://github.com/user-attachments/assets/delayed)")
+        result = pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual((result["status"], result["media"]), ("ready", "attached_recovered"))
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
+
+    def test_partial_attachment_edit_recovers_only_the_observed_body_with_verified_links(self):
+        gh = self.prepare_two_visuals()
+        partial = (self.bundle / "body.media.md").read_text().replace(
+            "](assets/before.svg)", "](https://github.com/user-attachments/assets/before)")
+        gh.after_edit = lambda fake: fake.raw[99].update(body=partial)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "upload_incomplete")
+        gh.after_edit = None
+        bundle, _, _ = pr.load_bundle(self.bundle)
+        bindings = self.root / "bindings.json"
+        pr.write_json(bindings, [{"id": name, "sha256": bundle["files"][f"assets/{name}.svg"],
+                                  "url": f"https://github.com/user-attachments/assets/{name}",
+                                  "verification": "host-receipt", "receipt": "Confirmed upload"}
+                                 for name in ("before", "logic")])
+        gh.raw[99]["body"] = partial + "Human edit"
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh, media_method="existing", media_bindings=bindings)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertTrue(gh.raw[99]["draft"])
+        gh.raw[99]["body"] = partial
+        result = pr.publish_bundle(self.bundle, True, gh, media_method="existing", media_bindings=bindings)
+        self.assertEqual(result["status"], "ready")
+        self.assertNotIn("](assets/", gh.raw[99]["body"])
+        self.assertEqual(gh.raw[99]["body"].count("user-attachments/assets/"), 2)
+        self.assertEqual(sum("--attach" in args for args, _ in gh.calls), 1)
+
+    def test_unrecognized_attachment_readback_is_never_authority_for_a_refresh(self):
+        gh, _ = self.prepare(media=True)
+        gh.after_edit = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + "External edit")
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "upload_incomplete")
+        previous, self.bundle = self.bundle, self.root / "next"
+        self.scan_path = self.root / "next.json"
+        self.body_path.write_text("New content.\n")
+        self.prepare(gh)
+        with self.assertRaises(pr.Error) as error:
+            pr.refresh_bundle(self.bundle, previous, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
 
     def test_missing_attach_uses_complete_fallback(self):
         gh, _ = self.prepare(media=True)
@@ -1028,7 +1137,7 @@ class PRTests(unittest.TestCase):
                               self.root / "invalid", author_model="<script>alert(1)</script>")
         self.assertEqual(raised.exception.code, "invalid_model")
 
-    def test_two_visuals_attach_beside_their_explanations(self):
+    def prepare_two_visuals(self):
         self.body_path.write_text("## What changes and why\n\nChange.\n\n## Before and after\n\n<!-- bstack-visual:before -->\n\n## How it works and why\n\nReason.\n\n<!-- bstack-visual:logic -->\n")
         for name in ("before", "logic"):
             (self.root / f"{name}.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
@@ -1042,6 +1151,10 @@ class PRTests(unittest.TestCase):
         pr.write_json(self.review_path, {"version": 1, "scanId": scan["scanId"], "reviews": []})
         result = pr.prepare_bundle(self.scan_path, self.review_path, "New", self.body_path, self.bundle, media)
         self.assertEqual(result["media"], 2)
+        return gh
+
+    def test_two_visuals_attach_beside_their_explanations(self):
+        gh = self.prepare_two_visuals()
         expected = (self.bundle / "body.media.md").read_text()
         for name in ("before", "logic"):
             expected = expected.replace(f"](assets/{name}.svg)", f"](https://github.com/user-attachments/assets/{name})")

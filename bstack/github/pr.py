@@ -34,8 +34,8 @@ from bridge import READINESS_STAGES, BridgeError, HostBridge, can_promote
 from pr_artifacts import ArtifactClient, report
 from media import MediaError, resolve as resolve_media, validate_binding
 from forge import CLITransport, GraphQLTransport, MCPTransport, RESTTransport, TransportError, WriteResult, request_digest
-from routes import (METHODS, READS, WRITES, Planner, Routes, add_arguments, alternate_allowed, rejected_response, apply_write_policy, default_project,
-                    mcp_writes_required, settings_overrides)
+from routes import (METHODS, READS, WRITES, Planner, Routes, add_arguments, alternate_allowed, rejected_response, default_project,
+                    project_settings, settings_overrides)
 
 VERSION = 1
 MAX_PRS = 500
@@ -123,7 +123,9 @@ def metadata(pr):
 
 
 def fingerprint(prs, excluded=()):
-    return digest(sorted([item for item in prs if item["number"] not in excluded], key=lambda item: item["number"]))
+    inventory = [{key: value for key, value in item.items() if key != "updatedAt"}
+                 for item in prs if item["number"] not in excluded]
+    return digest(sorted(inventory, key=lambda item: item["number"]))
 
 
 def authenticated_login(client):
@@ -223,6 +225,8 @@ class GitHub:
                                   "files" if "/files" in suffix else "inventory" if suffix.split("?", 1)[0] == "pulls" else "metadata")
         def fetch(client):
             data = client.read(suffix, pages)
+            if not validate and re.fullmatch(r"pulls/[0-9]+", suffix):
+                self.checked_metadata(data)
             return validate(data) if validate else data
         try:
             return self.read_using(operation, fetch)
@@ -246,6 +250,8 @@ class GitHub:
         fail("unsupported_capability", f"No permitted writer available for {operation}")
 
     def bind(self, target, operation, selected):
+        if not self.routes.allows(operation, selected.name):
+            fail("unsupported_capability", f"Project policy excludes this writer for {operation}")
         self.current[operation] = selected
         writer = self.selected_client(operation)
         try:
@@ -264,9 +270,15 @@ class GitHub:
         except (TransportError, ValueError) as error:
             fail(getattr(error, "code", "writer_verification_failed"), str(error))
 
+    def can_attach(self, operation):
+        return self.routes.allows("attach", "cli") and self.routes.allows(operation, "cli")
+
     def execute(self, operation, fields, directory, before_write=None):
         try:
-            writer = self.selected_client("attach" if fields.get("attachments") and operation == "body" else operation)
+            route = "attach" if fields.get("attachments") and operation == "body" else operation
+            if fields.get("attachments") and not self.can_attach(operation):
+                fail("unsupported_capability", "Project policy excludes CLI attachments")
+            writer = self.selected_client(route)
             writer.before_write = before_write
             if isinstance(writer, GraphQLTransport):
                 writer.executor.before_write = before_write
@@ -276,6 +288,8 @@ class GitHub:
 
     def supports(self, operation):
         route = "attach" if operation == "attachments" else "create" if operation == "create_attachments" else operation
+        if operation in {"attachments", "create_attachments"} and not self.can_attach("body" if route == "attach" else "create"):
+            return False
         try:
             if self.planner:
                 if operation == "create_attachments":
@@ -290,7 +304,7 @@ class GitHub:
         except (Error, TransportError, ValueError):
             return False
 
-    def capabilities(self, probe=False, *, require_mcp=False):
+    def capabilities(self, probe=False):
         entries, actors = [], {}
         for operation in sorted(READS | WRITES):
             try:
@@ -306,8 +320,8 @@ class GitHub:
                 status, reason = "unverified", "Authentication and server capability have not been probed"
                 if name in self.routes.excluded:
                     status, reason = "unavailable", "Excluded by the selected execution preferences"
-                elif require_mcp and operation in WRITES and name != "mcp":
-                    status, reason = "unavailable", "Project github_writes requires MCP"
+                elif not self.routes.allows(operation, name):
+                    status, reason = "unavailable", "Excluded by the project github_writes policy"
                 elif operation in {"artifact", "artifact_read"} and (name in {"graphql", "gh-graphql"} or name == "mcp" and self.routes.default.profile != "github"):
                     status, reason = "unsupported", "No PR artifact binding for this method"
                 elif operation in {"artifact", "artifact_read"} and name == "mcp" and not self.mcp_artifacts:
@@ -347,28 +361,64 @@ class GitHub:
         if (not isinstance(value, dict) or not {"body", "draft", "head", "base", "updated_at"}.issubset(value)
                 or type(value["draft"]) is not bool or not isinstance(value["body"], (str, type(None)))
                 or type(value.get("number")) is not int or value["number"] < 1
-                or not isinstance(value.get("title"), str) or value.get("state") not in {"open", "closed"}
+                or not isinstance(value.get("title"), str) or value.get("state") not in ("open", "closed")
                 or not isinstance(value["updated_at"], str) or not value["updated_at"]
                 or any(not isinstance(value[role], dict) or any(not isinstance(value[role].get(key), str)
                        or not value[role][key] for key in ("ref", "sha")) for role in ("head", "base"))):
             fail("github_read_failed", "Publication requires complete PR body, revision, draft and timestamp metadata")
-        base = value["base"].get("repo")
-        actual = base.get("full_name") if isinstance(base, dict) else None
-        if not isinstance(actual, str) or actual.casefold() != self.repo.casefold():
+        for role in ("base", "head"):
+            repo = value[role].get("repo")
+            if role == "head" and "repo" in value[role] and repo is None:
+                continue
+            if not isinstance(repo, dict) or not isinstance(repo.get("full_name"), str) or not repo["full_name"]:
+                fail("github_read_failed", "Publication needs complete PR repository metadata")
+        actual = value["base"]["repo"]["full_name"]
+        if actual.casefold() != self.repo.casefold():
             fail("target_changed", "PR base repository differs from the selected repository. " + rejected_value("base", actual))
         expected = f"https://{self.host}/{self.repo}/pull/{value['number']}"
         url = value.get("html_url")
-        if not isinstance(url, str) or url.rstrip("/").casefold() != expected.casefold():
+        if not isinstance(url, str) or not url:
+            fail("github_read_failed", "Missing PR URL")
+        if url.rstrip("/").casefold() != expected.casefold():
             fail("wrong_host", f"The PR URL does not match {expected}")
         return metadata(value)
 
     def pulls(self):
-        return self.api("pulls?state=open&per_page=100", pages=True, validate=self.checked_pulls)
+        partial = None
+        def inventory(pages):
+            nonlocal partial
+            missing = []
+            prs = self.checked_pulls(pages, missing)
+            if missing:
+                if partial is None:
+                    partial = prs, missing
+                fail("github_read_failed", "Open PR inventory omitted PR bodies")
+            return prs
+        try:
+            return self.api("pulls?state=open&per_page=100", pages=True, validate=inventory)
+        except Error as exc:
+            if partial is None or exc.code not in RECOVERABLE:
+                raise
+        prs, missing = partial
+        for listed in missing:
+            detail = self.pr(listed["number"])
+            listed["body"] = detail["body"]
+            if fingerprint([listed]) != fingerprint([detail]):
+                fail("github_read_failed", "Open PR metadata changed while retrieving a missing body")
+        return prs
 
-    def checked_pulls(self, pages):
+    def checked_pulls(self, pages, missing):
         if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
             fail("github_read_failed", "Expected paginated open pull requests")
-        prs = [self.checked_metadata(pr) for page in pages for pr in page]
+        prs = []
+        for page in pages:
+            for item in page:
+                if isinstance(item, dict) and "body" not in item:
+                    listed = self.checked_metadata({**item, "body": None})
+                    missing.append(listed)
+                    prs.append(listed)
+                else:
+                    prs.append(self.checked_metadata(item))
         if any(pr["state"] != "open" for pr in prs):
             fail("github_read_failed", "Open PR inventory included closed work. Rescan before publication")
         if len({pr["number"] for pr in prs}) != len(prs):
@@ -524,7 +574,7 @@ def scan_repository(gh, base, head, out, project=None, source="auto", repository
             continue
         try:
             raw = gh.api(f"pulls/{pr['number']}")
-            if metadata(raw) != pr:
+            if fingerprint([metadata(raw)]) != fingerprint([pr]):
                 issues.append(f"PR #{pr['number']} metadata changed during the scan")
             pages = gh.api(f"pulls/{pr['number']}/files?per_page=100", pages=True)
             if not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):
@@ -543,7 +593,7 @@ def scan_repository(gh, base, head, out, project=None, source="auto", repository
     compared = perf_counter()
     try:
         last = snapshot(gh, base, head)
-        if last != first:
+        if last["target"] != first["target"] or fingerprint(last["openPrs"]) != fingerprint(first["openPrs"]):
             issues.append("Branches or open PR metadata changed during the scan; rescan before publication")
     except Error as exc:
         issues.append("Final scan consistency check failed: " + str(exc))
@@ -790,7 +840,11 @@ def model_signature(model, evidence=None):
     return f"<sub><i>🤖 BStack PR · Prepared with {model}{qualifier}</i></sub>"
 
 
-def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=None, draft=False, length_exception=None, author_model=None, host_context=None, artifact_path=None):
+def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=None, draft=False, length_exception=None, author_model=None, host_context=None, artifact_path=None, ticket_hosts=()):
+    if any(not isinstance(host, str) or len(host) > 253 or not re.fullmatch(
+            r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*", host)
+            for host in ticket_hosts):
+        fail("validation", "Use a trusted hostname without a scheme or path for --ticket-host")
     scan = validate_scan(read_json(scan_path))
     review = read_json(review_path)
     assessment = review_scan(scan, review)
@@ -895,7 +949,7 @@ def prepare_bundle(scan_path, review_path, title, body_path, out, media_path=Non
               "base": scan["base"], "head": scan["head"], "scanId": scan["scanId"], "title": title,
               "marker": marker, "requestedDraft": draft, "retainDraft": draft or bool(assessment["findings"]) or not assessment["complete"],
               "assessment": assessment, "bodyWords": words, "lengthException": length_exception,
-              "authorModel": attribution.model, "attribution": attribution.record(),
+              "authorModel": attribution.model, "attribution": attribution.record(), "ticketHosts": list(ticket_hosts),
               "files": {str(path.relative_to(directory)): hashlib.sha256(path.read_bytes()).hexdigest()
                                                     for path in directory.rglob("*") if path.is_file()}}
     write_json(directory / "bundle.json", bundle, True)
@@ -942,13 +996,41 @@ def owned(pr, bundle):
             (pr["base"]["repo"] or "").casefold() == bundle["repo"].casefold())
 
 
+def body_pattern(expected, bundle):
+    hosts = bundle.get("ticketHosts")
+    if not hosts:
+        return re.escape(expected)
+    allowed = "|".join(map(re.escape, hosts))
+    parts, offset = [], 0
+    for match in re.finditer(r"(?<![^\s(])([A-Z][A-Z0-9_]*-[0-9]+)(?=[\s.,;:!?)]|$)", expected):
+        key = re.escape(match[1])
+        parts.extend((re.escape(expected[offset:match.start()]), rf"(?:{key}|\[{key}\]\(https://(?:{allowed})/browse/{key}\))"))
+        offset = match.end()
+    return "".join(parts) + re.escape(expected[offset:])
+
+
 def publication_body(directory, state):
+    path = directory / "body.fallback.md"
     if state.get("resolvedBodyHash"):
         path = directory / "body.resolved.md"
         if not path.is_file() or digest(path.read_text()) != state["resolvedBodyHash"]:
             fail("invalid_media", "Resolved asset body changed; inspect the saved publication")
-        return path
-    return directory / "body.fallback.md"
+    if "linkedFrom" in state and state["linkedFrom"] == digest(path.read_text()):
+        path = directory / "body.linked.md"
+        if not path.is_file() or digest(path.read_text()) != state["linkedBodyHash"]:
+            fail("body_changed", "Saved ticket links changed; inspect the saved publication")
+    return path
+
+
+def verified_body(directory, bundle, state, path, actual):
+    expected = path.read_text()
+    if actual == expected:
+        return True
+    if not bundle.get("ticketHosts") or not re.fullmatch(body_pattern(expected, bundle), actual):
+        return False
+    write_file(directory / "body.linked.md", actual)
+    state.update(linkedFrom=digest(expected), linkedBodyHash=digest(actual))
+    return True
 
 
 def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge, actual_body=None, gh=None):
@@ -960,6 +1042,9 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
         method = "artifact"
     if method == "auto" and (state.get("mediaDone") or state.get("mediaAttempted")):
         method = state.get("mediaMethod", method)
+    if method == "host" and not bindings_path and state.get("mediaDone") and state.get("resolvedBodyHash"):
+        publication_body(directory, state)
+        return
     if required and method == "fallback":
         fail("attachment_capability_unavailable", "Required images need an upload or verified existing URL; no fallback was prepared")
     if method in {"auto", "cli"} and not state.get("mediaDone") and not state.get("mediaAttempted"):
@@ -974,18 +1059,19 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
                 if exc.code != "unsupported_capability" or required and not inline:
                     raise
         if not inline and method != "artifact" and (required or method == "cli"):
-            fail("attachment_capability_unavailable", ARTIFACT_HELP)
+            fail("attachment_capability_unavailable", ARTIFACT_HELP, localEvidence=[str(directory / item["file"]) for item in media])
     if method == "artifact" and not state.get("artifactPending") and not state.get("artifacts"):
         report(directory, bundle, read_json(directory / "scan.json")["target"]["head"]["sha"])
         if not next(artifact_options(gh, None, "embedded_html"), None):
-            fail("attachment_capability_unavailable", ARTIFACT_HELP)
+            fail("attachment_capability_unavailable", ARTIFACT_HELP, localEvidence=[str(directory / item["file"]) for item in media])
     if state.get("artifactPending") and method != state.get("mediaMethod"):
         fail("artifact_uncertain", "Resume the outstanding artifact upload before changing delivery")
     state["mediaHosts"] = list(hosts)
     if state.get("mediaMethod") and state["mediaMethod"] != method:
         rejected = not state.get("assetPending") and state.get("lastMutation", {}).get("disposition") == "rejected"
         resolving = method == "existing" and bindings_path is not None
-        verified_fallback = method == "fallback" and actual_body == (directory / "body.fallback.md").read_text()
+        fallback = directory / "body.fallback.md"
+        verified_fallback = method == "fallback" and actual_body is not None and verified_body(directory, bundle, state, fallback, actual_body)
         if method == "fallback" and actual_body is not None and not verified_fallback:
             fail("media_method_changed", "Fallback recovery requires the exact prepared fallback already on the PR; use a reviewed refresh to replace other content")
         if (state.get("assetPending") or state.get("mediaAttempted") and not state.get("mediaDone")) and not (rejected or resolving or verified_fallback):
@@ -993,18 +1079,21 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
         for key in ("resolvedBodyHash", "mediaBindings", "mediaDone", "mediaResult", "mediaAttempted"):
             state.pop(key, None)
     state["mediaMethod"] = method
-    save_state(directory, state)
+    if state.get("mediaAttempted") and not state.get("mediaDone"):
+        if actual_body is None or not generated_media_body(actual_body, directory, state):
+            fail("upload_uncertain", "The prior upload is incomplete or uncertain; inspect it before any further publication writes")
+        state.update(mediaDone=True, mediaResult="attached_recovered", lastBodyHash=digest(actual_body))
+        save_state(directory, state)
     if state.get("resolvedBodyHash"):
         publication_body(directory, state)
         return
     if method not in {"existing", "host"}:
+        save_state(directory, state)
         return
     records = read_json(bindings_path) if bindings_path else []
     if method == "host" and not bindings_path:
         if state.get("assetPending"):
             fail("upload_uncertain", "A previous upload may have succeeded; supply its verified URL bindings before continuing")
-        if bridge is None:
-            fail("missing_bridge", "Host uploads need an active host bridge")
         assets = {asset["id"]: asset for asset in media}
         records = state.get("assetReceipts", [])
         completed = set()
@@ -1019,6 +1108,11 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
         for asset in assets.values():
             if asset["id"] in completed:
                 continue
+            if isinstance(gh, GitHub) and not gh.routes.host_upload_allowed:
+                fail("attachment_capability_unavailable", "Project policy prohibits host uploads. Use verified existing URLs.",
+                     localEvidence=[str(directory / item["file"]) for item in media])
+            if bridge is None:
+                fail("missing_bridge", "Host uploads need an active host bridge")
             event(directory, state, "uploading_asset", assetPending=asset["id"])
             arguments = {"id": asset["id"], "file": str(directory / asset["file"]),
                          "sha256": bundle["files"][asset["file"]], "repo": bundle["repo"],
@@ -1065,7 +1159,7 @@ def generated_media_body(body, directory, state=None):
     if state.get("resolvedBodyHash"):
         return body == publication_body(directory, state).read_text()
     expected = (directory / "body.media.md").read_text()
-    pattern = re.escape(expected)
+    pattern = body_pattern(expected, bundle)
     media = read_json(directory / "media.json")
     for index, item in enumerate(media):
         local = "](" + item["file"] + ")"
@@ -1084,16 +1178,19 @@ def generated_media_body(body, directory, state=None):
             validate_binding(asset, bundle, record, state.get("mediaHosts", ()))
     except (MediaError, ValueError, OSError):
         return False
-    state["mediaPartialBindings"] = records
-    state["mediaObservedBodyHash"] = digest(body)
-    save_state(directory, state)
     if len(records) != len(media):
+        if not state.get("mediaObservedBodyHash"):
+            observed = digest(body)
+            state.update(mediaPartialBindings=records, mediaObservedBodyHash=observed, lastBodyHash=observed)
+            save_state(directory, state)
+        return False
+    if any(previous not in records for previous in state.get("mediaPartialBindings", [])):
         return False
     resolved, bindings = resolve_media(directory, bundle, records, state.get("mediaHosts", ()))
-    if resolved != body:
+    if resolved != body and not re.fullmatch(body_pattern(resolved, bundle), body):
         return False
-    write_file(directory / "body.resolved.md", resolved)
-    state.update(mediaBindings=bindings, resolvedBodyHash=digest(resolved))
+    write_file(directory / "body.resolved.md", body)
+    state.update(mediaBindings=bindings, resolvedBodyHash=digest(body))
     save_state(directory, state)
     return True
 
@@ -1171,7 +1268,7 @@ def deliver_artifact(gh, directory, state, bundle, scan, actual, doc):
                     raise
                 if "requestDigest" not in attempt:
                     continue
-                result = WriteResult(False, detail=github_diagnostic("", str(exc)), status_code=getattr(exc, "status", None))
+                result = WriteResult(False, detail=str(exc), status_code=getattr(exc, "status", None))
             found = find_artifact(gh, number, doc, writer["actor"])
             if not found:
                 if not result.ok and alternate_allowed({"httpStatus": result.status_code, "diagnostic": result.detail}):
@@ -1188,7 +1285,8 @@ def deliver_artifact(gh, directory, state, bundle, scan, actual, doc):
         receipts[key] = found
         save_state(directory, state)
         return found
-    fail("artifact_unavailable", ARTIFACT_HELP)
+    fail("artifact_unavailable", ARTIFACT_HELP, localEvidence=[str(directory / path) for path in bundle["files"]
+                                                                if path == "report.md" or path.startswith("assets/")])
 
 
 def artifact_reports(directory, bundle, state, head):
@@ -1221,7 +1319,7 @@ def publish_media(gh, directory, bundle, state, actual, method):
         except Error as exc:
             if (not automatic or exc.code != "artifact_unavailable" or state.get("artifactPending")
                     or state.get("artifacts") or "report.md" in bundle["files"]
-                    or actual["body"] != (directory / "body.fallback.md").read_text()):
+                    or not verified_body(directory, bundle, state, directory / "body.fallback.md", actual["body"])):
                 raise
             if getattr(gh, "planner", None) and gh.attachments_supported() and gh.planner.verified("artifact") and not state.get("mediaAttempted"):
                 state["mediaMethod"] = "auto"
@@ -1247,7 +1345,7 @@ def publish_media(gh, directory, bundle, state, actual, method):
     save_state(directory, state)
     if actual["body"] != body:
         _, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.resolved.md")
-        if actual["body"] != body:
+        if actual["body"] != publication_body(directory, state).read_text():
             fail("media_update_failed", "The verified evidence link could not be confirmed on the PR")
     if method == "artifact":
         state.update(mediaDone=True, mediaResult="artifact")
@@ -1266,12 +1364,6 @@ def publish_inline(gh, directory, bundle, state, actual, method):
     if not read_json(directory / "media.json") or state.get("mediaDone"):
         return actual
     if method in {"auto", "cli"} and gh.attachments_supported():
-        if state.get("mediaAttempted"):
-            if generated_media_body(actual["body"], directory, state):
-                state.update(mediaDone=True, mediaResult="attached_recovered")
-                save_state(directory, state)
-                return actual
-            fail("upload_uncertain", "The prior upload is incomplete or uncertain; inspect it before any further publication writes", pr=actual["url"])
         result, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.media.md", attach=True)
         complete = generated_media_body(actual["body"], directory, state)
         if not result.ok and not complete:
@@ -1285,6 +1377,7 @@ def publish_inline(gh, directory, bundle, state, actual, method):
             fail("upload_incomplete", "The selected upload did not produce the prepared body; inspect the saved PR before continuing", pr=actual["url"])
         saved = read_json(directory / "publication.json")
         state.update({key: saved[key] for key in ("mediaBindings", "resolvedBodyHash")})
+        state["lastBodyHash"] = digest(actual["body"])
         remember_write(gh, "attach")
         state["mediaResult"] = "attached"
         if not result.ok:
@@ -1444,12 +1537,15 @@ def dispatch(gh, operation, fields, directory, state, stage, verified_writer):
         if result.status_code is not None:
             outcome["httpStatus"] = result.status_code
         if not result.ok:
+            outcome["alternateAllowed"] = alternate_allowed({"httpStatus": result.status_code, "diagnostic": result.detail})
             outcome["diagnostic"] = github_diagnostic("", result.detail)
             outcome["disposition"] = "rejected" if not fields.get("attachments") and (result.status_code in {401, 403, 422} or rejected_response(outcome["diagnostic"])) else "unknown"
         else:
             outcome["disposition"] = "succeeded"
     except Error as exc:
-        outcome["diagnostic"] = github_diagnostic("", str(exc) + "\n" + exc.details.get("detail", ""))
+        detail = str(exc) + "\n" + exc.details.get("detail", "")
+        outcome["alternateAllowed"] = alternate_allowed({"errorCode": exc.code, "diagnostic": detail})
+        outcome["diagnostic"] = github_diagnostic("", detail)
         outcome["disposition"] = "rejected" if exc.code in {"gh_missing", "credentials_unavailable", "unsupported_capability", "github_write_rejected"} else "unknown"
         outcome["errorCode"] = exc.code
         result = WriteResult(False, detail=outcome["diagnostic"])
@@ -1469,7 +1565,9 @@ def created_pr(gh, bundle, state, result):
     if result.ok and receipt:
         try:
             candidate = gh.pr(int(receipt[1]))
-        except Error:
+        except Error as exc:
+            if exc.code not in RECOVERABLE:
+                raise
             candidate = None
         if candidate and candidate["number"] == int(receipt[1]) and candidate["state"] == "open" and owned(candidate, bundle):
             return candidate
@@ -1498,10 +1596,12 @@ def edit_body(gh, directory, bundle, state, pr, body_path, attach=False):
     actual = gh.pr(pr["number"])
     if not owned(actual, bundle):
         fail("ownership_changed", "PR marker or target changed during publication; no further edits made")
-    if not attach and actual["body"] == body_path.read_text():
+    if not attach:
+        if not verified_body(directory, bundle, state, body_path, actual["body"]):
+            fail("body_changed", "Edited PR body differs from the submitted body; inspect it before further writes", pr=actual["url"])
         remember_write(gh, "body")
-    state["lastBodyHash"] = digest(actual["body"])
-    save_state(directory, state)
+        state["lastBodyHash"] = digest(actual["body"])
+        save_state(directory, state)
     return result, actual
 
 
@@ -1553,18 +1653,22 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
         if pr and pr["state"] != "open":
             fail("pr_closed", "The recorded PR is closed; no changes made", pr=pr["url"])
         if pr and state.get("lastBodyHash") and digest(pr["body"]) != state["lastBodyHash"]:
-            if state.get("stage") == "attaching" and generated_media_body(pr["body"], directory, state):
+            if state.get("mediaAttempted") and not state.get("mediaDone") and generated_media_body(pr["body"], directory, state):
                 state["lastBodyHash"] = digest(pr["body"])
                 state["mediaDone"] = True
                 state["mediaResult"] = "attached_recovered"
                 save_state(directory, state)
-            elif state.get("stage") == "restoring_body" and pr["body"] == body_path.read_text():
+            elif state.get("stage") == "attaching" and state["lastMutation"]["disposition"] == "unknown":
+                if media_method == "fallback":
+                    fail("media_method_changed", "Fallback recovery requires the exact prepared fallback already on the PR")
+                fail("upload_uncertain", "The prior upload differs from the prepared body; inspect it before any further writes", pr=pr["url"])
+            elif state.get("stage") == "restoring_body" and verified_body(directory, bundle, state, body_path, pr["body"]):
                 state["lastBodyHash"] = digest(pr["body"])
                 save_state(directory, state)
             else:
                 fail("body_changed", "PR body changed outside this publication; no changes made", pr=pr["url"])
         if pr and not state.get("lastBodyHash"):
-            if pr["body"] != body_path.read_text():
+            if not verified_body(directory, bundle, state, body_path, pr["body"]):
                 complete = state.get("mediaAttempted") and generated_media_body(pr["body"], directory, state)
                 if not complete and state.get("mediaObservedBodyHash") != digest(pr["body"]):
                     fail("body_changed", "Recovered PR body differs from the prepared body; inspect it before further edits", pr=pr["url"])
@@ -1582,6 +1686,10 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
         if not fresh:
             return {"status": "review_stale", "pr": pr["url"] if pr else None,
                     "message": "Target SHAs or open PR metadata changed; rescan and review before publication"}
+        if pr and state.get("status") in {"ready", "draft"}:
+            verify_reports(gh, directory, bundle, scan, state, pr["number"])
+            return {"status": "draft" if pr["draft"] else "ready", "pr": pr["url"], "draft": pr["draft"], "reused": True,
+                    "media": state.get("mediaResult", "none"), "limitations": media_limits(state)}
         media = read_json(directory / "media.json")
         if pr and media:
             if media_method in {"host", "existing"} and not state.get("mediaDone"):
@@ -1596,7 +1704,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
                 if not pr["draft"]:
                     fail("readiness_changed", "Resolve media changes through an authorized refresh of this ready PR")
                 _, pr = edit_body(gh, directory, bundle, state, pr, body_path)
-                if pr["body"] != body_path.read_text():
+                if pr["body"] != publication_body(directory, state).read_text():
                     fail("media_update_failed", "The resolved asset body could not be verified; no further writes made")
         if not pr:
             existing = [item for item in current["openPrs"] if same_head(item, scan)]
@@ -1623,7 +1731,8 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
             if pr is None:
                 event(directory, state, "creation_uncertain", status="uncertain_creation")
                 fail("uncertain_creation", "Creation could not be reconciled. The attempt is saved; retries will only recover, never create again")
-            expected_hash = None if fields.get("attachments") else digest(body_path.read_text())
+            accepted = not fields.get("attachments") and verified_body(directory, bundle, state, body_path, pr["body"])
+            expected_hash = None if fields.get("attachments") else digest(pr["body"] if accepted else body_path.read_text())
             event(directory, state, "created", pr={"number": pr["number"], "url": pr["url"]}, lastBodyHash=expected_hash)
             if fields.get("attachments"):
                 if generated_media_body(pr["body"], directory, state):
@@ -1631,15 +1740,11 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
                     save_state(directory, state)
                 else:
                     fail("upload_incomplete", "The draft exists, but its attachment delivery is incomplete or uncertain; reconcile saved URLs before retrying", pr=pr["url"])
-            elif pr["body"] != body_path.read_text():
+            elif not accepted:
                 fail("body_changed", "Created PR body differs from the prepared body; inspect it before further writes", pr=pr["url"])
             remember_write(gh, "create")
             if fields.get("attachments") and getattr(gh, "planner", None):
                 gh.planner.remember("attach", gh.current["create"])
-        if state.get("status") in {"ready", "draft"}:
-            verify_reports(gh, directory, bundle, scan, state, pr["number"])
-            return {"status": "draft" if pr["draft"] else "ready", "pr": pr["url"], "draft": pr["draft"], "reused": True,
-                    "media": state.get("mediaResult", "none"), "limitations": media_limits(state)}
         if not pr["draft"]:
             # An interrupted ready operation is safe to reconcile, but do not modify an externally readied PR.
             if state.get("stage") == "marking_ready" and can_promote(bundle):
@@ -1652,7 +1757,12 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
         if not fresh:
             return stale_draft(gh, directory, bundle, state, pr)
         verify_reports(gh, directory, bundle, scan, state, pr["number"])
-        if can_promote(bundle) and gh.supports("ready"):
+        limitations = media_limits(state)
+        if not gh.supports("ready"):
+            limitations.append("No permitted readiness method is available. The PR remains a draft.")
+        elif not gh.supports("draft"):
+            limitations.append("The PR remains a draft because no permitted method can return to draft if the review becomes stale.")
+        elif can_promote(bundle):
             result = mutation(gh, "ready", {"number": pr["number"]}, directory, state, "marking_ready")
             pr = gh.pr(pr["number"])
             check_owned_body(pr, bundle, state)
@@ -1665,7 +1775,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
         event(directory, state, "complete", status="draft" if pr["draft"] else "ready", lastBodyHash=digest(pr["body"]))
         return {"status": state["status"], "pr": pr["url"], "draft": pr["draft"],
                 "media": state.get("mediaResult", "none"),
-                "limitations": media_limits(state) + ([] if gh.supports("ready") else ["Selected route cannot change readiness; PR remains draft"])}
+                "limitations": limitations}
 
 
 def observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, number):
@@ -1674,10 +1784,12 @@ def observe_refresh(gh, directory, bundle, scan, state, old_bundle, old_state, n
     if actual is None:
         fail("ownership_changed", "Owned PR is no longer open; no further writes authorized")
     if owned(actual, bundle):
-        selected_body = publication_body(directory, state).read_text()
+        path = publication_body(directory, state)
         recorded = state.get("pr") and state.get("lastBodyHash") == digest(actual["body"])
         recovered_media = state.get("stage") == "attaching" and generated_media_body(actual["body"], directory, state)
-        if actual["body"] != selected_body and not recorded and not recovered_media:
+        if state.get("pr") and not recorded and not recovered_media and state.get("stage") != "restoring_body":
+            fail("body_changed", "PR body changed outside this refresh; no further writes authorized", pr=actual["url"])
+        if not recorded and not recovered_media and not verified_body(directory, bundle, state, path, actual["body"]):
             fail("body_changed", "PR body differs from the prepared or last published body; no further writes authorized", pr=actual["url"])
         if recovered_media:
             state.update(mediaDone=True, mediaResult="attached_recovered")
@@ -1735,6 +1847,7 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
         if bundle["retainDraft"] and not actual["draft"] and not gh.supports("draft"):
             fail("unsupported_capability", "This refresh needs a draft transition; select an allowed capable route before writing")
         if observed == "current":
+            body_path = publication_body(directory, state)
             state.update(pr={"number": number, "url": actual["url"]}, lastBodyHash=digest(actual["body"]))
             save_state(directory, state)
         if read_json(directory / "media.json"):
@@ -1766,7 +1879,7 @@ def refresh_bundle(directory, previous, write=False, gh=None, media_method="auto
             check_owned_body(actual, bundle, state)
         elif actual["body"] != body_path.read_text():
             _, actual = edit_body(gh, directory, bundle, state, actual, body_path)
-        if actual["body"] != body_path.read_text():
+        if not verified_body(directory, bundle, state, body_path, actual["body"]):
             fail("refresh_failed", "The selected refresh body could not be verified", pr=actual["url"])
         remember_write(gh, "body")
         event(directory, state, "refreshed", attempted=True,
@@ -1905,6 +2018,7 @@ def main(argv=None):
         prepare.add_argument("--title", required=True)
         prepare.add_argument("--artifact", type=Path, help="Prepared Markdown evidence for the PR Artifacts tab")
         prepare.add_argument("--media", type=Path)
+        prepare.add_argument("--ticket-host", action="append", default=[], help="Approved host for HTTPS /browse/KEY-123 links")
         prepare.add_argument("--draft", action="store_true")
         prepare.add_argument("--length-exception")
         prepare.add_argument("--author-model")
@@ -1939,8 +2053,7 @@ def main(argv=None):
             if not 1 <= args.bridge_timeout <= 1800:
                 fail("validation", "Bridge timeout must be between 1 and 1800 seconds")
             active = args.command in {"scan", "capabilities"} or args.write
-            require_mcp = mcp_writes_required(args.project)
-            connection = apply_write_policy(settings_overrides({}, vars(args)), require_mcp)
+            connection = project_settings(args.project, {}, vars(args))
             routes = Routes.from_settings(connection)
             operations = {"refs", "inventory", "metadata", "compare", "files"} if args.command == "scan" else READS | WRITES
             mcp = bool(args.with_mcp or args.mcp_artifacts or routes.needs_bridge(operations))
@@ -1950,10 +2063,11 @@ def main(argv=None):
             if active:
                 gh = GitHub(target["repo"], target["host"], args.transport or "cli", None,
                             args.mcp_profile, args.mcp_server, bridge, connection.get("routes"), connection.get("exclude_methods", ()))
+                gh.routes = routes
                 gh.planner = Planner(args.project, gh.host, gh.repo, routes, automatic=args.transport is None, mcp=mcp)
                 gh.mcp_artifacts = args.mcp_artifacts
         if args.command == "capabilities":
-            result = gh.capabilities(args.probe, require_mcp=require_mcp)
+            result = gh.capabilities(args.probe)
         elif args.command == "scan":
             result = scan_repository(gh, args.base, args.head, args.out, args.project, args.source, args.source_repo)
         elif args.command == "show":
@@ -1976,7 +2090,7 @@ def main(argv=None):
                 result = scan_summary(value, args.scan)
         elif args.command == "prepare":
             result = prepare_bundle(args.scan, args.review, args.title, args.body, args.out, args.media, args.draft,
-                                    args.length_exception, args.author_model, args.host_context, args.artifact)
+                                    args.length_exception, args.author_model, args.host_context, args.artifact, args.ticket_host)
         elif args.command == "refresh":
             result = refresh_bundle(args.bundle, args.previous, args.write, gh, args.media_method, args.media_bindings, args.media_host, bridge)
         elif args.command == "readiness":

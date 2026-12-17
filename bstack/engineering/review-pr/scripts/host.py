@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "shared/github"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "github"))
 from cli_output import command_failure, diagnostic_text
+from forge import write_failure
 from git_evidence import OBJECT_ID, fetch_command, git_command, git_environment, local_objects, merge_base
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -52,7 +53,9 @@ def command(args, cwd=None, data=None, timeout=120, env=None, capture=None, inhe
     if oversized:
         raise ReviewError(f"Command output exceeds {MAX_BYTES} bytes: {args[0]}")
     if process.returncode:
-        raise CommandFailure(args[0], process.returncode, command_failure(output, error))
+        detail = (write_failure(output.decode(errors="replace"), error.decode(errors="replace"))
+                  if args[0] == "gh" and "--method" in args else command_failure(output, error))
+        raise CommandFailure(args[0], process.returncode, detail)
     return output
 
 

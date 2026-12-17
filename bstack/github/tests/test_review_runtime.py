@@ -45,6 +45,7 @@ os.execv(executable, (executable, '--unshare-user', '--unshare-pid', '--unshare-
                       '--new-session', *mounts, '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp',
                       '--dir', '/work', '--bind', str(work), '/work', '--chdir', '/work',
                       '--setenv', 'HOME', '/work/.bstack-runtime-home', '--setenv', 'TMPDIR', '/tmp',
+                      '--setenv', 'DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/bstack-test-bus',
                       *arguments))
 """
 

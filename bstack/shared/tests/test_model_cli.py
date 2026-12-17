@@ -130,7 +130,7 @@ class ModelCommandTests(unittest.TestCase):
 
             (self.project / ".bstack/review.json").write_text(json.dumps({"roles": {
                 "reviewer_a": {"model": "custom-reviewer", "effort": "low"},
-                "reviewer_b": {"effort": "high"},
+                "reviewer_b": {"effort": "medium"},
             }}))
             result = model_cli.diagnose(self.project, "review-pr")
             roles = result["workflows"]["review-pr"]["roles"]
@@ -138,7 +138,7 @@ class ModelCommandTests(unittest.TestCase):
             self.assertEqual(roles["reviewer_a"]["model"], "custom-reviewer")
             self.assertEqual(roles["reviewer_a"]["effort"], "low")
             self.assertEqual(roles["reviewer_b"]["model"], model_cli.REVIEW_DEFAULTS["reviewer_b"]["model"])
-            self.assertEqual(roles["reviewer_b"]["effort"], "high")
+            self.assertEqual(roles["reviewer_b"]["effort"], "medium")
             self.assertEqual(roles["reviewer_b"]["source"], str(self.project / ".bstack/review.json"))
             self.assertEqual(roles["reviewer_b"]["overrides"], ["effort"])
             self.assertEqual(roles["adjudicator"]["source"], "default")

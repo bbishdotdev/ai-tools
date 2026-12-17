@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from accounts import valid_login
 from cli_output import command_failure, diagnostic_text
-from forge import CLITransport, MAX_BYTES, MCPTransport, RESTTransport, TransportError, WriteResult
+from forge import CLITransport, MAX_BYTES, MCPTransport, RESTTransport, TransportError, WriteResult, write_failure
 
 
 def _sha(text):
@@ -204,7 +204,7 @@ class ArtifactClient:
                     "--commit", report["commit_oid"], "--body-file", "-"]
             before_write({"command": ["gh", *args], "host": client.owner.host, "body": report["body"]})
             result = client.owner.run(args, cwd=directory, data=report["body"])
-            return WriteResult(result.returncode == 0, result.stdout, command_failure(result.stdout, result.stderr)
+            return WriteResult(result.returncode == 0, result.stdout, write_failure(result.stdout, result.stderr)
                                if result.returncode else "", result.returncode)
         if isinstance(client, MCPTransport):
             args = mcp_arguments(client.repo, self.number, report, self.mcp_mode)
@@ -217,5 +217,5 @@ class ArtifactClient:
         data = {key: report[key] for key in ("type", "body", "commit_oid")}
         status, raw = writer.request("PUT", f"{self.path}/{quote(report['name'], safe='')}", data)
         if status not in (200, 201):
-            return WriteResult(False, detail=f"HTTP {status}: {command_failure(raw, '')}", status_code=status)
+            return WriteResult(False, detail=f"HTTP {status}: {write_failure(raw, '', status)}", status_code=status)
         return WriteResult(True, status_code=status)

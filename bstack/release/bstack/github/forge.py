@@ -11,6 +11,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from accounts import rejected_value
 from bridge import BridgeError
 from cli_output import command_failure
+from routes import alternate_allowed
 
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -30,6 +31,15 @@ class WriteResult:
     detail: str = ""
     exit_code: int | None = None
     status_code: int | None = None
+
+
+def write_failure(output, error, status=None):
+    raw = f"{error}\n{output}"
+    retryable = alternate_allowed({"httpStatus": status, "diagnostic": raw})
+    detail = command_failure(output, error)
+    if not retryable and alternate_allowed({"httpStatus": status, "diagnostic": detail}):
+        return detail[:1900] + "\nAutomatic retry blocked by the original response."
+    return detail
 
 
 def cli_arguments(repo, operation, fields):
@@ -101,7 +111,7 @@ class CLITransport:
             self.before_write({"command": ["gh", *args], "host": self.owner.host,
                                "body": Path(fields["body_file"]).read_text() if "body_file" in fields else None})
         result = self.owner.run(args, cwd=directory)
-        return WriteResult(result.returncode == 0, result.stdout, command_failure(result.stdout, result.stderr)
+        return WriteResult(result.returncode == 0, result.stdout, write_failure(result.stdout, result.stderr)
                            if result.returncode else "", result.returncode)
 
     def supports(self, operation):
@@ -135,7 +145,7 @@ class RESTTransport:
                 args.extend(["--input", "-"])
             result = self.runner(args, data=json.dumps(data) if data is not None else None)
             status = 200 if result.returncode == 0 else int(match[1]) if (match := re.search(r"\bHTTP[ :]+([1-5][0-9]{2})\b", result.stderr)) else 599
-            return status, result.stdout if result.returncode == 0 else command_failure(result.stdout, result.stderr)
+            return status, result.stdout if result.returncode == 0 else write_failure(result.stdout, result.stderr, status)
         token = ((os.environ.get("GH_ENTERPRISE_TOKEN") or os.environ.get("GITHUB_ENTERPRISE_TOKEN")) if self.host != "github.com" else None) or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if not token:
             raise TransportError("credentials_unavailable", "Direct GitHub API execution needs an environment token for the selected host; it does not read gh credentials")
@@ -164,7 +174,10 @@ class RESTTransport:
                 if not isinstance(value, dict) or str(value.get("id")) != matched[1]:
                     raise TransportError("github_target_changed", "Repository ID differs from the redirect destination")
                 return status, raw
-            return error.code, error.read(2000).decode(errors="replace")
+            raw = error.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                return error.code, "Automatic retry blocked by an oversized GitHub error response"
+            return error.code, raw.decode(errors="replace")
         except (URLError, OSError) as error:
             raise TransportError("transport_uncertain", command_failure("", str(error))) from error
 
@@ -189,7 +202,7 @@ class RESTTransport:
             raise TransportError("unsupported_capability", f"REST does not support {operation}; select an allowed capable route before publication")
         status, raw = self.request(method, suffix, data)
         if status >= 300:
-            return WriteResult(False, detail=f"HTTP {status}: {command_failure(raw, '')}", status_code=status)
+            return WriteResult(False, detail=f"HTTP {status}: {write_failure(raw, '', status)}", status_code=status)
         try:
             value = json.loads(raw)
             if not isinstance(value, dict):
@@ -222,10 +235,18 @@ def paginated(read, suffix):
     raise TransportError("response_too_large", "Pagination did not finish within 1000 pages")
 
 
+def mcp_texts(result):
+    content = result.get("content", [])
+    if not isinstance(content, list) or any(not isinstance(item, dict) or
+            item.get("type") == "text" and not isinstance(item.get("text"), str) for item in content):
+        raise TransportError("invalid_receipt", "Invalid MCP content")
+    return [item["text"] for item in content if item.get("type") == "text"]
+
+
 def mcp_failure(result, host):
-    texts = [item.get("text", "") for item in result.get("content", []) if item.get("type") == "text"]
+    texts = mcp_texts(result)
     info = result.get("structuredContent")
-    detail = command_failure("", "\n".join(texts) or json.dumps(info or {}))
+    detail = "\n".join([*texts, json.dumps(info or {})])
     info = info if isinstance(info, dict) else {}
     nested = info.get("error_data")
     codes = {int(code) for code in [info.get("status_code"), info.get("status"),
@@ -237,7 +258,8 @@ def mcp_failure(result, host):
     codes.update(int(code) for code in re.findall(status_pattern, detail))
     if len(codes) > 1 or re.search(r"(?i)read[ -]?back|receipt|after (?:posting|writing|creating)|\bGET https://", detail):
         return TransportError("transport_uncertain", "MCP did not confirm the result of the operation")
-    return TransportError("mcp_failed", detail, status=next(iter(codes), None))
+    status = next(iter(codes), None)
+    return TransportError("mcp_failed", write_failure("", detail, status), status=status)
 
 
 def mcp_value(result, host="github.com"):
@@ -247,7 +269,7 @@ def mcp_value(result, host="github.com"):
         raise mcp_failure(result, host)
     value = result.get("structuredContent")
     if value is None:
-        texts = [item.get("text", "") for item in result.get("content", []) if item.get("type") == "text"]
+        texts = mcp_texts(result)
         if len(texts) != 1:
             raise TransportError("invalid_receipt", "MCP response has no unambiguous JSON result")
         value = json.loads(texts[0])
@@ -319,7 +341,7 @@ class MCPTransport:
             values = value.get("pull_requests") if isinstance(value, dict) else value
             if not isinstance(values, list):
                 raise TransportError("github_read_failed", "Expected the official MCP pull request list")
-            return [{"body": "", **item} for item in values]
+            return values
         match = re.fullmatch(r"pulls/(\d+)(/files)?", parts.path)
         if not match:
             raise TransportError("unsupported_capability", "MCP binding does not support this read operation")
@@ -327,7 +349,7 @@ class MCPTransport:
         value = self.call("pull_request_read", arguments, **context)
         if match[2]:
             return value.get("files") if isinstance(value, dict) else value
-        return {"body": "", **value}
+        return value
 
     def commit_repository(self, sha, operation):
         if not isinstance(sha, str) or not sha or sha in {".", ".."} or quote(sha, safe="") != sha:
@@ -399,7 +421,7 @@ class GraphQLTransport:
         status, raw = self.executor.request("POST", "graphql", {"query": query, "variables": variables}, global_path=True)
         if status >= 300:
             code = "github_write_rejected" if mutation and 400 <= status < 500 and status not in {408, 429} else "transport_uncertain" if mutation else "github_read_failed"
-            raise TransportError(code, f"HTTP {status}: {command_failure(raw, '')}")
+            raise TransportError(code, f"HTTP {status}: {write_failure(raw, '', status)}", status=status)
         try:
             return json.loads(raw)
         except ValueError as error:

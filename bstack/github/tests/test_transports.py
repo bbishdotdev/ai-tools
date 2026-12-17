@@ -136,6 +136,65 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(any(context.get("write") for _, _, context in connection.calls))
         self.assertNotIn("mermaid", (fixture.bundle / "body.media.md").read_text())
 
+    def test_pinned_writes_offer_local_evidence_without_an_upload(self):
+        from routes import Routes, project_settings
+        fixture, fake, connection, forge = self.required_image()
+        (fixture.root / ".bstack/config.json").write_text('{"github_writes":"mcp"}')
+        forge.routes = Routes.from_settings(project_settings(fixture.root, {}, {"transport":"mcp", "mcp_profile":"codex"}))
+        with mock.patch("subprocess.run", side_effect=AssertionError("Forbidden CLI")):
+            for method in ("auto", "host"):
+                with self.subTest(method=method), self.assertRaises(pr.Error) as error:
+                    pr.publish_bundle(fixture.bundle, True, forge, media_method=method, bridge=connection)
+                self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+                self.assertEqual(error.exception.details["localEvidence"], [str(fixture.bundle / "assets/screen.svg")])
+        self.assertFalse(any(ctx["write"] for _, _, ctx in connection.calls))
+        self.assertFalse(fake.raw)
+
+    def test_host_upload_obeys_attachment_policy_independently_of_reaction_limits(self):
+        from routes import Routes
+        fixture, fake, _, forge = self.required_image()
+        host = mock.Mock()
+        bundle, _, _ = pr.load_bundle(fixture.bundle)
+        host.exchange.return_value = {
+            "id": "screen", "sha256": bundle["files"]["assets/screen.svg"],
+            "url": "https://github.com/user-attachments/assets/screen",
+            "verification": "readback", "readback_file": str(fixture.root / "screen shot.svg")}
+        settings = {"transport": "mcp", "mcp_profile": "codex", "github_write_methods": {"attach": []}}
+        forge.routes = Routes.from_settings(settings)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(fixture.bundle, True, forge, media_method="host", bridge=host)
+        self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+        host.exchange.assert_not_called()
+        self.assertFalse(fake.raw)
+        forge.routes = Routes.from_settings({**settings, "github_write_methods": {"reaction": ["mcp"]}})
+        pr.publish_bundle(fixture.bundle, True, forge, media_method="host", bridge=host)
+        host.exchange.assert_called_once()
+        self.assertIn(host.exchange.return_value["url"], fake.raw[99]["body"])
+
+    def test_resuming_verified_media_preserves_the_original_binding_across_policy_changes(self):
+        from routes import Planner, Routes
+        fixture, fake, connection, forge = self.required_image()
+        bundle, _, _ = pr.load_bundle(fixture.bundle)
+        bindings = fixture.root / "bindings.json"
+        record = {"id": "screen", "sha256": bundle["files"]["assets/screen.svg"],
+                  "url": "https://github.com/user-attachments/assets/verified",
+                  "verification": "readback", "readback_file": str(fixture.root / "screen shot.svg")}
+        pr.write_json(bindings, [record])
+        pr.publish_bundle(fixture.bundle, True, forge, media_method="existing", media_bindings=bindings)
+        saved = pr.read_json(fixture.bundle / "publication.json")
+        host = mock.Mock()
+        host.exchange.return_value = record
+        for mode in ("off", "mcp", "auto"):
+            with self.subTest(mode=mode):
+                forge.routes = Routes.from_settings({"github_writes": mode, "transport": "mcp", "mcp_profile": "codex"})
+                forge.planner = Planner(fixture.root, forge.host, forge.repo, forge.routes, mcp=True)
+                result = pr.publish_bundle(fixture.bundle, True, forge, media_method="host", bridge=host)
+                self.assertTrue(result["reused"])
+                host.exchange.assert_not_called()
+                self.assertEqual(pr.read_json(fixture.bundle / "publication.json"), saved)
+        self.assertEqual(sum(ctx["write"] for _, _, ctx in connection.calls), 1)
+        self.assertIn(record["url"], fake.raw[99]["body"])
+
     def test_required_image_delivery_accepts_verified_large_host_assets(self):
         for method in ("host", "existing"):
             with self.subTest(method=method):
@@ -209,6 +268,10 @@ class TransportTests(unittest.TestCase):
                     pr.write_json(journal, {**state, **changed})
                     self.assertFalse(authorize_pending(project, tool, arguments, "wrong", "codex"))
                 pr.write_json(journal, state)
+                policy = project / ".bstack/config.json"
+                policy.write_text('{"github_writes":"off"}')
+                self.assertFalse(authorize_pending(project, tool, arguments, "blocked", "codex"))
+                policy.unlink()
                 self.assertTrue(authorize_pending(project, tool, arguments, "native-call", "codex"))
             respond(project, frame["id"], connection.exchange(tool, arguments, write=request["write"]))
 
@@ -260,7 +323,7 @@ class TransportTests(unittest.TestCase):
                     value = [{"name": "main", "sha": "base-sha", "protected": True},
                              {"name": "feature", "sha": "head-sha", "protected": False}]
                 elif tool.endswith("list_pull_requests"):
-                    value = list(fake.raw.values())
+                    value = [{k: v for k, v in item.items() if k != "body"} for item in fake.raw.values()]
                 elif tool.endswith("pull_request_read"):
                     value = [FILE] if arguments["method"] == "get_files" else fake.raw[arguments["pullNumber"]]
                 elif tool.endswith("create_pull_request"):
@@ -277,6 +340,10 @@ class TransportTests(unittest.TestCase):
         forge = pr.GitHub("acme/tool", "forge.example", transport="mcp", bridge=Official())
         fixture.body_path.write_text(fixture.body_path.read_text() + "\n```mermaid\nflowchart LR\n A --> B\n```\n")
         with mock.patch("subprocess.run", side_effect=AssertionError("Unexpected gh")):
+            with self.assertRaises(pr.Error) as error:
+                forge.pulls()
+            self.assertEqual(error.exception.code, "github_read_failed")
+            blank["body"] = None
             fixture.prepare(gh=forge)
             scan = pr.read_json(fixture.scan_path)
             self.assertEqual(scan["openPrs"][0]["body"], "")
@@ -712,6 +779,18 @@ class OperationRouteTests(unittest.TestCase):
             return result
         forge.run = run
         return calls
+
+    def test_cli_attachments_cannot_bypass_allowed_body_or_create_methods(self):
+        from routes import Routes
+        fixture, fake, connection, forge = self.required_image()
+        forge.routes = Routes.from_settings({"transport": "mcp", "mcp_profile": "codex",
+                                            "github_write_methods": {"body": ["mcp"], "create": ["mcp"]}})
+        calls = self.cli(forge, fake)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(fixture.bundle, True, forge)
+        self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+        self.assertFalse(any(context["write"] for _, _, context in connection.calls))
+        self.assertFalse(calls)
 
     def test_mixed_mcp_create_and_cli_attachment_keep_independent_writer_identity(self):
         fixture, fake, bridge, _ = self.required_image()
