@@ -1079,6 +1079,11 @@ def prepare_media(directory, bundle, state, method, bindings_path, hosts, bridge
         for key in ("resolvedBodyHash", "mediaBindings", "mediaDone", "mediaResult", "mediaAttempted"):
             state.pop(key, None)
     state["mediaMethod"] = method
+    if state.get("mediaAttempted") and not state.get("mediaDone"):
+        if actual_body is None or not generated_media_body(actual_body, directory, state):
+            fail("upload_uncertain", "The prior upload is incomplete or uncertain; inspect it before any further publication writes")
+        state.update(mediaDone=True, mediaResult="attached_recovered", lastBodyHash=digest(actual_body))
+        save_state(directory, state)
     if state.get("resolvedBodyHash"):
         publication_body(directory, state)
         return
@@ -1173,10 +1178,13 @@ def generated_media_body(body, directory, state=None):
             validate_binding(asset, bundle, record, state.get("mediaHosts", ()))
     except (MediaError, ValueError, OSError):
         return False
-    state["mediaPartialBindings"] = records
-    state["mediaObservedBodyHash"] = digest(body)
-    save_state(directory, state)
     if len(records) != len(media):
+        if not state.get("mediaObservedBodyHash"):
+            observed = digest(body)
+            state.update(mediaPartialBindings=records, mediaObservedBodyHash=observed, lastBodyHash=observed)
+            save_state(directory, state)
+        return False
+    if any(previous not in records for previous in state.get("mediaPartialBindings", [])):
         return False
     resolved, bindings = resolve_media(directory, bundle, records, state.get("mediaHosts", ()))
     if resolved != body and not re.fullmatch(body_pattern(resolved, bundle), body):
@@ -1356,12 +1364,6 @@ def publish_inline(gh, directory, bundle, state, actual, method):
     if not read_json(directory / "media.json") or state.get("mediaDone"):
         return actual
     if method in {"auto", "cli"} and gh.attachments_supported():
-        if state.get("mediaAttempted"):
-            if generated_media_body(actual["body"], directory, state):
-                state.update(mediaDone=True, mediaResult="attached_recovered")
-                save_state(directory, state)
-                return actual
-            fail("upload_uncertain", "The prior upload is incomplete or uncertain; inspect it before any further publication writes", pr=actual["url"])
         result, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.media.md", attach=True)
         complete = generated_media_body(actual["body"], directory, state)
         if not result.ok and not complete:
@@ -1651,7 +1653,7 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
         if pr and pr["state"] != "open":
             fail("pr_closed", "The recorded PR is closed; no changes made", pr=pr["url"])
         if pr and state.get("lastBodyHash") and digest(pr["body"]) != state["lastBodyHash"]:
-            if state.get("stage") == "attaching" and generated_media_body(pr["body"], directory, state):
+            if state.get("mediaAttempted") and not state.get("mediaDone") and generated_media_body(pr["body"], directory, state):
                 state["lastBodyHash"] = digest(pr["body"])
                 state["mediaDone"] = True
                 state["mediaResult"] = "attached_recovered"

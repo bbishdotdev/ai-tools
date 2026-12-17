@@ -324,9 +324,8 @@ def respond(snapshot, responses, feedback, write=False, check_head=False):
     if write and snapshot["limits"]:
         raise FeedbackError("Capture complete feedback before replying. " + " ".join(snapshot["limits"]))
     if write:
-        for operation in {"reply" if action["kind"] == "inline" else "comment" for action in actions}:
-            if not feedback.planner.candidates(operation):
-                raise FeedbackError(f"No permitted method for {operation}. Check github_writes and the available connections.")
+        if actions and feedback.routes.policy.mode == "off":
+            raise FeedbackError("Project github_writes is off. Preview responses without --write.")
         if "actor" in feedback.routes.overrides:
             actor = feedback.actor()
             if actor.casefold() != snapshot["pr"]["author"].casefold():
@@ -347,7 +346,8 @@ def respond(snapshot, responses, feedback, write=False, check_head=False):
         with publication(feedback.project, action) as directory:
             if check_head and git(feedback.project, "rev-parse", "HEAD").strip() != snapshot["pr"]["head"]:
                 raise FeedbackError("Local checkout is not at the reviewed PR head. Push fixes before replying.")
-            existing = check_fresh(snapshot, feedback.collect(), actions)[action["marker"]]
+            prior = check_fresh(snapshot, feedback.collect(), actions)
+            existing = prior[action["marker"]]
             journal = directory / "publication.json"
             if existing:
                 if journal.exists():
@@ -365,6 +365,11 @@ def respond(snapshot, responses, feedback, write=False, check_head=False):
                 continue
             if journal.exists() and read_json(journal)["status"] not in {"planned", "rejected"}:
                 raise FeedbackError("An earlier reply is unconfirmed. Inspect the PR before making any further attempt.")
+            pending = {item["kind"] for item in actions if not prior[item["marker"]]}
+            for pending_kind in pending:
+                operation = "reply" if pending_kind == "inline" else "comment"
+                if not feedback.planner.candidates(operation):
+                    raise FeedbackError(f"No permitted method for {operation}. Check github_writes and the available connections.")
             receipt = send(feedback, snapshot, action, directory, actions)
             results.append({"kind": kind, "status": "posted", "url": receipt.get("html_url")})
     return {"status": "written" if write else "preview", "head": snapshot["pr"]["head"], "actions": results,
