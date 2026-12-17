@@ -49,6 +49,18 @@ def retryable_write(error):
                                                 getattr(cause, "code", None) in {"credentials_unavailable", "unsupported_capability", "github_read_failed"})
 
 
+def private_github_settings(config):
+    if not isinstance(config, dict):
+        raise ReviewError("Private review settings must be a JSON object")
+    settings = config.get("github", {})
+    forbidden = {"github_writes", "github_write_methods"}
+    if not isinstance(settings, dict):
+        raise ReviewError("Private github settings must be a JSON object")
+    if forbidden.intersection(config) or forbidden.intersection(settings):
+        raise ReviewError("Put GitHub write restrictions in .bstack/config.json. Private review settings cannot set project policy.")
+    return settings
+
+
 def connection_settings(value=None):
     value = {} if value is None else value
     if not isinstance(value, dict) or set(value) - {"transport", "mcp_profile", "mcp_server", "bridge_timeout", "routes", "exclude_methods", "github_writes", "github_write_methods"}:
@@ -194,7 +206,8 @@ class ReviewGitHub:
         self.planner = None
         if project is not None:
             self.planner = Planner(project, target["host"], target["repo"], self.routes,
-                                   automatic="transport" not in (connection or {}), mcp=bridge is not None)
+                                   automatic="transport" not in (connection or {}), mcp=bridge is not None,
+                                   prefer_mcp_writes=getattr(bridge, "with_mcp", False) is True or bool(getattr(bridge, "local", None)))
         self.clients = {}
         self.graph = GraphQLTransport(target["repo"], target["host"], self._raw_cli if self.connection["transport"] == "gh-graphql" else None) if self.connection["transport"] in {"graphql", "gh-graphql"} else None
         self.prefix = f"repos/{target['repo']}/"
@@ -240,12 +253,18 @@ class ReviewGitHub:
         raise ReviewError(str(last) if last else f"No permitted GitHub method available for {operation}")
 
     def evidence(self, head):
-        mode = getattr(self.bridge, "mcp_artifacts", None)
-
         def collect(bound):
+            mode = getattr(self.bridge, "mcp_artifacts", None)
             repo, host = self.target["repo"], self.target["host"]
             route = bound.routes.default
             if route.name == "mcp":
+                local = getattr(self.bridge, "local", None)
+                if local and not mode:
+                    try:
+                        if local.supports("pull_request_artifact_read"):
+                            mode = "publish"
+                    except ValueError as exc:
+                        raise ReadUnavailable(str(exc)) from exc
                 if not mode or not self.bridge:
                     raise ReadUnavailable("No MCP artifact reader was advertised")
                 client = MCPTransport(repo, host, route.profile, route.server, self.bridge)
@@ -614,7 +633,11 @@ class ReviewGitHub:
             selected = self.connection_for(route)
             if route.name == "mcp":
                 try:
-                    action_request(selected.binding, self.target, item, "a" * 40)
+                    tool, _ = action_request(selected.binding, self.target, item, "a" * 40)
+                    local = getattr(self.bridge, "local", None)
+                    if local and not local.supports(tool.removeprefix("mcp__github__")):
+                        error = f"The selected GitHub MCP server cannot perform {item['kind']}"
+                        continue
                 except (KeyError, ValueError) as exc:
                     error = str(exc)
                     continue

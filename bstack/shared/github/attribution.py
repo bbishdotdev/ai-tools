@@ -10,6 +10,7 @@ HOSTS = {"codex", "claude", "cursor", "grok", "copilot", "opencode", "amp"}
 EVIDENCE = {"response-model", "selected-model", "explicit", "unavailable"}
 MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,159}")
 ALIASES = {"auto", "default", "low", "smart", "rush", "deep", "free", "high", "ultra", "balanced", "balance"}
+LAUNCHER = ".bstack/package/runtime/launch.sh"
 TOKEN = re.compile(
     r'''(?P<space>[ \t]+|\\\n)|(?P<separator>\n|&&|;)|'''
     r'''(?P<redirect>[0-9]*(?:>&|<&)[0-9-]+|[0-9]*(?:>>?|<)(?![<&>]))|'''
@@ -134,13 +135,11 @@ def prepare_index(words, helper, cwd):
             if path.resolve() == helper:
                 return 3 if words[1] == "-B" else 2
         case ["sh", launcher, project, "github/pr.py", "prepare", *_]:
-            if project == "." and launcher == ".bstack/package/runtime/launch.sh":
-                root = cwd
-            elif Path(project).is_absolute() and launcher == str(Path(project) / ".bstack/package/runtime/launch.sh"):
-                root = Path(project)
-            else:
+            root = cwd if project in (".", "./") else Path(project)
+            script = cwd / launcher if cwd is not None else Path(launcher)
+            if root is None or not root.is_absolute() or script != root / LAUNCHER:
                 return None
-            if root is not None and root.resolve() / ".bstack/package/github/pr.py" == helper:
+            if root.resolve() / ".bstack/package/github/pr.py" == helper:
                 return 4
     return None
 
@@ -171,18 +170,26 @@ def helper_positions(command, helper, cwd):
         value = literal_word(raw)
         if redirect_target:
             redirect_target = False
-            if value is not None:
-                continue
+            if value is None:
+                return []
+            continue
         groups[-1].append((value, match.end(), raw))
     if position != len(command) or redirect_target:
         return []
-    if any(group and group[0][2].replace("\\\n", "") in SHELL_KEYWORDS for group in groups):
+    groups = [group for group in groups if group]
+    if any(group[0][2].replace("\\\n", "") in SHELL_KEYWORDS for group in groups):
         return []
     found = []
     helper = Path(helper).resolve()
     directory = Path(cwd) if len(groups) == 1 and isinstance(cwd, (str, Path)) and Path(cwd).is_absolute() else None
     for group in groups:
         words = [value for value, _, _ in group]
+        if directory is not None and len(words) >= 5 and words[0] == "sh":
+            for name in ("$PWD", "${PWD}"):
+                if group[1][2] in (f'"{name}/{LAUNCHER}"', f'"{name}"/{LAUNCHER}'):
+                    words[1] = LAUNCHER
+                if group[2][2] == f'"{name}"':
+                    words[2] = "."
         if None in words:
             continue
         index = prepare_index(words, helper, directory)

@@ -20,8 +20,8 @@ from pr_policy import NAME as PROJECT_POLICY_NAME, PolicyError, human_review, pa
 from contracts import JUDGMENT, REVIEW, ReviewError, canonical, consolidate, digest, scrub, unique, validate_review, verdict
 from artifacts import coverage
 from budget import reserve
-from bridge import HostBridge
-from reviews import REVIEW_OPERATIONS, REVIEW_READS, ReviewGitHub, connection_settings
+from bridge import HostBridge, local_mcp
+from reviews import REVIEW_OPERATIONS, REVIEW_READS, ReviewGitHub, connection_settings, private_github_settings
 from routes import Routes, add_arguments, default_project, project_settings
 from host import ReviewDiff, changed_paths, diff, diff_digest, fetch_snapshot, git, is_ancestor, materialize, parse_pr, read_json, require_open, write_json
 from models import configuration, doctor, invoke, rendered
@@ -184,7 +184,8 @@ def workload(pr, config, changes=None, patch=None, context=None):
 
 def consent_required(project, pr_url, config, fresh, output, assessment, bridge, reason=None):
     config_path = output / "review-config.json"
-    write_json(config_path, config)
+    connection = {k: v for k, v in config["github"].items() if k not in {"github_writes", "github_write_methods"}}
+    write_json(config_path, {**config, "github": connection})
     args = [sys.executable, "-B", str(Path(__file__).resolve()), "run", "--project", str(project), "--pr", pr_url,
             "--allow-large-pr", assessment["head"], "--config", str(config_path)]
     if fresh:
@@ -575,13 +576,22 @@ def main():
         if not project.is_dir():
             raise ReviewError("Project directory does not exist")
         if args.command == "publish":
-            config = assessed_result(args.run.resolve())["config"]
+            assessment = assessed_result(args.run.resolve())
+            config = assessment["config"]
+            private = project / ".bstack/review.json"
+            if private.exists():
+                private_github_settings(read_json(private))
         else:
             config = configuration(project, args.config, vars(args))
         connection = project_settings(project, config.get("github"), vars(args))
         operations = REVIEW_OPERATIONS if args.command == "publish" else REVIEW_READS
-        if args.command != "doctor" and (args.with_mcp or args.mcp_artifacts or Routes.from_settings(connection).needs_bridge(operations)):
-            bridge = HostBridge(project, connection_settings(connection)["bridge_timeout"], mode=args.bridge_mode)
+        routes = Routes.from_settings(connection)
+        local = None
+        if args.command != "doctor":
+            target = assessment["snapshot"]["target"] if args.command == "publish" else parse_pr(args.pr)
+            local = local_mcp(target["host"], routes, args, operations, connection)
+        if args.command != "doctor" and (local or args.with_mcp or args.mcp_artifacts or routes.needs_bridge(operations)):
+            bridge = HostBridge(project, connection_settings(connection)["bridge_timeout"], mode=args.bridge_mode, local=local)
             bridge.with_mcp = args.with_mcp
             bridge.mcp_artifacts = args.mcp_artifacts
         if args.command == "doctor":

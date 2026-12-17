@@ -109,7 +109,7 @@ class CLITransport:
         args = cli_arguments(self.owner.repo, operation, fields)
         if getattr(self, "before_write", None):
             self.before_write({"command": ["gh", *args], "host": self.owner.host,
-                               "body": Path(fields["body_file"]).read_text() if "body_file" in fields else None})
+                               "body": Path(fields["body_file"]).read_bytes().decode("utf-8") if "body_file" in fields else None})
         result = self.owner.run(args, cwd=directory)
         return WriteResult(result.returncode == 0, result.stdout, write_failure(result.stdout, result.stderr)
                            if result.returncode else "", result.returncode)
@@ -194,10 +194,10 @@ class RESTTransport:
         if operation == "create":
             suffix, method = "pulls", "POST"
             data = {key: fields[key] for key in ("base", "head", "title")}
-            data.update(body=Path(fields["body_file"]).read_text(), draft=True)
+            data.update(body=Path(fields["body_file"]).read_bytes().decode("utf-8"), draft=True)
         elif operation == "body" and not fields.get("attachments"):
             suffix, method = f"pulls/{fields['number']}", "PATCH"
-            data = {"body": Path(fields["body_file"]).read_text()}
+            data = {"body": Path(fields["body_file"]).read_bytes().decode("utf-8")}
         else:
             raise TransportError("unsupported_capability", f"REST does not support {operation}; select an allowed capable route before publication")
         status, raw = self.request(method, suffix, data)
@@ -215,10 +215,10 @@ class RESTTransport:
         return operation in {"create", "body"}
 
 
-def paginated(read, suffix):
+def paginated(read, suffix, *, page_limit=100):
     parts = urlparse(suffix)
     query = parse_qs(parts.query)
-    size = int(query.get("per_page", [100])[0])
+    size = min(page_limit, int(query.get("per_page", [100])[0]))
     values, count = [], 0
     for page in range(1, 1001):
         query.update(page=[str(page)], per_page=[str(size)])
@@ -320,7 +320,8 @@ class MCPTransport:
 
     def read(self, suffix, pages=False):
         if pages:
-            return paginated(lambda path: self.read(path), suffix)
+            hosted_inventory = not getattr(self.bridge, "local", None) and urlparse(suffix).path == "pulls"
+            return paginated(self.read, suffix, page_limit=10 if hosted_inventory else 100)
         context = {"operation": "read", "write": False}
         if self.profile == "codex":
             if suffix.startswith("git/ref/heads/"):
@@ -381,12 +382,12 @@ class MCPTransport:
         if operation == "create":
             tool = "create_pull_request"
             arguments.update({key: fields[key] for key in ("base", "head", "title")})
-            arguments.update(body=Path(fields["body_file"]).read_text(), draft=True)
+            arguments.update(body=Path(fields["body_file"]).read_bytes().decode("utf-8"), draft=True)
         else:
             arguments["pr_number" if self.profile == "codex" else "pullNumber"] = fields["number"]
             tool = "update_pull_request"
             if operation == "body":
-                arguments["body"] = Path(fields["body_file"]).read_text()
+                arguments["body"] = Path(fields["body_file"]).read_bytes().decode("utf-8")
             elif operation in {"ready", "draft"}:
                 if self.profile == "codex":
                     tool = "mark_pull_request_ready_for_review" if operation == "ready" else "convert_pull_request_to_draft"
@@ -408,7 +409,15 @@ class MCPTransport:
         return value.get("login") if isinstance(value, dict) else None
 
     def supports(self, operation):
-        return operation not in {"attachments", "create_attachments"}
+        if operation in {"attachments", "create_attachments"}:
+            return False
+        tool = {"create": "create_pull_request", "body": "update_pull_request", "ready": "update_pull_request",
+                "draft": "update_pull_request", "artifact": "pull_request_artifact_write"}.get(operation)
+        local = getattr(self.bridge, "local", None)
+        try:
+            return not tool or not local or local.supports(tool)
+        except ValueError:
+            return False
 
 
 class GraphQLTransport:
@@ -446,7 +455,7 @@ class GraphQLTransport:
         if fields.get("attachments"):
             raise TransportError("unsupported_capability", "GraphQL has no supported screenshot upload operation")
         try:
-            value = self.api.write(operation, {**fields, **({"body": Path(fields["body_file"]).read_text()} if "body_file" in fields else {})})
+            value = self.api.write(operation, {**fields, **({"body": Path(fields["body_file"]).read_bytes().decode("utf-8")} if "body_file" in fields else {})})
             return WriteResult(True, value.get("html_url", ""))
         except GraphQLError as error:
             raise TransportError(error.code, str(error)) from error
