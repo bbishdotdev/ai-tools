@@ -313,16 +313,30 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual((result.returncode, result.stdout), (2, ""))
                 self.assertIn("Python 3.11", result.stderr)
 
-        for command in ("pwd", "git status --short", "ls -la", "python3 --version"):
-            check({"tool_name": "Bash", "tool_input": {"command": command}}, True)
-        check({"tool_name": "mcp__github__get_me", "tool_input": {}}, True)
-        check({"tool_name": "mcp__github__pull_request_read", "tool_input": {"method": "get"}}, True)
-        for command in ("gh pr create", "pwd\ngh pr ready", "ls $(gh pr edit --body x)", "unknown"):
-            check({"tool_name": "Bash", "tool_input": {"command": command}}, False)
-        check({"tool_name": "mcp__github__create_pull_request", "tool_input": {}}, False)
-        check({"tool_name": "mcp__github__get_me", "toolName": "Bash", "tool_input": {"command": "gh pr ready"}}, False)
-        check('{"tool_name":"Bash","tool_input":{"command":"gh pr ready","command":"pwd"}}', False)
-        check('{"tool_name":"Bash"', False)
+        def verify_guard():
+            for command in ("pwd", "git status --short", "ls -la", "python3 --version"):
+                check({"tool_name": "Bash", "tool_input": {"command": command}}, True)
+            check({"tool_name": "mcp__github__get_me", "tool_input": {}}, True)
+            check({"tool_name": "mcp__github__pull_request_read", "tool_input": {"method": "get"}}, True)
+            for command in ("gh pr create", "pwd\ngh pr ready", "ls $(gh pr edit --body x)", "unknown"):
+                check({"tool_name": "Bash", "tool_input": {"command": command}}, False)
+            check({"tool_name": "mcp__github__create_pull_request", "tool_input": {}}, False)
+            check({"tool_name": "mcp__github__get_me", "toolName": "Bash", "tool_input": {"command": "gh pr ready"}}, False)
+            check('{"tool_name":"Bash","tool_input":{"command":"gh pr ready","command":"pwd"}}', False)
+            check('{"tool_name":"Bash"', False)
+
+            check(json.dumps({"tool_name": "Bash", "tool_input": {"command": "pwd"}}, indent=4), True)
+            relay = hooks["PostToolUse"][0]["hooks"][0]["command"]
+            result = subprocess.run(relay, shell=True, cwd=self.project, env=env, text=True,
+                                    input='{"hook_event_name":"PostToolUse"}', capture_output=True)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+
+        verify_guard()
+        if node := shutil.which("node"):
+            (binaries / ("python3" if old_python else "python3.9")).unlink()
+            (binaries / "node").symlink_to(node)
+            env["NODE_OPTIONS"] = "--require=missing-module"
+            verify_guard()
 
     def test_claude_can_explain_runtime_repair_without_disabling_the_guard(self):
         self.run_cli("install", "--hosts", "claude")
@@ -1006,12 +1020,12 @@ console.log("plugin callbacks passed")
         self.run_cli("install", "--auto", "off")
         paths = {"codex": ".codex/hooks.json", "claude": ".claude/settings.json",
                  "cursor": ".cursor/hooks.json", "grok": ".grok/hooks/bstack.json"}
-        expected_events = {"codex": "PreToolUse", "claude": "PreToolUse",
-                           "cursor": "beforeShellExecution", "grok": "PreToolUse"}
+        expected_events = {"codex": {"PreToolUse", "PostToolUse"}, "claude": {"PreToolUse", "PostToolUse"},
+                           "cursor": {"beforeShellExecution", "preToolUse"}, "grok": {"PreToolUse"}}
         for host, relative in paths.items():
             value = json.loads((self.project / relative).read_text())
-            self.assertEqual(set(value["hooks"]), {expected_events[host], "preToolUse"} if host == "cursor" else {expected_events[host]})
-            entry = value["hooks"][expected_events[host]][0]
+            self.assertEqual(set(value["hooks"]), expected_events[host])
+            entry = value["hooks"]["beforeShellExecution" if host == "cursor" else "PreToolUse"][0]
             command = entry["command"] if host == "cursor" else entry["hooks"][0]["command"]
             if host == "claude":
                 self.assertIn("${CLAUDE_PROJECT_DIR", command)
@@ -1023,7 +1037,7 @@ console.log("plugin callbacks passed")
         self.run_cli("auto", "off")
         for host, relative in paths.items():
             value = json.loads((self.project / relative).read_text())
-            self.assertEqual(set(value["hooks"]), {expected_events[host], "preToolUse"} if host == "cursor" else {expected_events[host]})
+            self.assertEqual(set(value["hooks"]), expected_events[host])
 
     def test_verification_setting_defaults_ask_and_survives_upgrade(self):
         installed = self.run_cli("install")

@@ -292,6 +292,18 @@ class ReviewPublicationTests(unittest.TestCase):
         source["body"] = body.replace(visible, "Changed review text", 1)
         self.assertIsNone(decoded_receipt(source, self.snapshot["target"]))
 
+    def test_committed_shared_config_evidence_does_not_duplicate_a_review(self):
+        self.evidence[0]["path"] = ".bstack/config.json"
+        github = FakeGitHub(self.snapshot)
+        for run, expected in (("c", "published"), ("f", "already_reviewed")):
+            result = self.result([self.finding], new=["F-one"])
+            result["run_id"] = run * 32
+            result["digest"] = digest({key: value for key, value in result.items() if key != "digest"})
+            path = self.directory / run
+            path.mkdir()
+            self.assertEqual(publish_result(result, path, github, True)["status"], expected)
+        self.assertEqual(len(github.writes), 1)
+
     def test_other_developers_equivalent_receipt_does_not_replace_our_assessment(self):
         result = self.result()
         github = FakeGitHub(self.snapshot)

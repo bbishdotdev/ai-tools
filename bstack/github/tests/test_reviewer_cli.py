@@ -198,7 +198,8 @@ class ReviewerCLI(unittest.TestCase):
         server = http.server.HTTPServer(("127.0.0.1", 0), Capture)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         reviewer_cli.prepare_files(self.work, self.schema, {}, {})
-        role = {"cli": "codex", "model": os.environ.get("BSTACK_TEST_CODEX_MODEL", "gpt-6-astra"), "effort": "low"}
+        role = reviewer_cli.model_cli.REVIEW_DEFAULTS["reviewer_b"].copy()
+        role["model"] = os.environ.get("BSTACK_TEST_CODEX_MODEL", role["model"])
         args = reviewer_cli.build_command(role, self.schema, self.work, self.project, lambda project, cli, args: [cli, *args])
         provider = ('{name="Local inventory probe",base_url="http://127.0.0.1:%d/v1",'
                     'env_key="BSTACK_LOCAL_TEST_KEY",wire_api="responses"}' % server.server_port)
@@ -210,6 +211,8 @@ class ReviewerCLI(unittest.TestCase):
             server.shutdown()
             server.server_close()
         self.assertTrue(captured, "The native CLI did not reach the local fake provider: " + result.stderr.decode(errors="replace")[-2000:])
+        self.assertEqual(captured[0]["model"], role["model"])
+        self.assertEqual(captured[0]["reasoning"]["effort"], "high")
         advertised = []
 
         def collect(value):
@@ -224,6 +227,13 @@ class ReviewerCLI(unittest.TestCase):
         collect(captured[0])
         declared = set()
         for tool in advertised:
+            if tool.get("name") == "send_message_to_user_async" and role["model"] == "gpt-6.3-astra":
+                self.assertEqual(tool["type"], "function")
+                parameters = tool["parameters"]
+                self.assertEqual(set(parameters["properties"]), {"message"})
+                self.assertEqual(parameters["properties"]["message"]["type"], "string")
+                self.assertFalse(parameters["additionalProperties"])
+                continue
             if tool.get("type") != "namespace":
                 declared.add(tool.get("name") or tool.get("type"))
             declared.update(re.findall(r"declare const tools: \{ ([A-Za-z0-9_]+)\(", tool.get("description", "")))

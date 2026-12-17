@@ -192,6 +192,19 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(attempted, ["cli", "rest"])
         self.assertEqual(result["actions"][1]["url"], self.pr["url"] + "#issuecomment-402")
 
+    def test_proxy_denial_in_cli_output_prevents_retry_after_diagnostic_redaction(self):
+        from reviews import ReviewGitHub, WriteRejected, retryable_write
+        github = ReviewGitHub(self.original["target"])
+        action = {"kind": "comment", "destination": {}, "body": "Checked the change."}
+        with patch("host.subprocess.Popen") as process:
+            process.return_value.returncode = 1
+            process.return_value.communicate.return_value = (b"<html>Blocked by policy</html>", b"gh: Resource not accessible by integration (HTTP 403)")
+            with self.assertRaises(WriteRejected) as error:
+                github.submit_action(action, {}, self.project)
+        self.assertIn("403", str(error.exception))
+        self.assertNotIn("<html>", str(error.exception))
+        self.assertFalse(retryable_write(error.exception))
+
     def test_mcp_writer_policy_keeps_permitted_cli_reads(self):
         def cli(args, **kwargs):
             if "graphql" in args:

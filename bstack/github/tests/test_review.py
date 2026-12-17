@@ -33,7 +33,7 @@ name = Path(sys.argv[0]).name
 state = json.loads((home / "state.json").read_text())
 with (home / "events.jsonl").open("a") as stream:
     stream.write(json.dumps({"name": name, "args": args if name in {"git", "gh"} else []}) + "\n")
-if name == "codex" and args[:1] == ["exec"]:
+if name == "codex" and args[:1] == ["exec"] and "--model" in args:
     (home / "codex-args.json").write_text(json.dumps(args))
 if name == "git":
     args = [str(home / "repository") if arg.startswith("https://github.com/") else arg for arg in args]
@@ -57,7 +57,7 @@ if name == "gh":
         raise SystemExit(0)
     endpoint = args[3]
     if endpoint in state.get("blocked_reads", []) or "--method" in args and state.get("reject_writes"):
-        print("gh: Forbidden (HTTP 403)", file=sys.stderr)
+        print("gh: Resource not accessible by integration (HTTP 403)", file=sys.stderr)
         raise SystemExit(1)
     number = 1
     if "--method" in args:

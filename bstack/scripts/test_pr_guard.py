@@ -203,7 +203,7 @@ class PullRequestGuardTests(unittest.TestCase):
 
     def test_pending_alias_rejects_changed_arguments_and_missing_native_identity(self):
         fixture, _, frame, request = self.pending_bridge(server="team-github")
-        for changed in ({"body": "Other body"}, {"repo": "other"}, {"maintainer_can_modify": True}):
+        for changed in ({"body": "Other body"}, {"repo": "other"}, {"draft": 1}, {"maintainer_can_modify": True}):
             with self.subTest(changed=changed):
                 result = self.run_mcp("claude", fixture.root, request["tool"], {**request["arguments"], **changed})
                 self.assertEqual(result.returncode, 2)

@@ -386,7 +386,13 @@ class MCPReviewTests(unittest.TestCase):
         config["github"].update(transport="cli", routes={"read": "mcp"})
         path.write_text(json.dumps(config))
         result = self.bridge_cli("run", "--pr", "https://github.com/example/project/pull/1")
-        (self.project / ".bstack/config.json").write_text('{"github_writes":"mcp"}')
+        policy = self.project / ".bstack/config.json"
+        policy.write_text('{"github_writes":"off"}')
+        self.assertEqual(self.bridge_cli("publish", "--run", result["run"])["status"], "preview")
+        self.bridge_cli("publish", "--run", result["run"], "--write", "--route", "review=mcp", success=False)
+        self.assertEqual(self.native_reservations, 0)
+        self.assertEqual(json.loads((self.home / "published.json").read_text()), [])
+        policy.write_text('{"github_writes":"mcp"}')
         outcome = self.bridge_cli("publish", "--run", result["run"], "--write")
         self.assertEqual(outcome["status"], "published")
         journal = json.loads((Path(result["run"]) / "publication.json").read_text())
@@ -536,6 +542,13 @@ class MCPReviewTests(unittest.TestCase):
                 self.assertEqual(self.bridge_cli("publish", "--run", outcome["run"], "--write")["status"], "already_published")
                 if profile == "github":
                     self.assertIn("#issuecomment-10", json.loads((self.home / "state.json").read_text())["comments"][-1]["body"])
+                else:
+                    policy = self.project / ".bstack/config.json"
+                    policy.write_text('{"github_writes":"off"}')
+                    preview = self.bridge_cli("publish", "--run", outcome["run"])
+                    self.assertEqual(preview["status"], "already_published")
+                    self.assertEqual(preview["hostBridge"]["nativeVerifiedWrites"], 0)
+                    policy.unlink()
 
     def test_changed_writer_stops_before_dispatch_and_changed_head_refreshes(self):
         self.settings("codex")

@@ -54,6 +54,33 @@ class WorkflowTests(unittest.TestCase):
         gh.planner = Planner(self.fixture.root, gh.host, gh.repo, gh.routes, mcp=True)
         return gh
 
+    def test_automatic_promotion_requires_a_permitted_return_to_draft(self):
+        gh = self.controller(transport="mcp")
+        gh.routes = Routes.from_settings({"transport": "mcp", "github_write_methods": {"draft": []}})
+        gh.planner = Planner(self.fixture.root, gh.host, gh.repo, gh.routes, automatic=False, mcp=True)
+        result = pr.publish_bundle(self.fixture.bundle, True, gh)
+        self.assertEqual(result["status"], "draft")
+        self.assertIn("return to draft", " ".join(result["limitations"]))
+        self.assertTrue(self.fake.raw[99]["draft"])
+        self.assertEqual([ctx["operation"] for _, _, ctx in self.connection.calls if ctx["write"]], ["create"])
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("shutil.which", return_value="/bin/gh")
+    def test_automatic_inventory_recovers_missing_bodies_when_other_readers_are_blocked(self, _):
+        from subprocess import CompletedProcess
+        from test_pr import raw_pr
+        gh = self.controller()
+        self.fake.raw[7] = raw_pr(body="Details.")
+        exchange = self.connection.exchange
+        def intercept(tool, args, **context):
+            if tool.endswith("list_pull_requests"):
+                return {"structuredContent": [{k: v for k, v in self.fake.raw[7].items() if k != "body"}]}
+            return exchange(tool, args, **context)
+        self.connection.exchange = intercept
+        with patch.object(gh, "run", return_value=CompletedProcess([], 1, "", "HTTP 403")):
+            self.assertEqual([(pr["number"], pr["body"]) for pr in gh.pulls()], [(7, "Details.")])
+        self.assertEqual([tool for tool, _, _ in self.connection.calls], ["mcp__github__pull_request_read"])
+
     @patch.dict("os.environ", {}, clear=True)
     @patch("shutil.which", return_value="/bin/gh")
     def test_incomplete_readbacks_switch_only_the_reader_after_create(self, _):
@@ -97,6 +124,22 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, "mutation_rejected")
                 self.assertNotIn("Blocked by policy", json.dumps(error.exception.details))
                 self.assertFalse(any(ctx["write"] for _, _, ctx in self.connection.calls))
+
+    @patch.dict("os.environ", {"GH_TOKEN": "fixture"}, clear=True)
+    @patch("shutil.which", return_value=None)
+    def test_structured_denial_in_any_response_field_stops_writes(self, _):
+        from forge import RESTTransport
+        gh = self.controller(routes={"read": "mcp"})
+        denial = {"message": "Resource not accessible by integration", "reason": "organization policy"}
+        def request(client, method, path, data=None, global_path=False):
+            if method == "GET":
+                return 200, json.dumps({"login": "fixture-writer"} if path == "user" else self.connection.identity)
+            self.assertEqual((method, path), ("POST", "pulls"))
+            return 403, json.dumps(denial)
+        with patch.object(RESTTransport, "request", request), self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.fixture.bundle, True, gh)
+        self.assertEqual(error.exception.code, "mutation_rejected")
+        self.assertFalse(any(ctx["write"] for _, _, ctx in self.connection.calls))
 
     @patch.dict("os.environ", {}, clear=True)
     @patch("shutil.which", return_value="/bin/gh")

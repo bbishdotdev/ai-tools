@@ -606,6 +606,7 @@ class PRTests(unittest.TestCase):
         self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
         self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
         previous, self.bundle = self.bundle, self.root / "new"
+        self.scan_path = self.root / "second.json"
         self.body_path.write_text("Fix BUG-23. Updated.\n")
         self.prepare(gh, ticket_hosts=["tickets.example"])
         self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "ready")
@@ -626,6 +627,7 @@ class PRTests(unittest.TestCase):
                                       "[BUG-23](https://tickets.example/browse/BUG-23) plus changes")):
             with self.subTest(link=link):
                 self.bundle = self.root / str(index)
+                self.scan_path = self.root / f"scan-{index}.json"
                 gh, _ = self.prepare(ticket_hosts=["tickets.example"])
                 gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"].replace("BUG-23", link))
                 for _ in range(2):
@@ -708,6 +710,21 @@ class PRTests(unittest.TestCase):
         self.assertNotIn("](assets/", gh.raw[99]["body"])
         edit = self.mutations(gh, "edit")[0]
         self.assertEqual(edit[edit.index("--attach") + 1], "assets/flow.svg")
+
+    def test_unrecognized_attachment_readback_is_never_authority_for_a_refresh(self):
+        gh, _ = self.prepare(media=True)
+        gh.after_edit = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + "External edit")
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "upload_incomplete")
+        previous, self.bundle = self.bundle, self.root / "next"
+        self.scan_path = self.root / "next.json"
+        self.body_path.write_text("New content.\n")
+        self.prepare(gh)
+        with self.assertRaises(pr.Error) as error:
+            pr.refresh_bundle(self.bundle, previous, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
 
     def test_missing_attach_uses_complete_fallback(self):
         gh, _ = self.prepare(media=True)
