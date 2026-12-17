@@ -18,7 +18,7 @@ sh .bstack/package/runtime/launch.sh . github/pr.py scan --project "$PWD" --repo
 sh .bstack/package/runtime/launch.sh . engineering/review-pr/scripts/review.py run --project "$PWD" --pr https://github.com/owner/repo/pull/123 --transport mcp --source local --bridge-mode file
 ```
 
-Read the background task's output file as it grows. For each new `request` frame, open its `file` and call the indicated tool once as described below. Keep the helper running. Use a separate Bash call to return the raw tool result as JSON. Replace `RUN-SEQUENCE` with the exact frame ID and point `--result` at the private file containing that result.
+Read the background task's output file as it grows. For each new `request` frame, open its `file` and call the indicated tool once as described below. Keep the helper running. With native Claude Code or Codex hooks, the matching `PostToolUse` event can deliver a structured MCP result automatically in file mode. Check for the next frame or removal of the request file before doing anything else. The pre-call reservation must match the host, tool, input and call ID. If hooks are absent or the result shape is unsupported and the same request is still pending, use a separate Bash call to deliver the original result once. Never repeat the tool call to recover its output. Replace `RUN-SEQUENCE` with the exact frame ID and point `--result` at the private file containing that result.
 
 ```sh
 sh .bstack/package/runtime/launch.sh . shared/github/bridge.py respond --project "$PWD" --id RUN-SEQUENCE --result /private/tool-result.json
@@ -33,7 +33,7 @@ For an authorized publication, pass `--bridge-mode file` again on `publish` or P
 1. Read the short stdout frame. Its `file` points to a private JSON request under the consumer's `.bstack/publication/bridges/` directory. Read that file without printing the full body or raw responses into logs.
 2. For an MCP request, discover the exact named tool and check its actual schema. A `verify_writer` request is a required read through the selected writer connection, even when other reads use a separate transport. Preserve its pinned commit and return the actual commit metadata. The supported profiles use the official GitHub MCP tools or the Codex GitHub connector. Invoke that exact tool with the complete `arguments` object unchanged. Never strip fields, substitute another tool, or send the request through another route after a denial. Let ordinary host approval run.
 3. Preserve the provider's result object, including `isError`, `structuredContent` and text content. Do not synthesize a successful receipt from a guessed PR URL.
-4. In file mode use `respond` above. In stdio mode save the result to `response_file` in the private envelope below and send only the control frame to stdin. Continue until the helper emits a `result` frame, then read its file and report that result.
+4. In file mode let the hook deliver the result and use `respond` above only for a remaining request. In stdio mode save the result to `response_file` in the private envelope below and send only the control frame to stdin. Continue until the helper emits a `result` frame, then read its file and report that result.
 
 A request frame has this shape:
 

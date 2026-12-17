@@ -21,7 +21,7 @@ During preflight, add a comment. Finish a CI check during adjudication and add a
 
 Push an empty commit during review. Confirm the assessment survives without a second pass and publication can leave a comment linked to the reviewed commit without voting on the new head. Push a real code change and verify that the runner reviews the delta and keeps its existing three-pass limit.
 
-Exercise a large PR whose metadata triggers an early `consent_required` result. Confirm no discussion collection, Git fetch, tree extraction or model invocation occurs. Exercise the exact-diff/context warning when metadata cannot establish size, before extraction and models. Approve the returned head once and complete a review above the old size thresholds without another size question. Confirm an automatic head or base change cannot reuse that permission and the actual preflight batch count is reserved within the existing daily limit.
+Exercise a PR with 2,500 changed paths and no other workload trigger, then 2,501. Only the second count should cause early `consent_required`. Confirm no discussion collection, Git fetch, tree extraction or model invocation occurs. Exercise the exact-diff/context warning when metadata cannot establish size, before extraction and models. Approve the returned head once and complete a review above the old size thresholds without another size question. Confirm an automatic head or base change cannot reuse that permission and the actual preflight batch count is reserved within the existing daily limit.
 
 Cover a huge single line, multibyte text, discussion records and final-fragment evidence. Reconstruct the source bytes from preflight batches, check each complete serialized request's bound, reject findings outside that batch, and prove a final-batch hold or failure prevents reviewers. Read indexed reviewer, prior-report and adjudicator evidence through a reader with a per-line cap; reconstruct every byte and verify its hash. This establishes delivery and orchestration, not model inspection quality.
 
@@ -53,7 +53,9 @@ Resume that assessment when a previously excluded method becomes permitted. Expl
 
 Exercise ID-only write responses followed by exact readback, known rejections, uncertain writes and native authorization of each sending action's selected method. Alter the body, destination, event, head or action binding and confirm dispatch is rejected. An unavailable whole-review reaction must produce the linked acknowledgement shown in the preview. It must not react to the PR and claim to have reacted to a review. Reviewer sessions must retain their current restrictions without inheriting the controller's MCP connection.
 
-Enable `github-writes mcp` after saving an assessment with CLI methods. Preview and publish against a local fixture. Confirm the current project policy still applies, read methods stay available, and no CLI write runs. Check the CLI-only feedback helper can preview but refuses to publish under this policy.
+Enable `github-writes mcp` after saving an assessment with CLI methods. Preview and publish against a local fixture. Confirm the current project policy still applies, read methods stay available, and no CLI write runs. Exercise `resolve-pr` against both profiles. Verify the actual tool name and argument set for a review body, a timeline comment and an inline reply. Require readback and no duplicate on replay. With writes off, confirm preview still works and a pinned writer cannot publish.
+
+Commit a target policy requiring human review of `.bstack/**`. Change a shared file while removing that rule in the PR. Check the target rule still withholds AI approval. A linked standard under `.bstack/` must fail validation.
 
 ## Live calibration, when requested
 

@@ -4,6 +4,12 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
+- PR review uses GPT-6.3 Astra at high effort by default for the Codex reviewer. The changed-path warning starts above 2,500. Projects can require a human for committed `.bstack/` changes.
+- Projects can turn GitHub writes off or limit each operation. Publication checks incomplete readbacks, stops on unclear access denials and reports local evidence when image delivery is unavailable.
+- The file bridge can collect MCP results through Claude Code and Codex hooks. Timeline replies use each connector’s own tool. Direct Python preparation with `-B` retains attribution.
+- Timestamp-only updates no longer invalidate other PR scans. Preparation can allow specific issue trackers to link ticket keys.
+- Basic diagnostics remain available with a fallback parser when Python 3.11+ is missing. Legacy Claude hook cleanup recognizes leftover generated scripts.
+
 ## Published releases
 
 | Version | Date | Notes |
