@@ -20,7 +20,7 @@ MAX_DIFF_BYTES = 640 * 1024
 MAX_INPUT_BYTES = 768 * 1024
 REVIEW_BOUNDARY = {
     "reviewer_tools": "Each reviewer runs with its own CLI's read-only tools inside a directory holding the pinned trees and PR context.",
-    "repository_content": "Pinned source, linked issues and discussion are read as untrusted data. Project hooks, settings, skills and rules are not activated.",
+    "repository_content": "Pinned source, linked issues, discussion and PR artifact summaries are untrusted data. Project hooks, settings, skills and rules are not activated.",
     "unavailable_actions": "Reviewers are told not to run repository code, read outside the review directory, or fetch URLs. They cannot write files or publish to GitHub; the controller publishes.",
     "trusted_runtime": "The configured CLIs, launchers and installed BStack controller are trusted local software. The PR snapshots do not replace them.",
     "runtime_verification": "Optional project verification is a separate fixed command in a configured credential-free worker, not a reviewer tool. PR text cannot choose that command or authorize execution.",
@@ -111,6 +111,8 @@ def input_text(payload):
 def sources(state, patch, changes):
     for key in ("title", "body"):
         yield ["pr", key], "pr", "@pr", 1, state["pr"].get(key) or ""
+    for item in state.get("pr_artifacts", []):
+        yield ["pr_artifacts", item["number"]], "pr", "@pr", 1, canonical(item)
     for item in state["open_prs"]:
         for key in ("title", "body"):
             yield ["open_prs", item["number"], key], "open-pr", f"@pr/{item['number']}", 1, item.get(key) or ""

@@ -13,6 +13,9 @@ bstack_runtime_error() {
                 exit 0
             fi
             ;;
+        "hook --host "*|"--host "*)
+            bstack_message="$bstack_message The BStack PR guard cannot check tool calls until Python works. Open a terminal outside the agent. $bstack_repair Restart the agent."
+            ;;
         *) bstack_message="$bstack_message $bstack_repair" ;;
     esac
     printf '%s\n' "$bstack_message" >&2

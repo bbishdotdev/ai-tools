@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import re
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -9,11 +10,27 @@ from accounts import rejected_value, valid_login
 from bridge import BridgeError
 from cli_output import command_failure
 from contracts import ReviewError, canonical
-from forge import MAX_BYTES, TransportError, GraphQLTransport, RESTTransport, mcp_value
-from routes import METHODS, Routes, method, settings_overrides
+from forge import MAX_BYTES, CLITransport, GraphQLTransport, MCPTransport, RESTTransport, TransportError, mcp_failure, mcp_value
+from pr_artifacts import ArtifactClient
+from routes import METHODS, Planner, Routes, alternate_allowed, method, settings_overrides
 from graphql import GraphQLError
 from host import CommandFailure, command
 from review_actions import action_request
+
+
+class ReadUnavailable(ReviewError):
+    pass
+
+
+class TargetConflict(ReviewError):
+    pass
+
+
+def check_read_failure(error):
+    if getattr(error, "code", None) in {"github_target_changed", "invalid_target", "writer_target_mismatch"}:
+        raise TargetConflict(str(error)) from error
+    if isinstance(error, GraphQLError) and error.code not in {"unsupported_capability", "github_read_incomplete", "github_read_failed"}:
+        raise ReviewError(str(error)) from error
 
 
 class WriteRejected(ReviewError):
@@ -22,6 +39,14 @@ class WriteRejected(ReviewError):
 
 class WriteNotSent(ReviewError):
     pass
+
+
+def retryable_write(error):
+    cause = error.__cause__
+    if isinstance(error, WriteRejected):
+        return alternate_allowed({"diagnostic": str(error)})
+    return isinstance(error, WriteNotSent) and (isinstance(cause, (ReadUnavailable, CommandFailure)) or
+                                                getattr(cause, "code", None) in {"credentials_unavailable", "unsupported_capability", "github_read_failed"})
 
 
 def connection_settings(value=None):
@@ -42,7 +67,7 @@ def connection_settings(value=None):
     return result
 
 
-REVIEW_READS = {"metadata", "inventory", "comments", "reviews", "inline", "checks", "policy", "actor"}
+REVIEW_READS = {"metadata", "inventory", "comments", "reviews", "inline", "checks", "policy", "actor", "artifact_read"}
 REVIEW_OPERATIONS = REVIEW_READS | {"review", "reply", "comment", "reaction"}
 
 
@@ -159,11 +184,15 @@ def check_writer_revision(current, item, result):
 
 
 class ReviewGitHub:
-    def __init__(self, target, connection=None, bridge=None):
+    def __init__(self, target, connection=None, bridge=None, *, project=None):
         self.target = target
         self.connection = connection_settings(connection)
         self.bridge = bridge
         self.routes = Routes.from_settings(self.connection)
+        self.planner = None
+        if project is not None:
+            self.planner = Planner(project, target["host"], target["repo"], self.routes,
+                                   automatic="transport" not in (connection or {}), mcp=bridge is not None)
         self.clients = {}
         self.graph = GraphQLTransport(target["repo"], target["host"], self._raw_cli if self.connection["transport"] == "gh-graphql" else None) if self.connection["transport"] in {"graphql", "gh-graphql"} else None
         self.prefix = f"repos/{target['repo']}/"
@@ -186,8 +215,51 @@ class ReviewGitHub:
                                                               "mcp_server": selected.server, "exclude_methods": sorted(self.routes.excluded)}, self.bridge)
         return self.clients[selected]
 
+    def choices(self, operation):
+        if self.planner:
+            return self.planner.candidates(operation)
+        return (self.routes.for_operation(operation),)
+
+    def read_using(self, operation, read):
+        if not self.planner:
+            return read(self.for_operation(operation))
+        last = None
+        for selected in self.choices(operation):
+            try:
+                value = read(self.connection_for(selected))
+            except (ReadUnavailable, CommandFailure, TransportError, GraphQLError) as exc:
+                check_read_failure(exc)
+                self.planner.failed(operation, selected)
+                last = exc
+                continue
+            self.planner.remember(operation, selected)
+            return value
+        raise ReviewError(str(last) if last else f"No permitted GitHub method available for {operation}")
+
+    def evidence(self, head):
+        mode = getattr(self.bridge, "mcp_artifacts", None)
+
+        def collect(bound):
+            repo, host = self.target["repo"], self.target["host"]
+            route = bound.routes.default
+            if route.name == "mcp":
+                if not mode or not self.bridge:
+                    raise ReadUnavailable("No MCP artifact reader was advertised")
+                client = MCPTransport(repo, host, route.profile, route.server, self.bridge)
+            elif route.name == "cli":
+                client = CLITransport(SimpleNamespace(repo=repo, host=host, run=bound._raw_cli))
+            elif route.name in {"rest", "gh-rest"}:
+                client = RESTTransport(repo, host, bound._raw_cli if route.name == "gh-rest" else None)
+            else:
+                raise ReadUnavailable("Unsupported artifact reader")
+            return ArtifactClient(client, self.target["number"], mcp_mode=mode).evidence(head)
+
+        try:
+            return self.read_using("artifact_read", collect)
+        except (ReviewError, TransportError, ValueError, OSError):
+            return []
+
     def _raw_cli(self, args, data=None):
-        from types import SimpleNamespace
         try:
             output = command(["gh", *args], data=data, env={"GH_HOST": self.target["host"], "GH_PROMPT_DISABLED": "1"})
             return SimpleNamespace(returncode=0, stdout=output, stderr="")
@@ -208,20 +280,14 @@ class ReviewGitHub:
         try:
             result = self.bridge.exchange(prefix + tool, arguments, operation=context.pop("operation", "review_read"), binding=self.binding, **context)
         except (BridgeError, ValueError, OSError) as exc:
-            raise ReviewError(command_failure("", str(exc))) from exc
+            raise ReadUnavailable(command_failure("", str(exc))) from exc
         if isinstance(result, dict) and result.get("isError"):
-            detail = command_failure("", "\n".join(item.get("text", "") for item in result.get("content", []) if item.get("type") == "text") or json.dumps(result.get("structuredContent", {})))
-            structured = result.get("structuredContent") or {}
-            status = structured.get("status_code", structured.get("status", (structured.get("error_data") or {}).get("status"))) if isinstance(structured, dict) else None
-            status = int(status) if isinstance(status, str) and re.fullmatch(r"[1-5][0-9]{2}", status) else status
-            rejected = {400, 401, 403, 404, 405, 409, 410, 413, 415, 422}
-            codes = r"(?:400|401|403|404|405|409|410|413|415|422)"
-            explicit_status = re.search(r"\b(?:HTTP(?:/[12](?:\.\d)?)?|GitHub API error|unexpected status|non-200 OK status code)[ :]+" + codes + r"\b", detail)
-            api_host = "api.github.com" if self.target["host"] == "github.com" else self.target["host"]
-            provider_status = re.search(r"\b(?:POST|PUT|PATCH|DELETE) https://" + re.escape(api_host) + r"/\S+: " + codes + r"\b", detail)
-            if context.get("write") and (type(status) is int and status in rejected or explicit_status or provider_status):
-                raise WriteRejected(detail)
-            raise ReviewError(detail)
+            error = mcp_failure(result, self.target["host"])
+            if context.get("write"):
+                if error.status in {400, 401, 403, 404, 405, 409, 410, 413, 415, 422}:
+                    raise WriteRejected(f"HTTP {error.status}: {error}")
+                raise ReviewError(str(error))
+            raise ReadUnavailable(str(error))
         if raw or context.get("write"):
             if not isinstance(result, dict):
                 raise ReviewError("Expected an MCP tool result object")
@@ -229,7 +295,7 @@ class ReviewGitHub:
         try:
             return mcp_value(result)
         except (TransportError, ValueError, OSError) as exc:
-            raise ReviewError(command_failure("", str(exc))) from exc
+            raise ReadUnavailable(command_failure("", str(exc))) from exc
 
     def _api(self, path, pages=False, data=None, global_path=False):
         if self.connection["transport"] in {"graphql", "gh-graphql"}:
@@ -239,7 +305,8 @@ class ReviewGitHub:
                 value = self.graph.read(path, pages=pages, global_path=global_path)
                 return [item for page in value for item in page] if pages else value
             except (TransportError, GraphQLError) as exc:
-                raise ReviewError(str(exc)) from exc
+                check_read_failure(exc)
+                raise ReadUnavailable(str(exc)) from exc
         if pages:
             if self.connection["transport"] in {"cli", "gh-rest"}:
                 result = self._cli(path, True)
@@ -263,10 +330,11 @@ class ReviewGitHub:
                 detail = f"HTTP {status}: {command_failure(body, '')}"
                 if data is not None and 400 <= status < 500 and status not in {408, 429}:
                     raise WriteRejected(detail)
-                raise ReviewError(detail)
+                raise ReadUnavailable(detail)
             return json.loads(body)
         except (TransportError, ValueError) as exc:
-            raise ReviewError(str(exc)) from exc
+            check_read_failure(exc)
+            raise ReadUnavailable(str(exc)) from exc
 
     def _cli(self, path, pages=False, data=None, global_path=False):
         args = ["gh", "api", "--hostname", self.target["host"], path if global_path else self.prefix + path]
@@ -274,17 +342,20 @@ class ReviewGitHub:
             args += ["--paginate", "--slurp"]
         if data is not None:
             args += ["--method", "POST", "--input", "-"]
-        if data is not None and getattr(self, "before_write", None):
+        writing = data is not None and (path != "graphql" or data.get("query", "").lstrip().startswith("mutation"))
+        if writing and getattr(self, "before_write", None):
             self.before_write({"protocol": "graphql" if path == "graphql" else "rest", "method": "POST", "path": path if global_path else self.prefix + path, "data": data})
         try:
             output = command(args, data=canonical(data) if data is not None else None, env={"GH_HOST": self.target["host"], "GH_PROMPT_DISABLED": "1"})
             return json.loads(output)
         except CommandFailure as exc:
-            if data is not None and re.search(r"\bHTTP[ :]+(?:400|401|403|404|405|409|410|413|415|422)\b", exc.detail):
+            if writing and re.search(r"\bHTTP[ :]+(?:400|401|403|404|405|409|410|413|415|422)\b", exc.detail):
                 raise WriteRejected(exc.detail) from exc
             raise
+        except (ReviewError, OSError) as exc:
+            raise ReadUnavailable(str(exc)) from exc
         except ValueError as exc:
-            raise ReviewError("GitHub returned invalid JSON") from exc
+            raise ReadUnavailable("GitHub returned invalid JSON") from exc
 
     def _pages(self, fetch, key=None, limit=2000):
         items, seen, size = [], set(), 0
@@ -314,9 +385,9 @@ class ReviewGitHub:
         return self._mcp("pull_request_read", {"owner": self.owner, "repo": self.repo, "pullNumber": self.target["number"], "method": method, **arguments})
 
     def metadata(self):
-        selected = self.for_operation("metadata")
-        if selected is not self:
-            return selected.metadata()
+        return self.read_using("metadata", lambda bound: bound._metadata())
+
+    def _metadata(self):
         raw = self._read_pr("get") if self.official else self._api(f"pulls/{self.target['number']}")
         return pr_metadata(raw, self.target)
 
@@ -324,8 +395,7 @@ class ReviewGitHub:
         numbers = closing_numbers(pr["body"], self.target, only)
         if not numbers:
             return []
-        selected = self.for_operation("metadata")
-        return [selected._issue(number) for number in numbers]
+        return self.read_using("metadata", lambda bound: [bound._issue(number) for number in numbers])
 
     def _issue(self, number):
         if self.official:
@@ -345,9 +415,9 @@ class ReviewGitHub:
         return {"number": number, "title": title, "body": body or ""}
 
     def actor(self):
-        selected = self.for_operation("actor")
-        if selected is not self:
-            return selected.actor()
+        return self.read_using("actor", lambda bound: bound._actor())
+
+    def _actor(self):
         value = (self._mcp("get_me", {}) if self.official else self._mcp("get_user_login", {})) if self.connection["transport"] == "mcp" else self._api("user", global_path=True)
         login = value.get("login") if isinstance(value, dict) else None
         if not valid_login(login):
@@ -355,9 +425,9 @@ class ReviewGitHub:
         return login
 
     def file_at(self, commit, path):
-        selected = self.for_operation("policy")
-        if selected is not self:
-            return selected.file_at(commit, path)
+        return self.read_using("policy", lambda bound: bound._file_at(commit, path))
+
+    def _file_at(self, commit, path):
         try:
             if self.connection["transport"] == "mcp" and not self.official:
                 response = self._mcp("fetch_file", {"repository_full_name": self.target["repo"], "path": path, "ref": commit, "encoding": "utf-8"}, raw=True)
@@ -390,10 +460,17 @@ class ReviewGitHub:
                 return resources[0]["text"] if "text" in resources[0] else base64.b64decode(resources[0]["blob"], validate=True).decode()
             value = self._api(f"contents/{quote(path, safe='/')}?ref={commit}")
         except ReviewError as error:
-            if re.search(r"\b(?:HTTP[ :]+|GitHub API error )404\b", str(error)):
-                return None
-            raise
+            if self.official or self.graph or not re.search(r"\b(?:HTTP[ :]+|GitHub API error )404\b", str(error)):
+                raise
+            value = {"message": "Not Found"}
         if isinstance(value, dict) and value.get("message") == "Not Found":
+            if not self.graph:
+                revision = self._api(f"commits/{commit}?per_page=1")
+                expected = f"https://{self.target['host']}/{self.target['repo']}/commit/{commit}"
+                if not isinstance(revision, dict) or not revision.get("sha") or not revision.get("html_url"):
+                    raise ReadUnavailable("Cannot verify access to the pinned PR policy revision")
+                if revision["sha"] != commit or revision["html_url"] != expected:
+                    raise ReviewError("GitHub returned the wrong PR policy revision or repository")
             return None
         if not isinstance(value, dict) or value.get("type") != "file" or value.get("encoding") != "base64" or not isinstance(value.get("content"), str):
             raise ReviewError(f"Cannot read {path} from the pinned target revision")
@@ -402,7 +479,7 @@ class ReviewGitHub:
         except (ValueError, UnicodeError) as error:
             raise ReviewError(f"Invalid text in {path} at the pinned target revision") from error
 
-    def _threads(self):
+    def _threads(self, thread_states=None):
         comments, cursor, seen, threads = [], None, set(), set()
         for _ in range(1001):
             value = self._read_pr("get_review_comments", perPage=100, **({"after": cursor} if cursor else {}))
@@ -429,6 +506,9 @@ class ReviewGitHub:
                     seen.add(identity)
                     comments.append({**row, "id": identity, "in_reply_to_id": root})
                     root = root or identity
+                if thread_states is not None:
+                    thread_states.append({"id": thread["id"], "root_id": root, "resolved": thread.get("is_resolved"),
+                                          "outdated": thread.get("is_outdated")})
             if len(comments) > 2000:
                 raise ReviewError("PR discussion exceeds 2000 entries")
             info = value["pageInfo"]
@@ -445,17 +525,22 @@ class ReviewGitHub:
         raise ReviewError("MCP thread pagination did not finish")
 
     def inventory(self):
-        selected = self.for_operation("inventory")
-        if selected is not self:
-            return selected.inventory()
+        return self.read_using("inventory", lambda bound: bound._inventory())
+
+    def _inventory(self):
         if self.official:
-            return self._pages(lambda page: self._mcp("list_pull_requests", {"owner": self.owner, "repo": self.repo, "state": "open", "page": page, "perPage": 100}), limit=10000)
-        return self._api("pulls?state=open&per_page=100", pages=True)
+            pulls = self._pages(lambda page: self._mcp("list_pull_requests", {"owner": self.owner, "repo": self.repo, "state": "open", "page": page, "perPage": 100}), limit=10000)
+        else:
+            pulls = self._api("pulls?state=open&per_page=100", pages=True)
+        inventory = [pr_metadata(item) for item in pulls]
+        if len({item["number"] for item in inventory}) != len(inventory):
+            raise ReviewError("Open PR pagination changed during collection; retry")
+        return sorted((item for item in inventory if item["number"] != self.target["number"]), key=lambda item: item["number"])
 
     def discussion(self, label):
-        selected = self.for_operation(label)
-        if selected is not self:
-            return selected.discussion(label)
+        return self.read_using(label, lambda bound: bound._discussion(label))
+
+    def _discussion(self, label):
         if self.official:
             if label == "inline":
                 return self._threads()
@@ -469,25 +554,23 @@ class ReviewGitHub:
         empty = {"comments": [], "reviews": [], "inline": []}
         if pr["state"] != "open" or pr.get("merged") or pr.get("mergeable") is False or pr.get("mergeable_state") == "dirty":
             return {"target": self.target, "pr": pr, "open_prs": [], "discussion": empty}
-        number = self.target["number"]
-        pulls = self.inventory()
-        collections = {label: self.discussion(label) for label in ("comments", "reviews", "inline")}
-        inventory = sorted([pr_metadata(item) for item in pulls if item["number"] != number], key=lambda item: item["number"])
-        if len({item["number"] for item in inventory}) != len(inventory):
-            raise ReviewError("Open PR pagination changed during collection; retry")
-        discussion = {}
-        for label, items in collections.items():
+        def collect(bound, label):
+            items = bound._discussion(label)
             if len(items) > 2000:
                 raise ReviewError("PR discussion exceeds 2000 entries; narrow the review context before running")
-            discussion[label] = [discussion_item(item) for item in items]
-            if len({item["id"] for item in discussion[label]}) != len(items):
+            entries = [discussion_item(item) for item in items]
+            if len({item["id"] for item in entries}) != len(entries):
                 raise ReviewError("GitHub repeated a discussion entry")
+            return entries
+
+        inventory = self.inventory()
+        discussion = {label: self.read_using(label, lambda bound: collect(bound, label)) for label in empty}
         return {"target": self.target, "pr": pr, "open_prs": inventory, "discussion": discussion}
 
     def checks(self, head):
-        selected = self.for_operation("checks")
-        if selected is not self:
-            return selected.checks(head)
+        return self.read_using("checks", lambda bound: bound._checks(head))
+
+    def _checks(self, head):
         if self.official:
             if self.metadata()["head"]["sha"] != head:
                 raise ReviewError("PR head changed while collecting checks")
@@ -508,31 +591,39 @@ class ReviewGitHub:
                 "statuses": [{key: item.get(key) for key in ("context", "state", "description", "target_url")} for item in statuses]}
 
     def supports_reaction(self, kind):
-        selected = self.for_operation("reaction")
-        if selected is not self:
-            return selected.supports_reaction(kind)
-        if kind == "reviews" and self.connection["transport"] in {"rest", "gh-rest"}:
-            return False
-        return self.connection["transport"] != "mcp" or self.connection["mcp_profile"] == "codex" and kind != "reviews"
+        return any((route.name not in {"rest", "gh-rest"} or kind != "reviews")
+                   and (route.name != "mcp" or route.profile == "codex" and kind != "reviews")
+                   for route in self.choices("reaction"))
 
-    def require_actions(self, actions):
-        for item in actions:
-            selected = self.for_operation(item["kind"])
-            if selected.connection["transport"] == "mcp":
+    def writers(self, item):
+        routes = []
+        error = f"No permitted GitHub method supports {item['kind']}"
+        for route in self.choices(item["kind"]):
+            selected = self.connection_for(route)
+            if route.name == "mcp":
                 try:
                     action_request(selected.binding, self.target, item, "a" * 40)
                 except (KeyError, ValueError) as exc:
-                    raise ReviewError(str(exc)) from exc
+                    error = str(exc)
+                    continue
             if item["kind"] == "reaction" and not selected.supports_reaction(item["destination"]["kind"]):
-                raise ReviewError("Selected method does not support this reaction; select an allowed capable route")
+                continue
+            routes.append(route)
+        if not routes:
+            raise ReviewError(error)
+        return routes
 
-    def prepare_action(self, item, result, actor):
-        selected = self.for_operation(item["kind"], bound=True)
+    def require_actions(self, actions):
+        for item in actions:
+            self.writers(item)
+
+    def prepare_action(self, item, result, actor, route=None):
+        route = route or self.routes.for_operation(item["kind"])
+        selected = self.connection_for(route)
         try:
             if selected.actor().casefold() != actor.casefold():
                 raise ReviewError("The selected writer differs from the original review actor")
             check_writer_revision(selected.metadata(), item, result)
-            route = self.routes.for_operation(item["kind"])
             return {**route.record(), "actor": actor, "target": dict(self.target)}
         except (ReviewError, ValueError, TransportError, GraphQLError) as exc:
             raise WriteNotSent(str(exc)) from exc
@@ -546,6 +637,16 @@ class ReviewGitHub:
         return value["data"]
 
     def reaction_present(self, item, user):
+        if self.planner:
+            candidates = self.writers(item)
+            attempt = item.get("attempt", {})
+            candidates.sort(key=lambda route: route.name != attempt.get("method"))
+            for route in candidates:
+                try:
+                    return self.connection_for(route)._reaction_present(item, user)
+                except (ReadUnavailable, CommandFailure) as exc:
+                    if route == candidates[-1]:
+                        raise
         attempt = item.get("attempt")
         if attempt:
             chosen = method({key: attempt[key] for key in ("method", "profile", "server") if key in attempt})
@@ -555,8 +656,9 @@ class ReviewGitHub:
                 selected = self if chosen == self.routes.default and not self.routes.overrides else self.connection_for(chosen)
         else:
             selected = self.for_operation("reaction")
-        if selected is not self:
-            return selected.reaction_present(item, user)
+        return selected._reaction_present(item, user)
+
+    def _reaction_present(self, item, user):
         if self.connection["transport"] in {"graphql", "gh-graphql"}:
             try:
                 return self.graph.api.reaction_present(item, user, self.target["number"])
@@ -583,8 +685,8 @@ class ReviewGitHub:
             if not cursor:
                 raise ReviewError("GitHub returned incomplete reaction pagination")
 
-    def submit_action(self, item, result, directory):
-        selected = self.for_operation(item["kind"], bound=True)
+    def submit_action(self, item, result, directory, route=None):
+        selected = self.connection_for(route) if route else self.for_operation(item["kind"], bound=True)
         if selected is not self:
             selected.before_write = getattr(self, "before_write", None)
         response = selected._submit_action(item, result, directory)
@@ -634,7 +736,8 @@ class ReviewGitHub:
                 return receipt
             kind = "reviews" if item["kind"] == "review" else "inline" if item["kind"] == "reply" else "comments"
             actor = self.actor()
-            candidates = [entry for entry in self.state()["discussion"][kind] if entry["body"] == item["body"] and entry["author"].casefold() == actor.casefold()]
+            entries = (discussion_item(row) for row in self.discussion(kind))
+            candidates = [entry for entry in entries if entry["body"] == item["body"] and entry["author"].casefold() == actor.casefold()]
             if len(candidates) != 1:
                 raise ReviewError("GitHub did not return one exact written review action")
             response = candidates[0]
