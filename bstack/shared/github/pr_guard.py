@@ -10,7 +10,7 @@ import uuid
 sys.dont_write_bytecode = True
 from attribution import ExistingContext, attach, helper_positions
 from attribution_hosts import arguments, capture, identity
-from bridge import authorize_pending, pending_tool
+from bridge import authorize_pending, pending_tool, relay_result
 
 
 HELPER = Path(__file__).resolve().parents[2] / "github/pr.py"
@@ -133,6 +133,8 @@ def mcp_publication_denied(host, payload):
                operation == "update" and ("body" in detail or "draft" in detail) or
                project is not None and pending_tool(project, tool))
     if not guarded:
+        if project and host in ("claude", "codex") and isinstance(payload.get("tool_input"), dict):
+            authorize_pending(project, tool, detail, identity(payload)[1], host, write=False)
         return False
     return project is None or not authorize_pending(project, tool, detail, identity(payload)[1], host)
 
@@ -173,6 +175,7 @@ def record_decision(host, payload, command, denied):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", required=True, choices=("codex", "claude", "cursor", "grok", "copilot", "opencode", "amp"))
+    parser.add_argument("--relay", action="store_true")
     parser.add_argument("--probe", action="store_true", help="Check startup without processing a tool call")
     args = parser.parse_args()
     if args.probe:
@@ -185,6 +188,13 @@ def main():
         payload = json.load(sys.stdin)
     except (ValueError, OSError):
         payload = {}
+    if args.relay:
+        if (isinstance(payload, dict) and payload.get("hook_event_name") == "PostToolUse"
+                and isinstance(payload.get("cwd"), str) and os.path.isabs(payload["cwd"])
+                and isinstance(payload.get("tool_name"), str) and payload["tool_name"].startswith("mcp__")):
+            relay_result(payload["cwd"], payload["tool_name"], payload.get("tool_input"),
+                         identity(payload)[1], args.host, payload.get("tool_response"))
+        return 0
     command = shell_command(args.host, payload) if isinstance(payload, dict) else None
     denied = (isinstance(command, str) and bypasses_to_pr(command) or
               isinstance(payload, dict) and mcp_publication_denied(args.host, payload))

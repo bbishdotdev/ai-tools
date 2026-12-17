@@ -15,6 +15,7 @@ import uuid
 
 sys.dont_write_bytecode = True
 import review_actions
+from routes import write_policy
 
 
 MAX_BYTES = 50 * 1024 * 1024
@@ -98,6 +99,10 @@ def can_promote(bundle, *, explicit=False):
     assessment = bundle["assessment"]
     return (assessment["complete"] is True and not assessment["findings"] and not assessment["missing"]
             and (not bundle["retainDraft"] or explicit and bundle["requestedDraft"] is True))
+
+
+def same_payload(left, right):
+    return json.dumps(left, sort_keys=True, allow_nan=False) == json.dumps(right, sort_keys=True, allow_nan=False)
 
 
 def valid_publication(request):
@@ -195,7 +200,7 @@ def valid_publication(request):
         expected_digest = hashlib.sha256(json.dumps(compiled, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
         if attempt.get("requestDigest") != expected_digest:
             return False
-    return request["tool"] == prefix + suffix and request["arguments"] == expected
+    return request["tool"] == prefix + suffix and same_payload(request["arguments"], expected)
 
 
 def bridge_root(project):
@@ -245,39 +250,69 @@ def dispatch_lock(directory, *, wait=False):
         yield
 
 
-def authorize_pending(project, tool, arguments, call_id, host):
-    if not isinstance(call_id, str) or not call_id or not isinstance(arguments, dict):
-        return False
-    try:
-        root = bridge_root(project)
-    except BridgeError:
-        return False
+def matching_pending(project, tool, arguments, write=None, reservation=None):
+    root = bridge_root(project)
     matches = []
     for pending in root.glob("*/pending.json"):
         try:
             request = read_payload(pending)
-            if (request.get("write") and request.get("tool") == tool and request.get("arguments") == arguments
-                    and request.get("expires", 0) > time.time() and pending.parent.resolve().is_relative_to(root)):
-                if active_bridge(pending.parent):
-                    matches.append(pending)
-        except (OSError, ValueError, KeyError, TypeError):
+            if (isinstance(request, dict) and (write is None or request.get("write") is write)
+                    and (write is True or request.get("reserved") == reservation)
+                    and request.get("tool") == tool and same_payload(request.get("arguments"), arguments)
+                    and request.get("expires", 0) > time.time() and not pending.parent.is_symlink()
+                    and active_bridge(pending.parent)):
+                matches.append(pending)
+        except (OSError, ValueError, TypeError):
             continue
-    if len(matches) != 1:
+    return matches[0] if len(matches) == 1 else None
+
+
+def authorize_pending(project, tool, arguments, call_id, host, *, write=True):
+    if not isinstance(call_id, str) or not call_id or not isinstance(arguments, dict):
         return False
-    pending = matches[0]
     try:
+        pending = matching_pending(project, tool, arguments, write)
+        if not pending:
+            return False
         with dispatch_lock(pending.parent):
             request = read_payload(pending)
             if (request.get("reserved") or request.get("expires", 0) <= time.time()
                     or response_path(pending.parent, request["id"]).exists()
-                    or request["tool"] != tool or request["arguments"] != arguments
-                    or not active_bridge(pending.parent) or not valid_publication(request)):
+                    or request["tool"] != tool or not same_payload(request["arguments"], arguments)
+                    or request["write"] is not write or not active_bridge(pending.parent)
+                    or not write and request.get("mode") != "file"):
                 return False
+            if write:
+                if not valid_publication(request):
+                    return False
+                if request["operation"] != "review_action" and not write_policy(project).allows(request["operation"], "mcp"):
+                    return False
             request["reserved"] = {"call_id": call_id, "host": host}
             atomic_json(pending, request)
             return True
     except (OSError, ValueError, KeyError, TypeError):
         return False
+
+
+def relay_result(project, tool, arguments, call_id, host, result):
+    if not isinstance(call_id, str) or not call_id or not isinstance(arguments, dict):
+        return
+    try:
+        pending = matching_pending(project, tool, arguments, reservation={"host": host, "call_id": call_id})
+        if not pending:
+            return
+        request = read_payload(pending)
+        if request.get("mode") != "file" or request["tool"] != tool or not same_payload(request["arguments"], arguments):
+            return
+        if isinstance(result, str):
+            result = json.loads(result)
+        if isinstance(result, list):
+            result = {"content": result}
+        if not isinstance(result, dict) or not {"content", "structuredContent", "isError"}.intersection(result):
+            return
+        respond(project, request["id"], result, call_id, native_host=host)
+    except (OSError, ValueError, KeyError, TypeError):
+        return
 
 
 def response_path(directory, identity):
@@ -287,7 +322,7 @@ def response_path(directory, identity):
     return directory / f"response-{match[2]}.json"
 
 
-def respond(project, identity, result, call_id=None):
+def respond(project, identity, result, call_id=None, *, native_host=None):
     if not isinstance(result, dict) or call_id == "":
         raise BridgeError("Expected a JSON tool result object and a nonempty call ID if supplied")
     directory = bridge_root(project) / identity.partition("-")[0]
@@ -296,10 +331,12 @@ def respond(project, identity, result, call_id=None):
         request = read_payload(directory / f"request-{identity.partition('-')[2]}.json")
         if request["id"] != identity or request.get("mode") != "file" or not active_bridge(directory):
             raise BridgeError("No live file bridge for this request")
-        if request["write"]:
+        if request["write"] or native_host:
             pending = read_payload(directory / "pending.json")
             reserved = pending.pop("reserved")
-            if {**pending, "reserved": None} != request or not intact_identity(request["bundle"]):
+            if native_host and reserved != {"host": native_host, "call_id": call_id}:
+                raise BridgeError("Unmatched native tool result")
+            if not same_payload({**pending, "reserved": None}, request) or (request["write"] and not intact_identity(request["bundle"])):
                 raise BridgeError("Pending publication changed")
             if reserved:
                 if call_id is not None and call_id != reserved["call_id"]:
@@ -387,7 +424,7 @@ class HostBridge:
             request["mode"] = self.mode
         try:
             atomic_json(request_file, request)
-            if write:
+            if write or (self.mode == "file" and tool.startswith("mcp__")):
                 atomic_json(self.directory / "pending.json", request)
             self.frame({"kind": "request", "id": identity, "file": str(request_file), "response_file": str(response_file)})
             self.wait_for_response(identity, response_file)
@@ -396,7 +433,7 @@ class HostBridge:
                 raise BridgeError("Host bridge exceeded 250 MiB of response data")
             response = read_payload(response_file)
             if (not isinstance(response, dict) or set(response) != {"id", "tool", "arguments", "call_id", "result"} or response["id"] != identity
-                    or response["tool"] != tool or response["arguments"] != arguments
+                    or response["tool"] != tool or not same_payload(response["arguments"], arguments)
                     or response["call_id"] is not None and (not isinstance(response["call_id"], str) or not response["call_id"])):
                 raise BridgeError("Host receipt does not match the dispatched tool and arguments")
             if write:

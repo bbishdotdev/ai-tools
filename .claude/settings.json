@@ -44,6 +44,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__.+$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/bstack/shared/github/pr_guard.py\" --host claude --relay",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
