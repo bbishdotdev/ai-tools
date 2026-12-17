@@ -73,7 +73,12 @@ def configuration(project, path=None, overrides=None):
     for option, key in (("source", "kind"), ("source_repo", "repository")):
         if overrides.get(option) is not None:
             source_value[key] = overrides[option]
+    automatic = not overrides.get("transport") and "transport" not in (supplied.get("github") or {})
+    if automatic and not shutil.which("gh"):
+        source_value.setdefault("kind", "local")
     config["source"] = source_settings(source_value, config["github"], project)
+    if automatic:
+        config["github"].pop("transport")
     if type(config["timeout_seconds"]) is not int or not 30 <= config["timeout_seconds"] <= 3600:
         raise ReviewError("timeout_seconds must be an integer between 30 and 3600")
     if type(config["max_model_calls_24h"]) is not int or not 7 <= config["max_model_calls_24h"] <= 1000:
@@ -112,7 +117,10 @@ def doctor(config, project=None, live=False):
     project = Path(project or Path.cwd()).resolve()
     results = {}
     dependencies = {"git"}
-    if Routes.from_settings(config.get("github")).needs(GH_METHODS, REVIEW_READS) or config.get("source", {}).get("kind", "cli") == "cli":
+    settings = config.get("github") or {}
+    routes = Routes.from_settings(settings)
+    required = REVIEW_READS if "transport" in settings or "read" in routes.overrides else REVIEW_READS & routes.overrides.keys()
+    if routes.needs(GH_METHODS, required) or config.get("source", {}).get("kind", "cli") == "cli":
         dependencies.add("gh")
     for cli in sorted({item["cli"] for item in config["roles"].values()} | dependencies):
         if cli in REQUIRED:
@@ -242,8 +250,8 @@ def probe_review_role(role, project, config=None):
             if observed and role["model"] not in observed:
                 raise ReviewError(f"The CLI used {observed}, not the requested model")
         except (ReviewError, ValueError, OSError) as error:
-            return {"status": "failed", "model": role["model"], "reason": str(error)}
-    return {"status": "passed", "model": role["model"], "effort": role["effort"],
+            return {"status": "failed", "cli": role["cli"], "model": role["model"], "reason": str(error)}
+    return {"status": "passed", "cli": role["cli"], "model": role["model"], "effort": role["effort"],
             "model_confirmed": role["model"] in observed, "snapshot_read": True}
 
 

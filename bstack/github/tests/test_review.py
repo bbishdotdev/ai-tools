@@ -50,7 +50,13 @@ if name == "codex" and args[:2] == ["debug", "models"]:
         "tool_mode": "shell", "apply_patch_tool_type": "freeform"} for slug in ("gpt-6-astra", "gpt-6-sol")]}))
     raise SystemExit(0)
 if name == "gh":
+    if args[:2] == ["pr-artifact", "list"]:
+        print(json.dumps(state.get("pr_artifacts", [])))
+        raise SystemExit(0)
     endpoint = args[3]
+    if endpoint in state.get("blocked_reads", []) or "--method" in args and state.get("reject_writes"):
+        print("gh: Forbidden (HTTP 403)", file=sys.stderr)
+        raise SystemExit(1)
     number = 1
     if "--method" in args:
         payload = json.load(sys.stdin)
@@ -87,6 +93,9 @@ if name == "gh":
             "conclusion": None if pending else "success", "details_url": "https://example.test"}]}))
     elif "/status?" in endpoint:
         print(json.dumps({"total_count": 0, "statuses": []}))
+    elif "/commits/" in endpoint and endpoint.endswith("?per_page=1"):
+        commit = endpoint.rsplit("/", 1)[1].split("?")[0]
+        print(json.dumps({"sha": commit, "html_url": "https://github.com/example/project/commit/" + commit}))
     elif "/contents/bstack-pr-policy.md?ref=" in endpoint:
         commit = endpoint.rsplit("?ref=", 1)[1]
         source = subprocess.run([real_git, "-C", str(home / "repository"), "show", commit + ":bstack-pr-policy.md"], capture_output=True)
@@ -940,7 +949,10 @@ class ReviewLifecycleTests(unittest.TestCase):
         self.env.update({"USER": "fixture-user", "LOGNAME": "fixture-login", "ANTHROPIC_API_KEY": "claude-key",
                          "CLAUDE_CODE_OAUTH_TOKEN": "claude-session", "OPENAI_API_KEY": "codex-key",
                          "CODEX_API_KEY": "codex-session", "GH_TOKEN": "forge-token"})
-        self.assertEqual(self.cli("doctor", "--live")["status"], "ready")
+        doctor = self.cli("doctor", "--live")
+        self.assertEqual(doctor["status"], "ready")
+        self.assertEqual({role: check["cli"] for role, check in doctor["model_checks"].items()},
+                         {role: binding["cli"] for role, binding in doctor["config"]["roles"].items()})
         self.assertEqual(self.run_review()["status"], "complete")
         for stage, client in (("doctor", "claude"), ("doctor", "codex"), ("preflight", "claude"),
                               ("review", "claude"), ("review", "codex")):
