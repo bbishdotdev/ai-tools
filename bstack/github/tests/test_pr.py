@@ -711,6 +711,50 @@ class PRTests(unittest.TestCase):
         edit = self.mutations(gh, "edit")[0]
         self.assertEqual(edit[edit.index("--attach") + 1], "assets/flow.svg")
 
+    def test_partial_create_stays_draft_if_attachments_become_unavailable(self):
+        gh, _ = self.prepare(media=True)
+        with mock.patch.object(gh, "supports", return_value=True), self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "upload_incomplete")
+        self.assertIn("](assets/flow.svg)", gh.raw[99]["body"])
+        gh.supports_attach = False
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "upload_uncertain")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertEqual(len(gh.calls), 1)
+        gh.raw[99]["body"] = gh.raw[99]["body"].replace("](assets/flow.svg)", "](https://github.com/user-attachments/assets/delayed)")
+        result = pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual((result["status"], result["media"]), ("ready", "attached_recovered"))
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
+
+    def test_partial_attachment_edit_recovers_only_the_observed_body_with_verified_links(self):
+        gh = self.prepare_two_visuals()
+        partial = (self.bundle / "body.media.md").read_text().replace(
+            "](assets/before.svg)", "](https://github.com/user-attachments/assets/before)")
+        gh.after_edit = lambda fake: fake.raw[99].update(body=partial)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "upload_incomplete")
+        gh.after_edit = None
+        bundle, _, _ = pr.load_bundle(self.bundle)
+        bindings = self.root / "bindings.json"
+        pr.write_json(bindings, [{"id": name, "sha256": bundle["files"][f"assets/{name}.svg"],
+                                  "url": f"https://github.com/user-attachments/assets/{name}",
+                                  "verification": "host-receipt", "receipt": "Confirmed upload"}
+                                 for name in ("before", "logic")])
+        gh.raw[99]["body"] = partial + "Human edit"
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh, media_method="existing", media_bindings=bindings)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertTrue(gh.raw[99]["draft"])
+        gh.raw[99]["body"] = partial
+        result = pr.publish_bundle(self.bundle, True, gh, media_method="existing", media_bindings=bindings)
+        self.assertEqual(result["status"], "ready")
+        self.assertNotIn("](assets/", gh.raw[99]["body"])
+        self.assertEqual(gh.raw[99]["body"].count("user-attachments/assets/"), 2)
+        self.assertEqual(sum("--attach" in args for args, _ in gh.calls), 1)
+
     def test_unrecognized_attachment_readback_is_never_authority_for_a_refresh(self):
         gh, _ = self.prepare(media=True)
         gh.after_edit = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + "External edit")
@@ -1093,7 +1137,7 @@ class PRTests(unittest.TestCase):
                               self.root / "invalid", author_model="<script>alert(1)</script>")
         self.assertEqual(raised.exception.code, "invalid_model")
 
-    def test_two_visuals_attach_beside_their_explanations(self):
+    def prepare_two_visuals(self):
         self.body_path.write_text("## What changes and why\n\nChange.\n\n## Before and after\n\n<!-- bstack-visual:before -->\n\n## How it works and why\n\nReason.\n\n<!-- bstack-visual:logic -->\n")
         for name in ("before", "logic"):
             (self.root / f"{name}.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
@@ -1107,6 +1151,10 @@ class PRTests(unittest.TestCase):
         pr.write_json(self.review_path, {"version": 1, "scanId": scan["scanId"], "reviews": []})
         result = pr.prepare_bundle(self.scan_path, self.review_path, "New", self.body_path, self.bundle, media)
         self.assertEqual(result["media"], 2)
+        return gh
+
+    def test_two_visuals_attach_beside_their_explanations(self):
+        gh = self.prepare_two_visuals()
         expected = (self.bundle / "body.media.md").read_text()
         for name in ("before", "logic"):
             expected = expected.replace(f"](assets/{name}.svg)", f"](https://github.com/user-attachments/assets/{name})")

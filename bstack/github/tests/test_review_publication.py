@@ -350,6 +350,8 @@ class MixedReactionTests(unittest.TestCase):
         review = fixture.discussion("reviews")
         reaction = {"id": "reaction1", "databaseId": 31, "content": "THUMBS_UP", "user": {"login": "review[bot]"}}
         script = fixture.Script(
+            ("reviews(", fixture.repository(pullRequest={"number": 1, "url": fixture.PR["url"], "reviews": fixture.connection([review])})),
+            ("reactions(", {"node": {"id": review["id"], "repository": fixture.REPO, "reactions": fixture.connection([])}}),
             ("viewer", {"viewer": {"login": "review[bot]", "url": "https://github.example/review%5Bbot%5D"}}),
             ("pullRequest(number:", fixture.repository(pullRequest=fixture.PR)),
             ("pullRequest(number:", fixture.repository(pullRequest=fixture.PR)),
@@ -364,10 +366,13 @@ class MixedReactionTests(unittest.TestCase):
             payload = json.loads(data)
             return json.dumps(script(payload["query"], payload["variables"], mutation=payload["query"].lstrip().startswith("mutation")))
         target = {"host": "github.example", "repo": "org/project", "number": 1}
-        client = ReviewGitHub(target, {"transport": "mcp", "routes": {"reaction": "gh-graphql"}}, bridge=mock.Mock())
+        project = self.enterContext(tempfile.TemporaryDirectory())
+        client = ReviewGitHub(target, {"transport": "mcp", "routes": {"reaction": "gh-graphql"}}, bridge=mock.Mock(), project=project)
         item = {"kind": "reaction", "marker": "stable-marker", "destination": {"kind": "reviews", "id": 21}, "source": {"node_id": review["id"]}}
         result = {"snapshot": {"pr": {"head": {"sha": fixture.HEAD}}}}
         with mock.patch("reviews.command", side_effect=cli):
+            self.assertTrue(client.supports_reaction("reviews"))
+            self.assertIsNone(client.reaction_present(item, "review[bot]"))
             item["attempt"] = client.prepare_action(item, result, "review[bot]")
             client.before_write = requests.append
             response = client.submit_action(item, result, Path("unused"))
@@ -379,6 +384,17 @@ class MixedReactionTests(unittest.TestCase):
         self.assertTrue(all(args[:5] == ["gh", "api", "--hostname", "github.example", "graphql"] for args in commands))
         client.bridge.exchange.assert_not_called()
         self.assertFalse(script.steps)
+
+    def test_explicit_read_route_cannot_be_bypassed_to_confirm_a_reaction(self):
+        target = {"host": "github.com", "repo": "org/project", "number": 1}
+        project = self.enterContext(tempfile.TemporaryDirectory())
+        item = {"kind": "reaction", "destination": {"kind": "reviews", "id": 21}, "attempt": {"method": "gh-graphql"}}
+        for operation in ("read", "reviews"):
+            with self.subTest(operation=operation):
+                client = ReviewGitHub(target, {"routes": {operation: "mcp", "reaction": "gh-graphql"}}, project=project)
+                self.assertFalse(client.supports_reaction("reviews"))
+                with self.assertRaisesRegex(ReviewError, "No permitted GitHub reader"):
+                    client.reaction_present(item, "reviewer")
 
     def test_saved_cli_reaction_is_not_read_through_an_excluded_method(self):
         from unittest import mock

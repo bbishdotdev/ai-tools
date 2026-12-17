@@ -150,6 +150,27 @@ class TransportTests(unittest.TestCase):
         self.assertFalse(any(ctx["write"] for _, _, ctx in connection.calls))
         self.assertFalse(fake.raw)
 
+    def test_host_upload_obeys_attachment_policy_independently_of_reaction_limits(self):
+        from routes import Routes
+        fixture, fake, _, forge = self.required_image()
+        host = mock.Mock()
+        bundle, _, _ = pr.load_bundle(fixture.bundle)
+        host.exchange.return_value = {
+            "id": "screen", "sha256": bundle["files"]["assets/screen.svg"],
+            "url": "https://github.com/user-attachments/assets/screen",
+            "verification": "readback", "readback_file": str(fixture.root / "screen shot.svg")}
+        settings = {"transport": "mcp", "mcp_profile": "codex", "github_write_methods": {"attach": []}}
+        forge.routes = Routes.from_settings(settings)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(fixture.bundle, True, forge, media_method="host", bridge=host)
+        self.assertEqual(error.exception.code, "attachment_capability_unavailable")
+        host.exchange.assert_not_called()
+        self.assertFalse(fake.raw)
+        forge.routes = Routes.from_settings({**settings, "github_write_methods": {"reaction": ["mcp"]}})
+        pr.publish_bundle(fixture.bundle, True, forge, media_method="host", bridge=host)
+        host.exchange.assert_called_once()
+        self.assertIn(host.exchange.return_value["url"], fake.raw[99]["body"])
+
     def test_resuming_verified_media_preserves_the_original_binding_across_policy_changes(self):
         from routes import Planner, Routes
         fixture, fake, connection, forge = self.required_image()

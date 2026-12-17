@@ -181,6 +181,7 @@ class FeedbackTests(unittest.TestCase):
             self.invoke(*args, error="organization policy")
             self.assertEqual(attempted, ["cli"])
             attempted.clear()
+            (self.folder / "config.json").write_text('{"github_write_methods":{"reply":[]}}')
             rejection = "HTTP 403"
             self.invoke(*args, error="HTTP 403")
             self.assertEqual(attempted, ["cli"])
@@ -190,6 +191,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(result["hostBridge"]["nativeVerifiedWrites"], 0)
         self.assertEqual(self.writes, ["inline"])
         self.assertEqual(attempted, ["cli", "rest"])
+        self.assertEqual([item["status"] for item in result["actions"]], ["already_posted", "posted"])
         self.assertEqual(result["actions"][1]["url"], self.pr["url"] + "#issuecomment-402")
 
     def test_proxy_denial_in_cli_output_prevents_retry_after_diagnostic_redaction(self):
