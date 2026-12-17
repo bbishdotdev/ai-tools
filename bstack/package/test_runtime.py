@@ -94,14 +94,14 @@ class RuntimeTests(unittest.TestCase):
         }
         (root / "manifest.json").write_text(json.dumps(manifest))
 
-    def run_cli(self, *args, success=True, project=None, capsule=None, payload=None, executable=None, env=None):
+    def run_cli(self, *args, success=True, project=None, capsule=None, payload=None, executable=None, env=None, cwd=None):
         project = project or self.project
         if capsule is None:
             installed = project / ".bstack/package"
             capsule = installed if args[0] not in ("install", "setup") and installed.exists() else self.capsule
         result = subprocess.run([str(executable or sys.executable), str(capsule / "scripts/bstack.py"), *args,
                                  "--project", str(project)], input=json.dumps(payload) if payload else None,
-                                text=True, capture_output=True, cwd=self.root, env=env)
+                                text=True, capture_output=True, cwd=cwd or self.root, env=env)
         if success:
             self.assertEqual(result.returncode, 0, result.stderr)
             return json.loads(result.stdout)
@@ -274,6 +274,23 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(failure.returncode, 2)
         self.assertIn("Python 3.11", failure.stderr)
 
+    def test_shared_guard_explains_runtime_requirement_without_opening_a_bypass(self):
+        setup = self.run_cli("install", "--hosts", "codex", "--auto", "off")
+        guard = json.loads((self.project / ".codex/hooks.json").read_text())["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        (self.project / ".bstack/python.path").unlink()
+        binaries = self.root / "shell"
+        binaries.mkdir()
+        (binaries / "sh").symlink_to(shutil.which("sh"))
+        failure = subprocess.run(guard, shell=True, cwd=self.project, env={"PATH": str(binaries)},
+                                 input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "pwd"}}),
+                                 text=True, capture_output=True)
+        self.assertEqual((failure.returncode, failure.stdout), (2, ""))
+        for message in (failure.stderr, setup["sharing"]["guidance"]):
+            self.assertIn("Python 3.11", message)
+            self.assertIn("PR guard", message)
+            self.assertIn("outside", message)
+            self.assertIn("bstack.py setup", message)
+
     def test_claude_can_explain_runtime_repair_without_disabling_the_guard(self):
         self.run_cli("install", "--hosts", "claude")
         hooks = json.loads((self.project / ".claude/settings.json").read_text())["hooks"]
@@ -413,15 +430,70 @@ console.log("plugin callbacks passed")
         linked = self.root / "linked copy"
         git("worktree", "add", "--detach", "--quiet", str(linked))
         cmd = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/.bstack/hooks/reminder.sh"'
-        legacy = json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": cmd, "timeout": 5}]}]}})
+        keep = {"hooks": [{"type": "command", "command": "echo hello"}]}
+        legacy = json.dumps({"permissions": {"allow": ["Read"]}, "hooks": {"SessionStart": [
+            keep, {"hooks": [{"type": "command", "command": cmd, "timeout": 5}]}]}})
         path = self.write(".claude/settings.local.json", legacy)
+        path.chmod(0o600)
         self.assertIn(str(path), self.run_cli("setup", project=linked)["claude_hook_warnings"][0])
         result = json.loads(self.run_cli("doctor", project=linked, success=False).stdout)
         self.assertEqual(result["bindings"], "conflict")
         self.assertIn(str(path), result["claude_hook_warnings"][0])
+        issue, = result["binding_issues"]
+        self.assertEqual((issue["type"], issue["checkout"], issue["path"]),
+                         ("legacy_claude_hooks", str(self.project), str(path)))
+        self.assertIn("SessionStart", issue["cause"])
+        self.assertIn("cleanup-claude-hooks", issue["remedy"])
+        cleanup = "cleanup-claude-hooks"
+        self.assertEqual(self.run_cli(cleanup, "--apply", project=linked, cwd=linked)["changes"], [])
+        self.run_cli(cleanup, "--apply", cwd=linked, success=False)
+        before = self.files()
+        preview = self.run_cli(cleanup, cwd=self.project)
+        self.assertEqual(self.files(), before)
+        self.assertEqual(preview["events"], ["SessionStart"])
+        self.assertEqual(preview["changes"], [".claude/settings.local.json"])
+        self.assertNotIn("echo hello", json.dumps(preview))
         self.assertEqual(path.read_text(), legacy)
-        self.run_cli("setup")
+        applied = self.run_cli(cleanup, "--apply", cwd=self.project)
+        self.assertEqual(applied["changes"], preview["changes"])
+        self.assertEqual(json.loads(path.read_text()), {"permissions": {"allow": ["Read"]}, "hooks": {"SessionStart": [keep]}})
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        before[".claude/settings.local.json"] = ("file", path.read_bytes())
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.run_cli(cleanup, "--apply", cwd=self.project)["changes"], [])
         self.assertEqual(self.run_cli("doctor", project=linked)["bindings"], "passed")
+
+    def test_cleanup_refuses_ambiguous_tracked_or_active_claude_hooks(self):
+        subprocess.run(["git", "init", "--quiet", str(self.project)], check=True)
+        self.run_cli("install", "--hosts", "claude")
+        cmd = 'test ! -f "${CLAUDE_PROJECT_DIR}/.bstack/config.json" || sh "${CLAUDE_PROJECT_DIR}/.bstack/hooks/guard.sh"'
+        entry = {"matcher": "Bash", "hooks": [{"type": "command", "command": cmd, "timeout": 5}]}
+        local = self.write(".claude/settings.local.json", json.dumps({"hooks": {"PreToolUse": [entry, entry]}}))
+
+        def refused(reason):
+            before = local.read_bytes()
+            result = self.run_cli("cleanup-claude-hooks", "--apply", cwd=self.project, success=False)
+            self.assertIn(reason, result.stderr)
+            self.assertEqual(local.read_bytes(), before)
+
+        refused("ownership")
+        local.write_text(json.dumps({"hooks": {"PreToolUse": [entry]}}))
+        state = self.project / ".bstack/config.json"
+        current = state.read_bytes()
+        state.write_text(json.dumps({**json.loads(current), "schema": 1}))
+        refused("upgrade")
+        state.write_bytes(current)
+        active_guard = self.write(".bstack/hooks/guard.sh", "exit 2")
+        refused("upgrade")
+        active_guard.unlink()
+        shared = self.project / ".claude/settings.json"
+        active = shared.read_bytes()
+        shared.write_text("{}")
+        refused("hook")
+        shared.write_bytes(active)
+        self.assertEqual(self.run_cli("cleanup-claude-hooks", cwd=self.project)["events"], ["PreToolUse"])
+        subprocess.run(["git", "-C", str(self.project), "add", "--force", ".claude/settings.local.json"], check=True)
+        refused("tracked")
 
     def test_sharing_separates_installer_from_generated_skills(self):
         source = self.project / ".claude/skills/bstack"

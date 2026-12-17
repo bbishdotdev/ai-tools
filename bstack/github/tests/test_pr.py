@@ -1121,7 +1121,7 @@ class PRTests(unittest.TestCase):
         gh = pr.GitHub("acme/tool")
         row = raw_pr()
         row["head"]["repo"]["full_name"] = "contributor/tool"
-        with mock.patch.object(gh, "api", return_value=[[row]]):
+        with mock.patch.object(gh.reader, "read", return_value=[[row]]):
             self.assertEqual(gh.pulls()[0]["head"]["repo"], "contributor/tool")
             row["base"]["repo"]["full_name"] = "acme/other"
             with self.assertRaisesRegex(pr.Error, "acme/other"):

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "name": "bstack",
-  "version": "4.2.4",
+  "version": "4.3.0",
   "skills": [
     "architect",
     "arena",
@@ -133,6 +133,7 @@
     "workspace/README.md",
     "workspace/OPERATIONS.md",
     "github/pr.py",
+    "github/pr_artifacts.py",
     "github/forge.py",
     "github/git_evidence.py",
     "github/graphql.py",

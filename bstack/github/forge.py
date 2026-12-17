@@ -17,9 +17,10 @@ MAX_BYTES = 50 * 1024 * 1024
 
 
 class TransportError(Exception):
-    def __init__(self, code, message):
+    def __init__(self, code, message, *, status=None):
         super().__init__(message)
         self.code = code
+        self.status = status
 
 
 @dataclass(frozen=True)
@@ -221,12 +222,29 @@ def paginated(read, suffix):
     raise TransportError("response_too_large", "Pagination did not finish within 1000 pages")
 
 
-def mcp_value(result):
+def mcp_failure(result, host):
+    texts = [item.get("text", "") for item in result.get("content", []) if item.get("type") == "text"]
+    info = result.get("structuredContent")
+    detail = command_failure("", "\n".join(texts) or json.dumps(info or {}))
+    info = info if isinstance(info, dict) else {}
+    nested = info.get("error_data")
+    codes = {int(code) for code in [info.get("status_code"), info.get("status"),
+                                    nested.get("status") if isinstance(nested, dict) else None]
+             if re.fullmatch(r"[1-5]\d\d", str(code))}
+    api_host = "api.github.com" if host == "github.com" else host
+    status_pattern = (r"\b(?:HTTP(?:/[12](?:\.\d)?)?|GitHub API error|unexpected status|non-200 OK status code|"
+                      r"(?:POST|PUT|PATCH|DELETE) https://" + re.escape(api_host) + r"/\S+)[ :]+([1-5]\d\d)\b")
+    codes.update(int(code) for code in re.findall(status_pattern, detail))
+    if len(codes) > 1 or re.search(r"(?i)read[ -]?back|receipt|after (?:posting|writing|creating)|\bGET https://", detail):
+        return TransportError("transport_uncertain", "MCP did not confirm the result of the operation")
+    return TransportError("mcp_failed", detail, status=next(iter(codes), None))
+
+
+def mcp_value(result, host="github.com"):
     if not isinstance(result, dict):
         raise TransportError("invalid_receipt", "Expected an MCP tool result object")
     if result.get("isError"):
-        texts = [item.get("text", "") for item in result.get("content", []) if item.get("type") == "text"]
-        raise TransportError("mcp_failed", command_failure("", "\n".join(texts) or json.dumps(result.get("structuredContent", {}))))
+        raise mcp_failure(result, host)
     value = result.get("structuredContent")
     if value is None:
         texts = [item.get("text", "") for item in result.get("content", []) if item.get("type") == "text"]
@@ -251,7 +269,7 @@ class MCPTransport:
 
     def call(self, tool, arguments, **context):
         try:
-            return mcp_value(self.bridge.exchange(self.prefix + tool, arguments, binding=self.binding, **context))
+            return mcp_value(self.bridge.exchange(self.prefix + tool, arguments, binding=self.binding, **context), self.host)
         except (BridgeError, OSError, ValueError) as error:
             raise TransportError("transport_uncertain", str(error)) from error
 
@@ -361,7 +379,7 @@ class MCPTransport:
                               body_file=fields.get("body_file"))
             return WriteResult(True, output=(value.get("html_url") or value.get("url") or "") if isinstance(value, dict) else "")
         except TransportError as error:
-            return WriteResult(False, detail=command_failure("", str(error)))
+            return WriteResult(False, detail=command_failure("", str(error)), status_code=error.status)
 
     def actor(self):
         value = self.call("get_me" if self.profile == "github" else "get_user_login", {}, operation="actor", write=False)

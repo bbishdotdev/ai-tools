@@ -1,8 +1,18 @@
 # GitHub feedback helper
 
-The first adapter uses Python 3.11+, Git, and an authenticated `gh` CLI. With `github-writes mcp` it can capture and preview feedback only. Report the missing reply transport and keep the responses local. Run the installed helper from the project root. For a source checkout, run [the helper](../scripts/feedback.py) directly with Python 3.11+ and `-B`. It never changes code, pushes a branch, resolves a thread, dismisses a review, requests reviewers, or merges a PR.
+Run [the helper](../scripts/feedback.py) from the project root with the installed launcher or Python 3.11+ and `-B`. It can read feedback and post authorized author replies. It never changes code, pushes a branch, resolves a thread, dismisses a review, requests reviewers, or merges a PR.
 
-Capture feedback before assessing it. Save the snapshot and your response data under the project's ignored `.bstack/` directory:
+## Choose a working connection
+
+Keep the choice of connection out of the developer's way. The helper selects each read, inline reply and timeline comment independently. It tries available GitHub CLI, REST, GraphQL and host tools within the project's policy. It remembers successful methods privately and rechecks identity before posting. Respect `.bstack/review.json` targets and GitHub settings. A server outside github.com needs an explicit target.
+
+When the host can dispatch MCP calls, add `--with-mcp` and follow the [host bridge procedure](../../to-pr/references/host-bridge.md) on each command. Use `--bridge-mode file` for a background process without open stdin. Check the actual tool schemas. Use `--mcp-profile github --mcp-server NAME` for the official server or `--mcp-profile codex` for the Codex GitHub connector on github.com. Return each raw result unchanged. Only dispatch an exact pending write.
+
+The project setting `github_writes: mcp` requires the bridge for replies. An explicit `--transport` pins the default and `--route` pins an operation. For example, `--route read=cli --route reply=mcp --route comment=mcp` separates reads from both kinds of reply. Use `--no-gh` when GitHub CLI is excluded. REST alone cannot establish thread resolution. If `limits` reports incomplete thread data or checks, keep replies local until a permitted connection can verify them.
+
+## Capture and reply
+
+Capture feedback before assessing it. Save the snapshot and your response data under the project's ignored `.bstack/` directory.
 
 ```sh
 sh .bstack/package/runtime/launch.sh . engineering/resolve-pr/scripts/feedback.py snapshot --pr https://github.com/owner/repo/pull/123 --out .bstack/resolve-pr/123/snapshot.json
@@ -10,7 +20,7 @@ sh .bstack/package/runtime/launch.sh . engineering/resolve-pr/scripts/feedback.p
 
 The snapshot records the PR's base and head commits, public discussion, and available checks. Inspect the diff and linked code. Confirm the local branch before editing; a response-only resolution needs no checkout. The helper does not check out or push a branch.
 
-Write `responses.json` only after judging concerns and, for a claimed fix, pushing the verified change. Omit items that need no public reply. Each reply names a source kind (`inline`, `review`, or `comment`) and its numeric GitHub ID:
+Write `responses.json` only after judging concerns and, for a claimed fix, pushing the verified change. Omit items that need no public reply. Each reply names a source kind (`inline`, `review`, or `comment`) and its numeric GitHub ID.
 
 ```json
 {
@@ -24,7 +34,7 @@ Write `responses.json` only after judging concerns and, for a claimed fix, pushi
 }
 ```
 
-If no code change is needed, reply from the current snapshot. If you pushed a fix, capture a new snapshot and use its head. Preview, inspect, then write when the task authorizes public replies:
+If no code change is needed, reply from the current snapshot. If you pushed a fix, capture a new snapshot and use its head. Preview, inspect, then write when the task authorizes public replies.
 
 ```sh
 sh .bstack/package/runtime/launch.sh . engineering/resolve-pr/scripts/feedback.py respond --snapshot .bstack/resolve-pr/123/snapshot.json --responses .bstack/resolve-pr/123/responses.json
@@ -33,4 +43,8 @@ sh .bstack/package/runtime/launch.sh . engineering/resolve-pr/scripts/feedback.p
 
 After a code fix, pass `--project .` to both commands so the helper also checks that the local commit matches the PR head before posting. A response-only resolution can omit it.
 
-Inline replies stay in their thread. Replies to review bodies and timeline comments become one linked timeline comment because GitHub has no nested reply there. The helper checks the PR, discussion, and checks again before each write. A changed PR or new feedback stops publication; capture a new snapshot and reassess only affected concerns. Each posted body has a stable marker, so retry the same response file after an uncertain error rather than manually reposting. If the response text changes, preview it again. The helper does not adjudicate feedback, prove a claimed fix, or clear an existing request-changes review.
+Inline replies stay in their thread. Replies to review bodies and timeline comments become one linked timeline comment because GitHub has no nested reply there. The helper rechecks the PR, discussion, checks and writer before each write. The writer must match the PR author. If the PR or feedback changes, capture a new snapshot and reassess affected concerns. Preview changed response text again.
+
+If a method is unavailable or a connection rejects authentication, the helper can try another permitted method. A policy denial, changed identity or failed validation stops publication. If the reply may have posted, retry the same command with the same files. The helper compares each reply's marker, author, text and destination with the live PR and keeps a private journal in `.bstack/reviews/author-feedback/`. An unconfirmed reply stays blocked. Inspect the PR before taking further action. Never repost by hand to work around a pending reply.
+
+The helper does not adjudicate feedback, prove a claimed fix, or clear a request for changes.

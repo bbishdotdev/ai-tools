@@ -203,8 +203,10 @@ class GraphQLAPI:
             result.update(path=value.get("path"), line=value.get("line"), in_reply_to_id=database_id(parent.get("fullDatabaseId")) if isinstance(parent, dict) else None)
         return result
 
-    def _threads(self, number):
+    def _threads(self, number, thread_states=None):
         fields = "id diffSide comments(first:100){nodes{" + COMMENT + "} " + PAGE_INFO + "}"
+        if thread_states is not None:
+            fields += " isResolved isOutdated"
         thread_pages = self._pr_pages(number, "reviewThreads", fields)
         result, identities, size = [], set(), 0
         for page in thread_pages:
@@ -227,6 +229,9 @@ class GraphQLAPI:
                 if not rows or rows[0].get("in_reply_to_id") is not None:
                     incomplete("GraphQL omitted the root of a review thread")
                 root = rows[0]["id"]
+                if thread_states is not None:
+                    thread_states.append({"id": node_id, "root_id": root, "resolved": thread.get("isResolved"),
+                                          "outdated": thread.get("isOutdated")})
                 for row in rows:
                     if row["id"] in identities or row.get("in_reply_to_id") not in {None, root} or row is not rows[0] and row.get("in_reply_to_id") is None:
                         incomplete("GraphQL returned an inconsistent review thread")

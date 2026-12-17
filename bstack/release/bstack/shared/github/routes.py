@@ -1,13 +1,19 @@
 from dataclasses import dataclass
+import hashlib
 import json
+import os
+import re
+import shutil
+import tempfile
+import time
 from pathlib import Path
 from types import MappingProxyType
 
 
 METHODS = ("cli", "gh-rest", "gh-graphql", "rest", "graphql", "mcp")
 GH_METHODS = frozenset({"cli", "gh-rest", "gh-graphql"})
-READS = frozenset({"refs", "inventory", "metadata", "compare", "files", "comments", "reviews", "inline", "checks", "policy", "actor"})
-WRITES = frozenset({"create", "body", "attach", "ready", "draft", "review", "reply", "comment", "reaction"})
+READS = frozenset({"refs", "inventory", "metadata", "compare", "files", "comments", "reviews", "inline", "checks", "policy", "actor", "artifact_read"})
+WRITES = frozenset({"create", "body", "attach", "ready", "draft", "review", "reply", "comment", "reaction", "artifact"})
 OPERATIONS = READS | WRITES | {"read"}
 
 
@@ -29,7 +35,6 @@ def method(value, profile="github", server="github"):
     name = value.get("method")
     if name not in METHODS:
         raise ValueError("GitHub methods are " + ", ".join(METHODS))
-    import re
     profile, server = value.get("profile", profile), value.get("server", server)
     if profile not in {"github", "codex"} or not isinstance(server, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", server):
         raise ValueError("Use the github or codex MCP profile and a literal server name")
@@ -157,9 +162,133 @@ def apply_write_policy(result, require_mcp):
 
 
 def add_arguments(parser, defaults=False):
+    parser.add_argument("--with-mcp", action="store_true", help="Host can dispatch MCP tools alongside the other permitted methods")
     parser.add_argument("--transport", choices=METHODS, **({"default": "cli"} if defaults else {}))
     parser.add_argument("--read-transport", choices=METHODS)
     parser.add_argument("--route", action="append", default=[])
     parser.add_argument("--exclude-method", choices=METHODS, action="append")
     parser.add_argument("--allow-method", choices=METHODS, action="append")
     parser.add_argument("--no-gh", action="store_true")
+
+
+def supports_operation(operation, selected):
+    name = selected.name
+    if operation == "attach":
+        return name == "cli"
+    if operation in {"artifact", "artifact_read"}:
+        return name in {"cli", "rest", "gh-rest"} or name == "mcp" and selected.profile == "github"
+    if operation in {"ready", "draft"}:
+        return name not in {"rest", "gh-rest"}
+    if operation == "compare":
+        return name not in {"graphql", "gh-graphql"} and not (name == "mcp" and selected.profile == "github")
+    return True
+
+
+def rejected_response(detail):
+    return re.match(r"(?i)^(?:(?:gh:|pull request (?:create|update|edit|ready) failed:)\s*)?"
+                    r"HTTP(?:/\d(?:\.\d)?)?\s+(?:401|403|422)\b", detail) is not None
+
+
+def alternate_allowed(attempt):
+    if attempt.get("errorCode") in {"gh_missing", "credentials_unavailable", "unsupported_capability"}:
+        return True
+    diagnostic = attempt.get("diagnostic", "")
+    if re.search(r"(?i)rate.limit|abuse|policy|suspended|saml|sso|blocked by (?:your )?organization", diagnostic):
+        return False
+    status = attempt.get("httpStatus")
+    if status is None:
+        match = re.search(r"(?i)\b(?:HTTP(?:/[12](?:\.\d)?)?|GitHub API error|unexpected status|non-200 OK status code|(?:POST|PUT|PATCH|DELETE) https://\S+)[ :]+([1-5]\d\d)\b", diagnostic)
+        status = int(match[1]) if match else None
+    return status in {401, 403}
+
+
+class Planner:
+    def __init__(self, project, host, repo, routes, *, automatic=True, mcp=False):
+        self.root = Path(project).resolve() / ".bstack" / "publication" / "routes"
+        self.routes = routes
+        self.automatic = automatic
+        self.mcp = mcp
+        self.host = host
+        self.context = (host.lower(), repo.lower(), routes.default.profile, routes.default.server)
+        self.trace = []
+        self.preferred = {}
+        self.unavailable = set()
+
+    def _path(self, op):
+        key = hashlib.sha256(json.dumps([*self.context, op]).encode()).hexdigest()
+        if any(p.is_symlink() for p in (self.root, self.root.parent, self.root.parent.parent)):
+            raise ValueError("Unsafe route cache")
+        return self.root / (key + ".json")
+
+    def _hint(self, op):
+        if op in self.preferred:
+            return self.preferred[op]
+        try:
+            path = self._path(op)
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > 256:
+                return None
+            value = json.loads(path.read_text())
+            if 0 <= time.time() - value["at"] < 14 * 86400 and value["method"] in METHODS:
+                return value["method"]
+        except (OSError, KeyError, ValueError, TypeError, OverflowError):
+            pass
+        return None
+
+    def verified(self, operation):
+        hint = self._hint(operation)
+        return bool(hint and any(item.name == hint for item in self.candidates(operation)))
+
+    def candidates(self, operation):
+        if operation not in OPERATIONS:
+            raise ValueError(f"Unknown GitHub operation: {operation}")
+        pinned = operation in self.routes.overrides or operation in READS and "read" in self.routes.overrides
+        if pinned or not self.automatic:
+            selected = self.routes.for_operation(operation)
+            return (selected,) if supports_operation(operation, selected) else ()
+        default = self.routes.default
+        hint = self._hint(operation)
+        result = []
+        for name in dict.fromkeys((hint, default.name, "rest", "graphql", "mcp", "cli", "gh-graphql", "gh-rest")):
+            if not name or name in self.routes.excluded:
+                continue
+            if name in GH_METHODS and not shutil.which("gh"):
+                continue
+            if name == "mcp" and (not self.mcp or default.profile == "codex" and self.host != "github.com"):
+                continue
+            if name in {"rest", "graphql"}:
+                keys = ("GH_TOKEN", "GITHUB_TOKEN") if self.host == "github.com" else ("GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
+                if not any(os.environ.get(key) for key in keys):
+                    continue
+            selected = Method(name, default.profile, default.server)
+            if supports_operation(operation, selected):
+                result.append(selected)
+        return tuple(sorted(result, key=lambda step: (operation, step) in self.unavailable))
+
+    def _record(self, operation, selected, status):
+        event = {"operation": operation, "method": selected.name, "status": status}
+        if event not in self.trace:
+            self.trace.append(event)
+
+    def failed(self, operation, selected):
+        self.unavailable.add((operation, selected))
+        self._record(operation, selected, "unavailable")
+
+    def remember(self, operation, selected):
+        self._record(operation, selected, "verified")
+        self.unavailable.discard((operation, selected))
+        if selected.name == "mcp" and (selected.profile, selected.server) != self.context[2:]:
+            return
+        if self.preferred.get(operation) == selected.name:
+            return
+        self.preferred[operation] = selected.name
+        try:
+            path = self._path(operation)
+            if not self.root.parent.parent.is_dir():
+                return
+            self.root.parent.mkdir(exist_ok=True, mode=0o700)
+            self.root.mkdir(exist_ok=True, mode=0o700)
+            with tempfile.NamedTemporaryFile(mode="w", dir=self.root, delete=False) as out:
+                json.dump({"method": selected.name, "at": int(time.time())}, out)
+            os.replace(out.name, path)
+        except (ValueError, OSError):
+            pass

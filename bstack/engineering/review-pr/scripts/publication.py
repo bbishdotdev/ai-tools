@@ -6,7 +6,7 @@ from urllib.parse import quote
 from contracts import ReviewError, digest
 from host import ReviewDiff, read_json, require_open, write_json
 from preflight import sources
-from reviews import WriteNotSent, WriteRejected
+from reviews import WriteNotSent, WriteRejected, retryable_write
 from security import public_text, validate_public_report
 from shared import compatible_receipt, normalized, public_receipt, receipts, source_record
 
@@ -293,6 +293,11 @@ def assert_fresh(result, reviewed, state, policy_base, github):
     if not reviewed.matches(state["pr"]):
         raise ReviewError("Review is stale: the PR diff changed. Run a follow-up review before publishing.")
     snapshot = result["snapshot"]
+    if snapshot.get("pr_artifacts"):
+        current = github.evidence(state["pr"]["head"]["sha"])
+        if normalized(current) != normalized(snapshot["pr_artifacts"]):
+            raise ReviewError("PR artifact evidence changed or became unavailable. Review the current evidence before publishing.")
+        state["pr_artifacts"] = current
     if result.get("safety_hold"):
         held = {(item["source"], item["path"]) for item in result["safety_hold"]}
         issues = {int(path.removeprefix("@issue/")) for source, path in held if source == "issue"}
@@ -340,6 +345,80 @@ def completed_response(journal, stale=False, repeated=False, safety_hold=False):
                                  "It isn't safe to continue automatically until a person checks them. "
                                  "I didn't run the reviewers or project code.")
     return value
+
+
+def publish_action(github, item, result, journal, saved, reviewed):
+    user = journal["actor"]
+    head = result["snapshot"]["pr"]["head"]["sha"]
+    routes = github.writers(item)
+    for route in routes:
+        state = github.state()
+        assert_fresh(result, reviewed, state, result["policy_base"], github)
+        existing = reconcile_action(item, state, github, user, head, result.get("stale_exhausted", False))
+        if existing:
+            item.update({"status": "done", "receipt": existing})
+            write_json(saved, journal)
+            return
+        try:
+            attempt = github.prepare_action(item, result, user, route)
+        except WriteNotSent as exc:
+            if github.planner:
+                github.planner.failed(item["kind"], route)
+            if route != routes[-1] and retryable_write(exc):
+                continue
+            item.update(status="pending", error=str(exc))
+            write_json(saved, journal)
+            raise
+        if item.get("attempt"):
+            item.setdefault("attempts", []).append(item["attempt"])
+        item.update(attempt=attempt, status="sending")
+        item.pop("error", None)
+        journal.update(status="sending")
+        journal.pop("error", None)
+        write_json(saved, journal)
+        try:
+            def record_request(request):
+                item["attempt"]["request_digest"] = digest(request)
+                write_json(saved, journal)
+            github.before_write = record_request
+            response = github.submit_action(item, result, saved.parent, route)
+            if not isinstance(response, dict) or not response.get("id"):
+                raise ReviewError("GitHub did not return an action receipt")
+            if item["kind"] == "reaction":
+                verified = github.reaction_present(item, user)
+                if (not verified or verified.get("id") != response["id"] or verified.get("content") != "+1"
+                        or (verified.get("user") or {}).get("login", "").casefold() != user.casefold()):
+                    raise ReviewError("GitHub did not confirm the reaction on the intended destination from the original review actor")
+                receipt = {"id": response["id"]}
+            else:
+                kind = "reviews" if item["kind"] == "review" else "inline" if item["kind"] == "reply" else "comments"
+                if response.get("body") != item["body"] or (response.get("user") or {}).get("login", "").casefold() != user.casefold():
+                    raise ReviewError("GitHub returned an unexpected action author or body")
+                validate_destination(item, response, head, result.get("stale_exhausted", False))
+                receipt = item_record(kind, response)
+            item.update({"status": "done", "receipt": receipt})
+            write_json(saved, journal)
+            if github.planner:
+                github.planner.remember(item["kind"], route)
+            return
+        except (WriteNotSent, WriteRejected) as exc:
+            rejected = isinstance(exc, WriteRejected)
+            item["status"] = "rejected" if rejected else "pending"
+            item["attempt"]["status"] = "rejected" if rejected else "not_sent"
+            journal.update(status="rejected" if rejected else "planned", error=str(exc))
+            write_json(saved, journal)
+            if github.planner:
+                github.planner.failed(item["kind"], route)
+            if route != routes[-1] and retryable_write(exc):
+                continue
+            if rejected:
+                raise ReviewError("GitHub rejected the review write: " + str(exc)) from exc
+            raise
+        except Exception as exc:
+            item["status"] = "uncertain"
+            journal.update({"status": "uncertain", "error": str(exc)})
+            write_json(saved, journal)
+            raise ReviewError("Publication is uncertain. Retry to reconcile the existing action before posting anything else.") from exc
 
 
 def publish_result(result, directory, github, write, reviewed=None, policy_base=None):
@@ -417,67 +496,12 @@ def publish_result(result, directory, github, write, reviewed=None, policy_base=
     for item in journal["actions"]:
         if item["status"] == "done":
             continue
-        state = github.state()
-        assert_fresh(result, reviewed, state, policy_base, github)
-        existing = reconcile_action(item, state, github, user, head, result.get("stale_exhausted", False))
-        if existing:
-            item.update({"status": "done", "receipt": existing})
-            write_json(saved, journal)
-            continue
         if item["kind"] == "review":
             visible = item["visible_body"] + "\n\n" + item["marker"]
             receipt = "" if result.get("stale_exhausted") else public_receipt({**result, "publication_echoes": echoes(journal)}, visible)
             item["body"] = visible + ("\n\n" + receipt if receipt else "")
         writer_result = {**result, "comment_head": current_head, "policy_base": policy_base}
-        try:
-            attempt = github.prepare_action(item, writer_result, user)
-        except WriteNotSent as exc:
-            item.update(status="pending", error=str(exc))
-            write_json(saved, journal)
-            raise
-        if item.get("attempt"):
-            item.setdefault("attempts", []).append(item["attempt"])
-        item["attempt"] = attempt
-        item["status"] = "sending"
-        journal["status"] = "sending"
-        write_json(saved, journal)
-        try:
-            def record_request(request):
-                item["attempt"]["request_digest"] = digest(request)
-                write_json(saved, journal)
-            github.before_write = record_request
-            response = github.submit_action(item, writer_result, directory)
-            if not isinstance(response, dict) or not response.get("id"):
-                raise ReviewError("GitHub did not return an action receipt")
-            if item["kind"] == "reaction":
-                verified = github.reaction_present(item, user)
-                if (not verified or verified.get("id") != response["id"] or verified.get("content") != "+1"
-                        or (verified.get("user") or {}).get("login", "").casefold() != user.casefold()):
-                    raise ReviewError("GitHub did not confirm the reaction on the intended destination from the original review actor")
-                receipt = {"id": response["id"]}
-            else:
-                kind = "reviews" if item["kind"] == "review" else "inline" if item["kind"] == "reply" else "comments"
-                if response.get("body") != item["body"] or (response.get("user") or {}).get("login", "").casefold() != user.casefold():
-                    raise ReviewError("GitHub returned an unexpected action author or body")
-                validate_destination(item, response, head, result.get("stale_exhausted", False))
-                receipt = item_record(kind, response)
-            item.update({"status": "done", "receipt": receipt})
-            write_json(saved, journal)
-        except WriteNotSent as exc:
-            item["status"] = "pending"
-            journal.update({"status": "planned", "error": str(exc)})
-            write_json(saved, journal)
-            raise
-        except WriteRejected as exc:
-            item["status"] = "rejected"
-            journal.update({"status": "rejected", "error": str(exc)})
-            write_json(saved, journal)
-            raise ReviewError("GitHub rejected the review write: " + str(exc)) from exc
-        except Exception as exc:
-            item["status"] = "uncertain"
-            journal.update({"status": "uncertain", "error": str(exc)})
-            write_json(saved, journal)
-            raise ReviewError("Publication is uncertain. Retry to reconcile the existing action before posting anything else.") from exc
+        publish_action(github, item, writer_result, journal, saved, reviewed)
     journal.update({"status": "published", "published_at": now()})
     write_json(saved, journal)
     stale = result.get("stale_exhausted", False) or not reviewed.matches(github.metadata())
