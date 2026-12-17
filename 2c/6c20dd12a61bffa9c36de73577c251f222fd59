@@ -1,0 +1,47 @@
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_5fe99d54909c20 143,145,147,149-155,157
+bstack/package/templates/setup.md
+  s_45ae739f01fae4::t_5fe99d54909c20 33
+bstack/engineering/to-pr/references/host-bridge.md
+  s_45ae739f01fae4::t_5fe99d54909c20 21,36
+bstack/shared/skills/verify-bstack/features/pr-guard.md
+  s_45ae739f01fae4::t_04e1baa9b13200 17-18
+bstack/shared/skills/verify-bstack/features/pull-requests.md
+  s_45ae739f01fae4::t_04e1baa9b13200 44,52-55,60,72
+bstack/shared/skills/verify-bstack/features/installation.md
+  s_45ae739f01fae4::t_04e1baa9b13200 54,56
+bstack/engineering/review-pr/references/running.md
+  s_45ae739f01fae4::t_5fe99d54909c20 41
+bstack/shared/skills/configure-pr/SKILL.md
+  s_45ae739f01fae4::t_5fe99d54909c20 15
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_5fe99d54909c20 7-12
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_45ae739f01fae4::t_04e1baa9b13200 24,56-58
+bstack/engineering/resolve-pr/references/github.md
+  s_45ae739f01fae4::t_5fe99d54909c20 11
+bstack/engineering/to-pr/references/publishing.md
+  s_45ae739f01fae4::t_5fe99d54909c20 74-75,173-175,203
+bstack/INSTALL.md
+  s_45ae739f01fae4::t_5fe99d54909c20 217,219,221-227,361,370
+bstack/shared/skills/verify-bstack/features/model-doctor.md
+  s_45ae739f01fae4::t_04e1baa9b13200 13-14
+bstack/engineering/review-pr/references/security.md
+  s_45ae739f01fae4::t_8c0d7a6957eda1 13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c6c20dd12a61bffa9c36de73577c251f222fd59",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
