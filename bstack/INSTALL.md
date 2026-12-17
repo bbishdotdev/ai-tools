@@ -52,7 +52,7 @@ The distributor owns its folder. BStack validates and copies that package into `
 
 One maintainer runs setup, reviews its `sharing` report, and commits the portable installation. Include the package, `.bstack/config.json`, `.bstack/instructions.md`, generated skill entries and host bindings, and the managed project instructions and ignore rules. Review mixed host settings before committing them. Setup does not stage files. Check `sharing.installer_paths` and distributor lockfiles separately before staging.
 
-Teammates clone the repository and start a fresh agent session there. The public skills and their instruction files already exist; they do not need to run project setup again. Hooks require a compatible local Python and the host's normal trust. Credentials, personal model launch commands, local Python selection, workspace records, and review artifacts remain private.
+Teammates clone the repository and start a fresh agent session there. The public skills and their instruction files already exist; they do not need to run project setup again. Install Python 3.11 or newer before starting an agent, even when automatic routing is off. Without it the PR guard can block Bash and MCP calls. Follow the [recovery instructions](#python-and-hooks) in a separate terminal. Hooks also require the host's normal trust. Credentials, personal model launch commands, local Python selection, workspace records, and review artifacts remain private.
 
 Existing directory and instruction-file symlinks must use relative targets inside the repository. Setup reports incompatible links before changing the installation. It preserves compatible aliases and includes the required paths in the sharing report.
 
@@ -208,15 +208,23 @@ sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor --project "$PWD"
 
 The live check sends a short prompt to the configured model for each role. A failed role blocks that workflow and reports the failed step and next check. Setup reports each selected workflow separately as passed, not checked, or blocked. The PR review runner also checks its roles before a new full review. Autonomous grilling's normal preflight checks its CLI roles before planning writes. The `to-pr` check proves Codex can answer a text prompt; its image tool and the final picture still need a real visual attempt.
 
-`to-pr` and `review-pr` can select a permitted method for each GitHub operation. The agent inspects capabilities and chooses standard GitHub CLI commands, official REST or GraphQL through `gh api`, direct REST or GraphQL, or supported MCP tools. You do not need to configure every route. Existing gh authentication works with `gh api`; direct API methods need an environment token. Explicit restrictions such as no-gh or MCP-only use remain authoritative. Method support does not prove permission or availability. Package doctor and model probes do not certify GitHub writes, native MCP hook delivery or image uploads. See [GitHub method selection](engineering/to-pr/references/publishing.md#select-methods-for-github-operations).
+### How the agent works with GitHub
+
+Ask for a PR, review or reply as usual. `to-pr`, `review-pr` and `resolve-pr` choose a permitted method for each operation. A PR can use the CLI for reads, MCP for creation, REST for evidence and GraphQL to mark it ready. The agent checks which tools this session exposes. Setup can check capabilities without creating a test PR.
+
+A verified method gets priority for that operation for 14 days. Local hints in `.bstack/publication/routes/` contain only the method and timestamp. They expire and never override a restriction. When a method is unavailable, the helper tries an eligible alternative. If a write might have reached GitHub, resume the same bundle or run so it can check for the effect before sending more work. See [GitHub method selection](engineering/to-pr/references/publishing.md#select-methods-for-github-operations).
 
 ### Require MCP for GitHub writes
 
 From the project root, run `sh .bstack/package/runtime/launch.sh . scripts/bstack.py github-writes mcp` and commit the change to `.bstack/config.json`. This selects MCP for PR creation, body edits, ready and draft changes, reviews and review replies. Read methods stay independent. Credentials, server selection and trust stay local. Use `github-writes status` to inspect the setting and `github-writes auto` to restore ordinary routing.
 
-Conflicting write routes and MCP exclusions stop publication. MCP cannot upload image bytes. Use a permitted host uploader or approved existing URLs. The CLI-only feedback helper can preview responses but cannot post under this policy. The setting applies to BStack helpers. It does not restrict unrelated GitHub clients.
+This includes artifact writes. Conflicting write routes and MCP exclusions stop publication. Replies require the authenticated PR author and verified discussion state. The setting governs BStack helpers only.
 
-PR images can use standard CLI create or edit attachments, a permitted host uploader, or approved existing HTTPS URLs. MCP creation can be followed by CLI attachment when both are permitted. BStack has no attachment HTTP client, and the bundled MCP profiles have no upload tool. REST and GraphQL body writes embed image URLs, not image bytes. A required screenshot has no diagram fallback. It may be pending on an owned draft, but publication remains incomplete and the PR cannot become ready until the image and final body are verified. Uploaded screenshots stay out of Git history. Preserve partial effects and reconcile uncertain uploads before retrying. See [image delivery](engineering/to-pr/references/publishing.md#prepare-the-branch-and-evidence).
+### PR images and supporting evidence
+
+The agent can attach images inline, use an authorized uploader, reuse verified HTTPS links, or link to a commit-specific report in the PR’s **Artifacts** tab. The report can embed PNG, JPEG or WebP images. A Markdown report can supplement the briefing. The helper checks the author, commit and exact contents before linking an artifact. Required screenshots keep publication incomplete until delivery is verified. PR-only images stay out of Git history.
+
+If delivery needs [GitHub’s preview](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts), open your profile picture in the upper right, choose **Feature preview**, then **Pull Request Artifacts** and **Enable**. Availability depends on the host, account and organization. The MCP server also needs the right tools and schemas. A Markdown-only server cannot deliver embedded images. See [image delivery](engineering/to-pr/references/publishing.md#deliver-evidence).
 
 In the doctor report, check each model client’s `cli`, launcher `command` and `source`. A wrapper such as `env` can launch the selected client. Its arguments stay private. Review roles come from the current checkout or defaults. Launchers and grilling roles can come from the workspace owner.
 
@@ -340,6 +348,8 @@ Cursor and Grok's after-tool reminders do not provide first-tool or tool-free pr
 
 ## Update, migrate, and remove
 
+### Python and hooks
+
 On a fresh clone, BStack can use Python 3.11+ on PATH. A local `.bstack/python.path` is optional. Doctor compares the interpreter each hook actually starts with the one the launcher selected. A launcher and its executable can have different paths.
 
 When Claude Code cannot start Python, its BStack guard still blocks Bash and MCP calls. Install Python 3.11 or newer in a terminal outside Claude Code. From the repository root, run `python3.11 -B .bstack/package/scripts/bstack.py setup` with the installed interpreter, then restart Claude Code. After an upgrade, start a fresh session in the same checkout so the current hooks capture model attribution.
@@ -351,7 +361,14 @@ python3.11 -B .bstack/package/scripts/bstack.py setup
 sh .bstack/package/runtime/launch.sh . scripts/bstack.py doctor
 ```
 
-Setup can retire exact, untracked 3.5.1 leftovers and move recognized Python caches to private backups under `.bstack/`. It leaves unrelated files alone. Review unexpected files before moving them outside the package. A regular `.DS_Store` file needs no repair. If doctor names legacy hooks in the main checkout, run setup there after updating that checkout. Setup in a linked worktree leaves the main checkout alone.
+Setup can retire exact, untracked 3.5.1 leftovers and move recognized Python caches to private backups under `.bstack/`. It leaves unrelated files alone. Review unexpected files before moving them outside the package. A regular `.DS_Store` file needs no repair. If doctor reports a binding conflict, look at `binding_issues` for the cause, file, checkout and remedy. A worktree can inherit stale local hooks from the main checkout. In the affected checkout, after upgrading the shared installation, preview cleanup and review the listed events before applying it.
+
+```sh
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py cleanup-claude-hooks
+sh .bstack/package/runtime/launch.sh . scripts/bstack.py cleanup-claude-hooks --apply
+```
+
+Cleanup only removes recognized, inactive hooks in that checkout’s untracked local settings. It refuses ambiguous entries and active legacy installations. Restart the agent after cleanup.
 
 Setup retires recognized legacy Claude hooks in `.claude/settings.local.json` while keeping personal settings private. Check `claude_hook_warnings` and `sharing.local_claude_hooks` for ambiguous entries and `sharing.tracked_private_paths` for files Git already tracks. Review those files before committing.
 
