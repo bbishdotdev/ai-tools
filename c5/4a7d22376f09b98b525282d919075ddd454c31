@@ -1,0 +1,40 @@
+bstack/github/tests/test_transports.py
+  s_45ae739f01fae4::t_b03ff1c74bbe84 139-152
+  s_45ae739f01fae4::t_5f0b7f78f85e3e 294-297
+bstack/github/tests/test_flexible.py
+  s_45ae739f01fae4::t_a8f5192a3bb146 57-100,286
+  s_45ae739f01fae4::t_6de5c1806b1f4b 8,29-30
+bstack/github/tests/test_attribution.py
+  s_45ae739f01fae4::t_4444931d3d6faa 185,210-211
+bstack/github/tests/test_review_transports.py
+  s_45ae739f01fae4::t_7137c408caa5b6 257-264,283-286,294,297-301
+bstack/github/tests/test_pr.py
+  s_45ae739f01fae4::t_a8f5192a3bb146 159,177,590-636
+  s_45ae739f01fae4::t_8e2d2ca4bc4dd5 637
+bstack/github/tests/test_feedback.py
+  s_45ae739f01fae4::t_67353e95104542 146-154,185-188
+  s_45ae739f01fae4::t_288545a673a50d 98-99,101-103,106-108,116,118-119,268-273
+  s_45ae739f01fae4::t_080a1d416487c0 274
+bstack/package/test_runtime.py
+  s_45ae739f01fae4::t_14db9dc51199a0 302-303
+  s_45ae739f01fae4::t_67353e95104542 1184-1191,1193-1195
+  s_45ae739f01fae4::t_4444931d3d6faa 294-301,304-326,520-523,535-562
+  s_45ae739f01fae4::t_7137c408caa5b6 967,972-973,1204,1211
+  s_45ae739f01fae4::t_08a2d5c9bdde5e 563
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c54a7d22376f09b98b525282d919075ddd454c31",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
