@@ -635,9 +635,12 @@ class ReviewGitHub:
                 try:
                     tool, _ = action_request(selected.binding, self.target, item, "a" * 40)
                     local = getattr(self.bridge, "local", None)
-                    if local and not local.supports(tool.removeprefix("mcp__github__")):
-                        error = f"The selected GitHub MCP server cannot perform {item['kind']}"
-                        continue
+                    if local:
+                        required = ("get_me", "pull_request_read", tool.removeprefix("mcp__github__"))
+                        missing = next((name for name in required if not local.supports(name)), None)
+                        if missing:
+                            error = f"The selected GitHub MCP server cannot perform {item['kind']}: missing {missing}"
+                            continue
                 except (KeyError, ValueError) as exc:
                     error = str(exc)
                     continue

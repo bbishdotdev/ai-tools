@@ -1759,9 +1759,9 @@
     {
       "mode": 493,
       "path": "github/pr.py",
-      "sha256": "9ac3deddc3713410d90f00fa1b4ffab80dd311911fdef1dc96e82e1176e7c00b",
+      "sha256": "e0b2e7b7d3852dbce4396b825a0b1ba5485179f60d05eb7d5b1fa557c66a6642",
       "source": "bstack/github/pr.py",
-      "source_sha256": "9ac3deddc3713410d90f00fa1b4ffab80dd311911fdef1dc96e82e1176e7c00b",
+      "source_sha256": "e0b2e7b7d3852dbce4396b825a0b1ba5485179f60d05eb7d5b1fa557c66a6642",
       "transforms": []
     },
     {
@@ -1783,9 +1783,9 @@
     {
       "mode": 420,
       "path": "github/reviews.py",
-      "sha256": "24a1252db9ac91fce96194e5016f17eeda2700bb4328a73e3d1d2af58e8c06b9",
+      "sha256": "ba1fed50d4ca4a34f5065643f79b6d732d852c486830d9e21743683b64719c0f",
       "source": "bstack/github/reviews.py",
-      "source_sha256": "24a1252db9ac91fce96194e5016f17eeda2700bb4328a73e3d1d2af58e8c06b9",
+      "source_sha256": "ba1fed50d4ca4a34f5065643f79b6d732d852c486830d9e21743683b64719c0f",
       "transforms": []
     },
     {

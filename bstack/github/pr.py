@@ -313,7 +313,9 @@ class GitHub:
             try:
                 candidates = self.choices(operation)
                 if operation in {"artifact", "artifact_read"} and not self.mcp_artifacts:
-                    candidates = tuple(item for item in candidates if item.name != "mcp")
+                    mcp = next((item for item in candidates if item.name == "mcp"), None)
+                    if mcp and not (probe and artifact_mode(self, self.client(mcp))):
+                        candidates = tuple(item for item in candidates if item != mcp)
                 selected = candidates[0] if candidates else self.routes.for_operation(operation)
             except ValueError as error:
                 entries.append({"operation": operation, "selected": None, "candidates": [], "status": "unavailable", "reason": str(error)})
@@ -1415,7 +1417,7 @@ def publish_media(gh, directory, bundle, state, actual, method):
     if method != "artifact" and "report.md" not in bundle["files"]:
         return actual
     _, scan, _ = load_bundle(directory)
-    body = read_body(publication_body(directory, state))
+    reports = []
     for doc in artifact_reports(directory, bundle, state, scan["target"]["head"]["sha"]):
         try:
             receipt = deliver_artifact(gh, directory, state, bundle, scan, actual, doc)
@@ -1433,9 +1435,21 @@ def publish_media(gh, directory, bundle, state, actual, method):
             state.update(mediaDone=True, mediaMethod="fallback", mediaResult="fallback_attach_unavailable")
             save_state(directory, state)
             return actual
-        visual = doc["type"] == "embedded_html"
+        reports.append((doc["type"] == "embedded_html", receipt["url"]))
+    _, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.resolved.md", reports=reports)
+    if actual["body"] != read_body(publication_body(directory, state)):
+        fail("media_update_failed", "The verified evidence link could not be confirmed on the PR")
+    if method == "artifact":
+        state.update(mediaDone=True, mediaResult="artifact")
+    save_state(directory, state)
+    return actual
+
+
+def link_reports(directory, bundle, state, reports):
+    body = read_body(publication_body(directory, state))
+    for visual, url in reports:
         label = "View visual evidence" if visual else "View supporting evidence"
-        link = f"[{label}]({receipt['url']})"
+        link = f"[{label}]({url})"
         if link not in body:
             if visual and "Required image attachment pending." in body:
                 body = body.replace("Required image attachment pending.", link)
@@ -1446,14 +1460,7 @@ def publish_media(gh, directory, bundle, state, actual, method):
     write_file(directory / "body.resolved.md", body)
     state.update(resolvedBodyHash=digest(body))
     save_state(directory, state)
-    if actual["body"] != body:
-        _, actual = edit_body(gh, directory, bundle, state, actual, directory / "body.resolved.md")
-        if actual["body"] != read_body(publication_body(directory, state)):
-            fail("media_update_failed", "The verified evidence link could not be confirmed on the PR")
-    if method == "artifact":
-        state.update(mediaDone=True, mediaResult="artifact")
-    save_state(directory, state)
-    return actual
+    return body
 
 
 def verify_reports(gh, directory, bundle, scan, state, number):
@@ -1695,8 +1702,13 @@ def reconcile(gh, bundle, state):
     return candidates[0] if candidates else None
 
 
-def edit_body(gh, directory, bundle, state, pr, body_path, attach=False):
-    check_owned_body(gh.pr(pr["number"]), bundle, state, directory)
+def edit_body(gh, directory, bundle, state, pr, body_path, attach=False, reports=()):
+    current = gh.pr(pr["number"])
+    check_owned_body(current, bundle, state, directory)
+    if reports:
+        resolved = link_reports(directory, bundle, state, reports)
+        if resolved == current["body"]:
+            return None, current
     fields = {"number": pr["number"], "body_file": body_path}
     if attach:
         fields["attachments"] = [item["file"] for item in read_json(directory / "media.json")]
@@ -2175,6 +2187,8 @@ def main(argv=None):
                 "refresh": publication_reads | {"body", "draft", "artifact_read", "artifact"},
                 "readiness": publication_reads | {"ready", "draft"},
             }[args.command]
+            if args.command == "readiness" and args.desired == "ready":
+                operations.add("artifact_read")
             target = {"repo": args.repo, "host": args.host} if args.command in {"scan", "capabilities"} else read_json(args.bundle / "bundle.json")
             local = local_mcp(target["host"], routes, args, operations, connection) if active else None
             mcp = bool(local or args.with_mcp or args.mcp_artifacts or routes.needs_bridge(operations))
