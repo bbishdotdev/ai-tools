@@ -355,6 +355,10 @@ class PRTests(unittest.TestCase):
         with self.assertRaises(pr.Error) as error:
             pr.refresh_bundle(self.bundle, first, True, gh)
         self.assertEqual(error.exception.code, "refresh_failed")
+        with self.assertRaises(pr.Error) as retry:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(retry.exception.code, "refresh_required")
+        self.assertTrue(gh.raw[99]["draft"])
         self.assertIn("Fix target behavior.", gh.raw[99]["body"])
         self.assertEqual(pr.read_json(first / "publication.json")["status"], "draft")
 
@@ -581,6 +585,22 @@ class PRTests(unittest.TestCase):
         self.assertEqual(gh.raw[99]["body"], published)
         self.assertEqual([args[1] for args, _ in gh.calls], ["create", "edit", "ready", "ready"])
         self.assertIn("--undo", gh.calls[-1][0])
+
+    def test_readiness_preserves_external_note_with_an_older_receipt(self):
+        gh, _ = self.prepare(draft=True)
+        note = "\nReviewer note.\n"
+        gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + note)
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        published = gh.raw[99]["body"]
+        self.assertTrue(published.endswith(note))
+        journal = self.bundle / "publication.json"
+        receipt = pr.read_json(journal)
+        self.assertEqual(receipt["lastBodyHash"], pr.digest(published))
+        del receipt["renderHash"]
+        pr.write_json(journal, receipt)
+        self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
+        self.assertFalse(gh.raw[99]["draft"])
+        self.assertEqual(gh.raw[99]["body"], published)
 
     def test_later_readiness_needs_the_current_bundle_and_exact_reviewed_pr(self):
         gh, first = self.publish_then_prepare_refresh()
@@ -823,12 +843,24 @@ class PRTests(unittest.TestCase):
                 self.assertFalse(self.mutations(gh, "ready"))
 
     def test_post_ready_change_returns_owned_pr_to_draft(self):
-        gh, _ = self.prepare()
-        gh.after_ready = lambda fake: fake.raw.update({8: raw_pr(8)})
-        result = pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(result["status"], "review_stale")
-        self.assertTrue(gh.raw[99]["draft"])
-        self.assertIn("--undo", self.mutations(gh, "ready")[-1])
+        for failed_undo in (False, True):
+            with self.subTest(failed_undo=failed_undo):
+                self.scan_path = self.root / f"scan-{failed_undo}.json"
+                self.bundle = self.root / f"bundle-{failed_undo}"
+                gh, _ = self.prepare()
+                gh.after_ready = lambda fake: fake.raw.update({8: raw_pr(8)})
+                if failed_undo:
+                    gh.undo_does_nothing = True
+                    with self.assertRaises(pr.Error) as error:
+                        pr.publish_bundle(self.bundle, True, gh)
+                    self.assertEqual(error.exception.code, "draft_restore_failed")
+                    self.assertFalse(gh.raw[99]["draft"])
+                    gh.undo_does_nothing = False
+                    del gh.raw[8]
+                result = pr.publish_bundle(self.bundle, True, gh)
+                self.assertEqual(result["status"], "review_stale")
+                self.assertTrue(gh.raw[99]["draft"])
+                self.assertIn("--undo", self.mutations(gh, "ready")[-1])
 
     def test_owned_pr_retargeted_during_publication_is_not_promoted(self):
         gh, _ = self.prepare()
