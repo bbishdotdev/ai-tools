@@ -29,9 +29,16 @@ bstack_runtime_error() {
 bstack_limited_guard() {
     [ "$bstack_script" = shared/github/pr_guard.py ] && [ "$#" = 2 ] && [ "$1" = --host ] || return 1
     case "$2" in claude|codex) ;; *) return 1 ;; esac
-    reads='{
-        "Bash": ["command", "pwd", "ls", "ls -l", "ls -a", "ls -la", "git status", "git status --short",
-                 "git branch --show-current", "git rev-parse --show-toplevel", "python3 --version", "python3.11 --version"],
+    name='[a-z0-9]+([_-][a-z0-9]+)*'
+    read_tool='(get|read|search|list|find|fetch|describe|lookup|query-docs|resolve-library-id)'
+    unrelated="mcp__(?!.*github)(${name}__|codex_apps__${name}_)${read_tool}([_-]${name})?"
+    build='go +(test|build|vet|fmt|list)|cargo +(build|check|clippy|fmt|test)|(python3 +-m +)?pytest'
+    scripts='(npm|pnpm|yarn|bun) +(run +)?(build|check|lint|test|typecheck)(:[A-Za-z0-9_-]+)*'
+    argument='(?!--?(exec|toolexec|eval|ext-diff|textconv|output|script-shell|config|c)([ =]|$))[A-Za-z0-9_.:/@+-]+(=[0-9]+)?'
+    local_task="(git +(status|diff|log|show)|$build|$scripts)( +$argument)*"
+    rules='{
+        "Bash": ["command", "pwd", "ls( +-[al]+)?", "git branch --show-current", "git rev-parse --show-toplevel",
+                 "python3([.]11)? --version", "make( +(-j[0-9]*|[A-Za-z0-9_./][A-Za-z0-9_./:-]*))*", "'"$local_task"'"],
         "mcp__github__get_me": [],
         "mcp__github__list_pull_requests": [],
         "mcp__github__get_file_contents": [],
@@ -41,25 +48,30 @@ bstack_limited_guard() {
                                            "get_review_comments", "get_comments", "get_status"]
     }'
     for parser in python3 python3.10 python3.9 python3.8; do
-        command -v "$parser" >/dev/null 2>&1 || continue
+        "$parser" -I -S -B -c 'import sys; sys.exit(sys.version_info < (3, 8))' </dev/null >/dev/null 2>&1 || continue
         decision=$("$parser" -I -S -B -c '
-import json, sys
+import json, re, sys
 def unique(pairs):
     result = dict(pairs)
     if len(result) != len(pairs):
         sys.exit(1)
     return result
 
-if sys.version_info < (3, 8):
-    sys.exit(1)
 event = json.load(sys.stdin, object_pairs_hook=unique, parse_constant=lambda _: sys.exit(1))
 if not isinstance(event, dict) or any(k in event for k in ("toolName", "toolArgs", "toolInput", "command")):
     sys.exit(1)
-rule = json.loads(sys.argv[1]).get(event.get("tool_name"))
-args = event.get("tool_input")
-if isinstance(args, dict) and rule is not None and (not rule or args.get(rule[0]) in rule[1:]):
-    print("read")
-' "$reads" 2>/dev/null) && [ "$decision" = read ] || return 1
+tool, args = event.get("tool_name"), event.get("tool_input")
+if not isinstance(tool, str) or not isinstance(args, dict):
+    sys.exit(1)
+rule = json.loads(sys.argv[1]).get(tool)
+if rule is None:
+    allowed = not {"cmd", "command"}.intersection(args) and re.fullmatch(sys.argv[2], tool.lower())
+else:
+    allowed = not rule or (isinstance(args.get(rule[0]), str)
+                           and any(re.fullmatch(pattern, args[rule[0]]) for pattern in rule[1:]))
+if allowed:
+    print("allow")
+' "$rules" "$unrelated" 2>/dev/null) && [ "$decision" = allow ] || return 1
         printf '{}\n'
         exit 0
     done
@@ -69,11 +81,15 @@ const event = JSON.parse(raw)
 const compact = text => text.replace(/\s/g, "")
 if (compact(JSON.stringify(event)) !== compact(raw)) process.exit(1)
 if (["toolName", "toolArgs", "toolInput", "command"].some(k => k in event)) process.exit(1)
-const args = event.tool_input
-const rule = JSON.parse(process.argv[1])[event.tool_name]
-if (typeof event.tool_name === "string" && Array.isArray(rule) && args && typeof args === "object" &&
-    !Array.isArray(args) && (!rule.length || rule.slice(1).includes(args[rule[0]]))) console.log("read")
-' "$reads" 2>/dev/null) && [ "$decision" = read ] || return 1
+const {tool_name: tool, tool_input: args} = event
+if (typeof tool !== "string" || !args || typeof args !== "object" || Array.isArray(args)) process.exit(1)
+const matches = (pattern, value) => typeof value === "string" && new RegExp("^(?:" + pattern + ")$").test(value)
+const rule = JSON.parse(process.argv[1])[tool]
+const allowed = Array.isArray(rule)
+    ? !rule.length || rule.slice(1).some(pattern => matches(pattern, args[rule[0]]))
+    : !("cmd" in args || "command" in args) && matches(process.argv[2], tool.toLowerCase())
+if (allowed) console.log("allow")
+' "$rules" "$unrelated" 2>/dev/null) && [ "$decision" = allow ] || return 1
     printf '{}\n'
     exit 0
 }

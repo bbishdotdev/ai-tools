@@ -88,7 +88,8 @@ class BridgeTests(unittest.TestCase):
                 relay_result(root, tool, {}, "second", "codex", {"structuredContent": {"login": "wrong"}})
                 self.assertFalse(Path(frame["response_file"]).exists())
                 for call in ("second", "first"):
-                    relay_result(root, tool, {}, call, "claude", {"structuredContent": {"login": call}})
+                    result = {"login": call} if call == "first" else {"structuredContent": {"login": call}}
+                    relay_result(root, tool, {}, call, "claude", result)
 
             def overlap(frame):
                 self.assertTrue(authorize_pending(root, tool, {}, "first", "claude", write=False))
@@ -97,6 +98,17 @@ class BridgeTests(unittest.TestCase):
 
             first.frame, second.frame = overlap, finish_both
             self.assertEqual(first.exchange(tool, {}, operation="actor")["structuredContent"]["login"], "first")
+
+    def test_native_relay_preserves_plain_lists_and_content_blocks(self):
+        with tempfile.TemporaryDirectory() as root, closing(HostBridge(root, timeout=2, mode="file")) as bridge:
+            tool = "mcp__github__list_pull_requests"
+            def send(frame):
+                self.assertTrue(authorize_pending(root, tool, {}, frame["id"], "claude", write=False))
+                relay_result(root, tool, {}, frame["id"], "claude", result)
+            bridge.frame = send
+            for result, key in (([{"number":7}], "structuredContent"), ([], "structuredContent"),
+                                ([{"type":"text","text":"[]"}], "content")):
+                self.assertEqual(bridge.exchange(tool, {}, operation="inventory"), {key: result})
 
     def test_file_bridge_delivers_each_raw_result_once_with_closed_stdin(self):
         with tempfile.TemporaryDirectory() as root:

@@ -8,6 +8,7 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.3.2](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.2) | 2026-12-17 | [Preserve independent edits and recover PR publication](release-notes/4.3.2.md) |
 | [4.3.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.1) | 2026-12-17 | [Restrict GitHub writes and recover interrupted PRs](release-notes/4.3.1.md) |
 | [4.3.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.0) | 2026-12-17 | [Choose a GitHub method for each PR step and verify evidence](release-notes/4.3.0.md) |
 | [4.2.4](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.2.4) | 2026-12-16 | [Repair shared upgrades and respect project settings](release-notes/4.2.4.md) |

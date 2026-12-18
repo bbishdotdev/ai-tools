@@ -135,6 +135,46 @@ class FeedbackTests(unittest.TestCase):
         Path("responses.json").write_text(json.dumps({"version": 1, "head": result["head"], "snapshot_id": result["snapshot_id"], "replies": replies}))
         return result
 
+    def test_private_write_restrictions_stop_before_preview_or_dispatch(self):
+        self.capture()
+        (self.folder / "review.json").write_text('{"github":{"github_writes":"off"}}')
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), patch.object(sys, "argv", [str(SCRIPT), *self.answer, "--write"]):
+            self.assertEqual(feedback.main(), 2)
+        self.assertIn(".bstack/config.json", stderr.getvalue())
+        self.assertEqual(self.writes, [])
+
+    def test_missing_local_comment_tool_stops_before_the_first_inline_reply(self):
+        self.capture()
+        with patch("mcp_stdio.StdioClient.supports", side_effect=lambda name: name != "add_issue_comment"), \
+                patch("mcp_stdio.StdioClient.call", side_effect=lambda name, args: {"structuredContent": self.read({"arguments":args,"tool":name})}) as calls, \
+                patch.dict(os.environ, {"BSTACK_GITHUB_MCP_STDIO": json.dumps([sys.executable])}), \
+                patch.object(sys, "argv", [str(SCRIPT), *self.answer, "--write"]), contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(feedback.main(), 2)
+        self.assertIn("comment", json.loads(output.getvalue())["message"])
+        self.assertFalse(any(call.args[0].startswith("add_") for call in calls.call_args_list))
+
+    def test_local_comment_requires_writer_lookups_before_a_cli_reply(self):
+        self.capture()
+        (self.folder / "config.json").write_text('{"github_write_methods":{"reply":["cli"],"comment":["mcp"]}}')
+        args = [str(SCRIPT), *self.answer, "--write", "--route", "reply=cli", "--route", "comment=mcp"]
+        pr = self.read({"arguments": {"method": "get", "pullNumber": 12}, "tool": "pull_request_read"})
+
+        def cli(args, **kwargs):
+            if "POST" in args:
+                self.writes.append(args)
+                raise CommandFailure("gh", 1, "HTTP 403 blocked by policy")
+            return json.dumps({"login": self.login} if args[-1] == "user" else pr)
+
+        for missing in ("get_me", "pull_request_read"):
+            with self.subTest(missing=missing), patch("mcp_stdio.StdioClient.supports", side_effect=lambda name: name != missing), \
+                    patch.dict(os.environ, {"BSTACK_GITHUB_MCP_STDIO": json.dumps([sys.executable])}), \
+                    patch.object(feedback.Feedback, "collect", return_value=feedback.read_json("snapshot.json")), \
+                    patch("reviews.command", side_effect=cli), patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(feedback.main(), 2)
+                self.assertEqual(self.writes, [])
+                self.assertIn(missing, json.loads(output.getvalue())["message"])
+
     def test_cli_feedback_stops_before_writing_under_an_mcp_only_policy(self):
         self.capture()
         stderr = io.StringIO()
@@ -154,7 +194,7 @@ class FeedbackTests(unittest.TestCase):
 
     def test_automatic_comment_retry_after_rejection_preserves_the_pinned_inline_writer(self):
         self.capture()
-        (self.folder / "config.json").write_text('{"github_writes":"auto"}')
+        (self.folder / "config.json").write_text('{"github_write_methods":{"comment":["cli","rest"]}}')
         pr = self.read({"arguments": {"method": "get", "pullNumber": 12}, "tool": "pull_request_read"})
         attempted = []
         rejection = "HTTP 403 blocked by organization policy"
@@ -181,7 +221,7 @@ class FeedbackTests(unittest.TestCase):
             self.invoke(*args, error="organization policy")
             self.assertEqual(attempted, ["cli"])
             attempted.clear()
-            (self.folder / "config.json").write_text('{"github_write_methods":{"reply":[]}}')
+            (self.folder / "config.json").write_text('{"github_write_methods":{"reply":[],"comment":["cli","rest"]}}')
             rejection = "HTTP 403"
             self.invoke(*args, error="HTTP 403")
             self.assertEqual(attempted, ["cli"])

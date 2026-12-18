@@ -18,7 +18,7 @@ The controller requires Python 3.11+ on macOS or Linux. It installs the full col
 
 Copy `bstack/release/bstack/` intact into a repository or skill catalog. Its root `SKILL.md` is named `bstack`, so an importer can expose `/bstack` or `$bstack` as the setup entry. All required package files travel inside that folder. Individual bundled workflows use `INSTRUCTIONS.md`; recursive skill discovery sees only the installer until setup creates the project's public skills.
 
-Preserve file permissions when copying the folder. Setup checks each file’s contents and permissions against `manifest.json`. If setup reports `Package file mode changed`, refresh the [complete folder](https://github.com/bbishdotdev/ai-tools/tree/v4.3.1/bstack/release/bstack) or use the [offline installer](#from-a-download-or-clone).
+Preserve file permissions when copying the folder. Setup checks each file’s contents and permissions against `manifest.json`. If setup reports `Package file mode changed`, refresh the [complete folder](https://github.com/bbishdotdev/ai-tools/tree/v4.3.2/bstack/release/bstack) or use the [offline installer](#from-a-download-or-clone).
 
 From a target project, a folder-aware distributor can install that one entry:
 
@@ -84,10 +84,10 @@ There are two steps: skills.sh downloads `install-bstack`; asking your agent to 
 
 ### Install a published version
 
-The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.3.1:
+The short command above reads the committed installer on `main`. It can include a prepared package before that version is published. To install a specific release through skills.sh, pin its tag. For example, to install 4.3.2:
 
 ```sh
-npx skills add 'bbishdotdev/ai-tools#v4.3.1' --skill install-bstack
+npx skills add 'bbishdotdev/ai-tools#v4.3.2' --skill install-bstack
 ```
 
 Then ask your agent to install bstack as usual. Use the tag of the release you want when upgrading, and review its [release notes](CHANGELOG.md). The release ZIP below provides the same versioned package without skills.sh. Neither route updates an installed project just because `main` changes.
@@ -214,9 +214,11 @@ Ask for a PR, review or reply as usual. `to-pr`, `review-pr` and `resolve-pr` ch
 
 A verified method gets priority for that operation for 14 days. Local hints in `.bstack/publication/routes/` contain only the method and timestamp. They expire and never override a restriction. When a method is unavailable, the helper tries an eligible alternative. If a write might have reached GitHub, resume the same bundle or run so it can check for the effect before sending more work. See [GitHub method selection](engineering/to-pr/references/publishing.md#select-methods-for-github-operations).
 
+A configured [local GitHub MCP server](engineering/to-pr/references/host-bridge.md#use-an-approved-local-server) can send the prepared body and read full results without a manual handoff. With no saved preference, BStack tries an available advertised MCP writer first and keeps reads independent. A host-only connector still needs the agent to call its tools.
+
 ### Restrict GitHub writes
 
-By default BStack chooses a working method for each operation. If the repository restricts writes, check the policy **before the first publication after an upgrade**. Run the controller from the project root and commit the resulting `.bstack/config.json` with the installation. Existing restrictions survive upgrades.
+By default BStack chooses a working method for each operation. If the repository restricts writes, check the policy **before the first publication after an upgrade**. Run the controller from the project root and commit the resulting `.bstack/config.json` with the installation. Existing restrictions survive upgrades. Put write restrictions in the shared configuration. Review and reply commands reject misplaced restrictions in private `.bstack/review.json`.
 
 ```sh
 sh .bstack/package/runtime/launch.sh . scripts/bstack.py github-writes status
@@ -358,7 +360,7 @@ Cursor and Grok's after-tool reminders do not provide first-tool or tool-free pr
 
 On a fresh clone, BStack can use Python 3.11+ on PATH. A local `.bstack/python.path` is optional. Doctor compares the interpreter each hook actually starts with the one the launcher selected. A launcher and its executable can have different paths.
 
-When Python 3.11+ is missing and no preference is saved, Claude Code and Codex can still run basic diagnostics such as `pwd` and `git status` and selected GitHub reads if Python 3.8+ or Node can parse the hook input. Other commands and writes stay blocked. A broken saved preference or no usable parser keeps the guard closed. Install Python 3.11 or newer in a terminal outside Claude Code. From the repository root, run `python3.11 -B .bstack/package/scripts/bstack.py setup` with the installed interpreter, then restart Claude Code. After an upgrade, start a fresh session in the same checkout so the current hooks capture model attribution.
+When Python 3.11+ is missing and no preference is saved, Claude Code and Codex can run common commands such as `git status`, `make`, `go test ./...` and `npm test`, plus selected MCP reads, if Python 3.8+ or Node can parse the hook input. The guard still blocks direct PR writes, shell chains and unknown commands. Run build scripts only in trusted projects. A broken saved preference or no usable parser keeps the guard closed. Install Python 3.11 or newer in a terminal outside Claude Code. From the repository root, run `python3.11 -B .bstack/package/scripts/bstack.py setup` with the installed interpreter, then restart Claude Code. After an upgrade, start a fresh session in the same checkout so the current hooks capture model attribution.
 
 After pulling a shared installation over an older local copy, run setup in the affected checkout if a reminder or doctor reports obsolete files. Use an installed Python 3.11 or newer in place of `python3.11`:
 

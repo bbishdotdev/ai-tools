@@ -347,6 +347,16 @@ def completed_response(journal, stale=False, repeated=False, safety_hold=False):
     return value
 
 
+def same_reaction(response, observed):
+    def identifiers(value):
+        identity = value.get("id")
+        node = value.get("node_id") or (identity if isinstance(identity, str) else None)
+        return {key: item for key, item in (("node", node), ("database", identity if type(identity) is int else None)) if item}
+    sent, seen = identifiers(response), identifiers(observed)
+    shared = sent.keys() & seen.keys()
+    return bool(shared) and all(sent[key] == seen[key] for key in shared)
+
+
 def publish_action(github, item, result, journal, saved, reviewed):
     user = journal["actor"]
     head = result["snapshot"]["pr"]["head"]["sha"]
@@ -386,7 +396,7 @@ def publish_action(github, item, result, journal, saved, reviewed):
                 raise ReviewError("GitHub did not return an action receipt")
             if item["kind"] == "reaction":
                 verified = github.reaction_present(item, user)
-                if (not verified or verified.get("id") != response["id"] or verified.get("content") != "+1"
+                if (not verified or not same_reaction(response, verified) or verified.get("content") != "+1"
                         or (verified.get("user") or {}).get("login", "").casefold() != user.casefold()):
                     raise ReviewError("GitHub did not confirm the reaction on the intended destination from the original review actor")
                 receipt = {"id": response["id"]}

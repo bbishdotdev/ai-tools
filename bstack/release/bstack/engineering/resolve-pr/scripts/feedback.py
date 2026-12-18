@@ -14,10 +14,10 @@ sys.path.insert(0, str(ROOT / "engineering/review-pr/scripts"))
 from contracts import ReviewError as FeedbackError, digest
 from host import CommandFailure, git, parse_pr, read_json
 from security import allowed_target
-from bridge import BridgeError, HostBridge
+from bridge import BridgeError, HostBridge, local_mcp
 from forge import GraphQLTransport, TransportError
 from graphql import GraphQLError, database_id
-from reviews import ReadUnavailable, ReviewGitHub, TargetConflict, WriteNotSent, WriteRejected, connection_settings, discussion_item, retryable_write
+from reviews import ReadUnavailable, ReviewGitHub, TargetConflict, WriteNotSent, WriteRejected, connection_settings, discussion_item, private_github_settings, retryable_write
 from routes import Routes, add_arguments, default_project, project_settings
 
 
@@ -245,12 +245,16 @@ def publication(project, action):
         os.close(handle)
 
 
+def publication_item(action):
+    inline = action["kind"] == "inline"
+    return {**action, "kind": "reply" if inline else "comment", "id": action["marker"],
+            "destination": {"kind": "inline" if inline else "comments", "id": action["destination"]}}
+
+
 def send(feedback, snapshot, action, directory, actions):
     actor = snapshot["pr"]["author"]
-    inline = action["kind"] == "inline"
-    operation = "reply" if inline else "comment"
-    item = {**action, "kind": operation, "id": action["marker"],
-            "destination": {"kind": "inline" if inline else "comments", "id": action["destination"]}}
+    item = publication_item(action)
+    operation = item["kind"]
     result = {"run_id": directory.name, "config": {}, "policy_base": snapshot["pr"]["base"],
               "snapshot": {"target": snapshot["target"], "id": snapshot["id"],
                            "pr": {"author": actor, "head": {"sha": snapshot["pr"]["head"]}}}, "action": dict(item)}
@@ -259,7 +263,7 @@ def send(feedback, snapshot, action, directory, actions):
     saved = directory / "publication.json"
     journal = {"actor": actor, "run_id": directory.name, "result_digest": result["digest"], "actions": [item]}
     failure = "No available GitHub writer"
-    for index, selected in enumerate(feedback.planner.candidates(operation)):
+    for index, selected in enumerate(feedback.writers(item)):
         if index and check_fresh(snapshot, feedback.collect(), actions)[action["marker"]]:
             raise FeedbackError("The reply appeared during fallback. Reconcile the unchanged responses.")
         try:
@@ -298,7 +302,7 @@ def send(feedback, snapshot, action, directory, actions):
             writer.before_write = None
         if (not isinstance(receipt, dict) or not receipt.get("id") or receipt.get("body") != action["body"]
                 or (receipt.get("user") or {}).get("login", "").casefold() != actor.casefold()
-                or inline and receipt.get("in_reply_to_id") != action["destination"]):
+                or operation == "reply" and receipt.get("in_reply_to_id") != action["destination"]):
             raise FeedbackError("GitHub did not confirm the intended reply. Retry the unchanged responses to reconcile.")
         receipt["html_url"] = comment_url(snapshot["target"], item["destination"]["kind"], receipt)
         item["status"] = journal["status"] = "posted"
@@ -365,11 +369,7 @@ def respond(snapshot, responses, feedback, write=False, check_head=False):
                 continue
             if journal.exists() and read_json(journal)["status"] not in {"planned", "rejected"}:
                 raise FeedbackError("An earlier reply is unconfirmed. Inspect the PR before making any further attempt.")
-            pending = {item["kind"] for item in actions if not prior[item["marker"]]}
-            for pending_kind in pending:
-                operation = "reply" if pending_kind == "inline" else "comment"
-                if not feedback.planner.candidates(operation):
-                    raise FeedbackError(f"No permitted method for {operation}. Check github_writes and the available connections.")
+            feedback.require_actions(publication_item(item) for item in actions if not prior[item["marker"]])
             receipt = send(feedback, snapshot, action, directory, actions)
             results.append({"kind": kind, "status": "posted", "url": receipt.get("html_url")})
     return {"status": "written" if write else "preview", "head": snapshot["pr"]["head"], "actions": results,
@@ -404,14 +404,17 @@ def main():
             target = parse_pr(snapshot["pr"]["url"])
         path = project / ".bstack/review.json"
         config = read_json(path) if path.exists() else {}
+        settings = private_github_settings(config)
         if target["host"] != "github.com" or config.get("targets"):
             allowed_target(project, target, config)
-        settings = config.get("github", {})
         connection = project_settings(project, settings, vars(args))
         timeout = connection_settings(connection)["bridge_timeout"]
         operations = READS | ({"reply", "comment", "actor"} if getattr(args, "write", False) else set())
-        if args.with_mcp or Routes.from_settings(connection).needs_bridge(operations):
-            bridge = HostBridge(project, timeout, mode=args.bridge_mode)
+        routes = Routes.from_settings(connection)
+        local = local_mcp(target["host"], routes, args, operations, connection)
+        if local or args.with_mcp or routes.needs_bridge(operations):
+            bridge = HostBridge(project, timeout, mode=args.bridge_mode, local=local)
+            bridge.with_mcp = args.with_mcp
         feedback = Feedback(project, target, connection, bridge)
         if args.command == "snapshot":
             snapshot = feedback.collect()

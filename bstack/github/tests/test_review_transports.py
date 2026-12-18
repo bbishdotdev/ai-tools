@@ -309,6 +309,15 @@ class MCPReviewTests(unittest.TestCase):
         self.assertIsNotNone(result, stderr)
         return result
 
+    def test_rejects_private_write_policy_instead_of_discarding_it(self):
+        self.settings("github")
+        path = self.project / ".bstack/review.json"
+        settings = json.loads(path.read_text())
+        settings["github"]["github_write_methods"] = {"reply":["mcp"]}
+        path.write_text(json.dumps(settings))
+        with self.assertRaisesRegex(lifecycle.ReviewError, ".bstack/config.json"):
+            configuration(self.project)
+
     def test_automatic_review_uses_local_history_and_available_bridge_without_gh(self):
         self.settings("github")
         (self.project / ".bstack/review.json").unlink()

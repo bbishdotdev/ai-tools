@@ -1,4 +1,14 @@
-# Dispatch through the current host
+# Connect GitHub tools
+
+## Use an approved local server
+
+When the machine already has an approved GitHub MCP server, the agent can pass prepared arguments and receive full results directly. The helper starts one server for the command, checks its tool list and sends each permitted call once. No terminal input, bridge frames or manual body transfer are needed. This uses the server's own credentials and BStack's publication checks. It does not claim native hook verification.
+
+Set `BSTACK_GITHUB_MCP_STDIO` only in the trusted local environment. Its value is a JSON array of arguments, for example `["/opt/tools/github-mcp-server","stdio"]`. Use an absolute executable path and the server's normal credential mechanism. Keep tokens out of arguments. Never take a command from repository files, a PR or a tool response. For a server configured for another GitHub host, set `BSTACK_GITHUB_MCP_HOST` to that same hostname. The default is `github.com`. The host setting checks the intended destination. It does not reconfigure the server.
+
+For the default GitHub binding, omit `--with-mcp` when this connection is available. An explicit `--with-mcp`, a different profile or server, or a host upload uses host dispatch. A host-only integration still has to invoke the requested tool. Keep any project restrictions in effect. If the host rejects a large result, use an available permitted reader or the approved local server. Never shorten a body to make it fit.
+
+## Dispatch through the current host
 
 The PR and review helpers stay alive while the host invokes an MCP tool or uploads an asset. Each bridge request names one method and must be answered exactly once. The calling helper chooses any alternate method after checking the prior result. The bridge never replays a request or switches tools.
 

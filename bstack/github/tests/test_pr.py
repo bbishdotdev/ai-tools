@@ -103,7 +103,7 @@ class FakeGitHub:
         if command == "create":
             if self.create_does_nothing:
                 return subprocess.CompletedProcess(args, 1, "", "uncertain connection failure")
-            item = raw_pr(99, "feature", Path(args[args.index("--body-file") + 1]).read_text())
+            item = raw_pr(99, "feature", Path(args[args.index("--body-file") + 1]).read_bytes().decode())
             item["draft"] = True
             item["head"]["sha"] = "head-sha"
             item["title"] = args[args.index("--title") + 1]
@@ -113,7 +113,7 @@ class FakeGitHub:
                 self.after_create(self)
         elif command == "edit":
             number = int(args[2])
-            body = Path(args[args.index("--body-file") + 1]).read_text()
+            body = Path(args[args.index("--body-file") + 1]).read_bytes().decode()
             if "--attach" in args:
                 for index, arg in enumerate(args):
                     if arg == "--attach":
@@ -122,7 +122,7 @@ class FakeGitHub:
                         body = body.replace("](" + file + ")", "](https://github.com/user-attachments/assets/fixture)")
                 if self.partial_upload:
                     result = 1
-                    original = Path(args[args.index("--body-file") + 1]).read_text()
+                    original = Path(args[args.index("--body-file") + 1]).read_bytes().decode()
                     body = body.split("\n", 1)[0] + "\n" + original[original.index("<!-- bstack-pr:"):]
             self.raw[number]["body"] = body
             if self.after_edit:
@@ -201,6 +201,20 @@ class PRTests(unittest.TestCase):
         self.assertEqual(saved["pullRequests"][0]["files"][0]["patch"], FILE["patch"])
         self.assertEqual(saved["comparison"]["files"][0], FILE)
         self.assertEqual(saved["scanId"], pr.validate_scan(saved)["scanId"])
+
+    def test_scan_presents_current_text_if_the_reviewed_revisions_still_match(self):
+        gh = FakeGitHub([raw_pr()])
+        original = gh.api
+        def update(suffix, pages=False):
+            if suffix == "pulls/7":
+                gh.raw[7].update(title="Revised scope", body="Check compatibility.")
+            return original(suffix, pages)
+        gh.api = update
+        result = self.scan(gh)
+        self.assertTrue(result["coverage"]["complete"])
+        saved = pr.read_json(self.scan_path)
+        for item in (saved["openPrs"][0], saved["pullRequests"][0]):
+            self.assertEqual((item["title"], item["body"]), ("Revised scope", "Check compatibility."))
 
     def test_large_scans_keep_verifiable_patch_data_in_the_bundle(self):
         gh = FakeGitHub([raw_pr(7), raw_pr(8)])
@@ -332,13 +346,100 @@ class PRTests(unittest.TestCase):
         self.assertEqual(pr.read_json(first / "publication.json")["status"], "superseded")
         self.assertFalse(self.mutations(gh, "create")[1:])
 
-    def test_refresh_refuses_a_body_edited_outside_the_helper(self):
+    def test_refresh_checks_the_proposed_change_even_with_the_new_marker(self):
         gh, first = self.publish_then_prepare_refresh()
-        gh.raw[99]["body"] += "\nEdited by hand.\n"
+        def revert_edit(fake):
+            item = fake.raw[99]
+            item["body"] = item["body"].replace("Recorded the final results.", "Fix target behavior.")
+        gh.after_edit = revert_edit
+        with self.assertRaises(pr.Error) as error:
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(error.exception.code, "refresh_failed")
+        with self.assertRaises(pr.Error) as retry:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(retry.exception.code, "refresh_required")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertIn("Fix target behavior.", gh.raw[99]["body"])
+        self.assertEqual(pr.read_json(first / "publication.json")["status"], "draft")
+
+    def test_refresh_refuses_overlapping_edits(self):
+        gh, first = self.publish_then_prepare_refresh()
+        gh.raw[99]["body"] = gh.raw[99]["body"].replace("Fix target behavior.", "Edited by hand.")
         with self.assertRaises(pr.Error) as raised:
             pr.refresh_bundle(self.bundle, first, True, gh)
         self.assertEqual(raised.exception.code, "body_changed")
         self.assertIn("Edited by hand.", gh.raw[99]["body"])
+
+    def test_refresh_coalesces_identical_insertions_and_refuses_competing_ones(self):
+        self.body_path.write_text("Before.\nAfter.\n")
+        gh, _ = self.prepare(draft=True)
+        pr.publish_bundle(self.bundle, True, gh)
+        first, self.bundle, self.scan_path = self.bundle, self.root / "next", self.root / "next.json"
+        self.body_path.write_text("Before.\nReady.\nAfter.\n")
+        self.prepare(gh)
+        edited = gh.raw[99]["body"].replace("After.", "Pending.\nAfter.")
+        gh.raw[99]["body"] = edited
+        with self.assertRaises(pr.Error) as error:
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertEqual(gh.raw[99]["body"], edited)
+        gh.raw[99]["body"] = edited.replace("Pending.", "Ready.")
+        self.assertEqual(pr.refresh_bundle(self.bundle, first, True, gh)["status"], "draft")
+        self.assertTrue(gh.raw[99]["body"].startswith("Before.\nReady.\nAfter.\n"))
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+
+    def test_refresh_preserves_a_line_edited_next_to_a_deletion_on_retry(self):
+        def interrupt(fake):
+            raise KeyboardInterrupt
+        for case in ("immediate", "interrupted", "paragraphs"):
+            with self.subTest(case=case):
+                self.scan_path = self.root / f"scan-{case}.json"
+                self.bundle = self.root / f"bundle-{case}"
+                separator = "\n\n" if case == "paragraphs" else "\n"
+                self.body_path.write_text(separator.join(["Summary.", "Obsolete note.", "Checks pending."]) + "\n")
+                gh, _ = self.prepare(draft=True)
+                pr.publish_bundle(self.bundle, True, gh)
+                previous = self.bundle
+                self.scan_path = self.root / f"next-scan-{case}.json"
+                self.bundle = self.root / f"next-{case}"
+                self.body_path.write_text("Summary." + separator + "Checks pending.\n")
+                review = "Reviewer note.\n\nChecks pending." if case == "paragraphs" else "Checks passed."
+                item = gh.raw[99]
+                item["body"] = item["body"].replace("Checks pending.", review)
+                self.prepare(gh)
+                if case != "immediate":
+                    gh.after_edit = interrupt
+                    with self.assertRaises(KeyboardInterrupt):
+                        pr.refresh_bundle(self.bundle, previous, True, gh)
+                    gh.after_edit = None
+                if case == "paragraphs":
+                    merged = item["body"] + "\n[example]: https://example.org/test\n"
+                    restored = merged.replace("Reviewer note.", "Obsolete note.\n\nReviewer note.")
+                    for summary, checks in itertools.product(("Summary.", "Revised summary."), ("Checks pending.", "Checks done.")):
+                        conflict = restored.replace("Summary.", summary).replace("Checks pending.", checks)
+                        item["body"] = conflict
+                        with self.assertRaises(pr.Error) as error:
+                            pr.refresh_bundle(self.bundle, previous, True, gh)
+                        self.assertEqual(error.exception.code, "refresh_failed")
+                        self.assertEqual(item["body"], conflict)
+                    item["body"] = merged
+                self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "draft")
+                self.assertTrue(pr.refresh_bundle(self.bundle, previous, True, gh)["reused"])
+                self.assertTrue(item["body"].startswith("Summary." + separator + review + "\n"))
+                self.assertNotIn("Obsolete note.", item["body"])
+                if case == "paragraphs":
+                    self.assertEqual(item["body"], merged)
+                self.assertEqual(len(self.mutations(gh, "edit")), 1)
+
+    def test_refresh_preserves_edits_made_during_writer_verification(self):
+        gh, first = self.publish_then_prepare_refresh()
+        def verify_writer(target, operation=None):
+            if operation == "body":
+                gh.raw[99]["body"] = "From review.\n\n" + gh.raw[99]["body"] + "\nBuild pending."
+        gh.verify_writer = verify_writer
+        self.assertEqual(pr.refresh_bundle(self.bundle, first, True, gh)["status"], "draft")
+        expected = (self.bundle / "body.fallback.md").read_text()
+        self.assertEqual(gh.raw[99]["body"], "From review.\n\n" + expected + "\nBuild pending.")
 
     def test_refresh_returns_ready_pr_to_draft_for_incomplete_review(self):
         gh, first = self.publish_then_prepare_refresh(skip_reviews=True)
@@ -409,10 +510,10 @@ class PRTests(unittest.TestCase):
         self.assertEqual(len(self.mutations(gh, "edit")), 1)
         self.assertEqual(pr.read_json(first / "publication.json")["status"], "superseded")
 
-    def test_refresh_desired_body_still_requires_target_freshness_and_full_body(self):
+    def test_refresh_desired_body_still_requires_target_freshness_and_attribution(self):
         gh, first = self.publish_then_prepare_refresh()
         expected = (self.bundle / "body.fallback.md").read_text()
-        gh.raw[99]["body"] = expected + "\nExternal changes"
+        gh.raw[99]["body"] = expected.replace("BStack PR", "Edited by hand")
         with self.assertRaises(pr.Error) as raised:
             pr.refresh_bundle(self.bundle, first, True, gh)
         self.assertEqual(raised.exception.code, "body_changed")
@@ -528,12 +629,28 @@ class PRTests(unittest.TestCase):
         self.assertEqual([args[1] for args, _ in gh.calls], ["create", "edit", "ready", "ready"])
         self.assertIn("--undo", gh.calls[-1][0])
 
+    def test_readiness_preserves_external_note_with_an_older_receipt(self):
+        gh, _ = self.prepare(draft=True)
+        note = "\nReviewer note.\n"
+        gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + note)
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        published = gh.raw[99]["body"]
+        self.assertTrue(published.endswith(note))
+        journal = self.bundle / "publication.json"
+        receipt = pr.read_json(journal)
+        self.assertEqual(receipt["lastBodyHash"], pr.digest(published))
+        del receipt["renderHash"]
+        pr.write_json(journal, receipt)
+        self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
+        self.assertFalse(gh.raw[99]["draft"])
+        self.assertEqual(gh.raw[99]["body"], published)
+
     def test_later_readiness_needs_the_current_bundle_and_exact_reviewed_pr(self):
         gh, first = self.publish_then_prepare_refresh()
         pr.refresh_bundle(self.bundle, first, True, gh)
         with self.assertRaisesRegex(pr.Error, "completed"):
             pr.readiness(first, "ready", True, gh)
-        for change in ({"body": gh.raw[99]["body"] + "edited"}, {"state": "closed"}, {"body": "no marker"}):
+        for change in ({"body": gh.raw[99]["body"].replace("BStack PR", "Edited")}, {"state": "closed"}, {"body": "no marker"}):
             with self.subTest(change=change), mock.patch.dict(gh.raw[99], change), self.assertRaises(pr.Error):
                 pr.readiness(self.bundle, "ready", True, gh)
         with mock.patch.dict(gh.raw[99]["head"], sha="new-head"):
@@ -595,45 +712,131 @@ class PRTests(unittest.TestCase):
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
         self.assertEqual(len(self.mutations(gh, "create")), 1)
 
-    def test_ticket_expansion_on_create_attachment_refresh_and_readiness(self):
-        self.body_path.write_text("Fix BUG-23.\n")
-        gh, _ = self.prepare(draft=True, ticket_hosts=["tickets.example"], media=True)
-        def decorate(fake):
-            item = fake.raw[99]
-            item["body"] = item["body"].replace("Fix BUG-23.", "Fix [BUG-23](https://tickets.example/browse/BUG-23).")
-        gh.after_create = gh.after_edit = decorate
+    def test_unrelated_text_changes_use_the_reviewed_diff_and_report_changed_context(self):
+        gh = FakeGitHub([raw_pr()])
+        gh.compare_files = [dict(FILE, filename="independent.py")]
+        self.prepare(gh, draft=True)
+        gh.raw[7]["body"] += " Revised instructions."
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        gh.raw[7]["title"] += " with tests"
+        result = pr.readiness(self.bundle, "ready", True, gh)
+        self.assertEqual(result["status"], "ready")
+        self.assertIn("#7", " ".join(result["limitations"]))
         self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        gh.raw[7]["head"]["sha"] = "new-revision"
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
+
+    def test_interrupted_promotion_reports_changed_context_on_recovery(self):
+        gh = FakeGitHub([raw_pr()])
+        gh.compare_files = [dict(FILE, filename="independent.py")]
+        self.prepare(gh)
+        gh.after_ready = lambda fake: setattr(fake, "fail_next_pulls", True)
+        with self.assertRaisesRegex(pr.Error, "interrupted read"):
+            pr.publish_bundle(self.bundle, True, gh)
+        gh.raw[7]["body"] += " Updated documentation."
+        recovered = pr.publish_bundle(self.bundle, True, gh)
+        self.assertTrue(recovered["reused"])
+        self.assertIn("#7", " ".join(recovered["limitations"]))
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
+
+    def test_text_change_still_blocks_related_renamed_or_incomplete_work(self):
+        for case in ("related", "rename", "incomplete"):
+            with self.subTest(case=case):
+                self.scan_path = self.root / f"{case}.json"
+                self.bundle = self.root / case
+                gh = FakeGitHub([raw_pr()])
+                gh.compare_files = [dict(FILE, filename="independent.py")]
+                if case == "rename":
+                    gh.compare_files[0].update(status="renamed", previous_filename="shared.py")
+                gh.missing_patch = case == "incomplete"
+                self.prepare(gh, disposition="related" if case == "related" else "clear")
+                gh.raw[7]["body"] += " Changed requirements."
+                self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+                self.assertEqual(gh.calls, [])
+
+    def test_linked_prose_and_external_notes_survive_publication_and_refresh(self):
+        source = "See the [guide](https://example.org/guide).\n\nTests passed.\n"
+        self.body_path.write_text(source)
+        gh, _ = self.prepare(draft=True, media=True)
+        note = "\r\n[guide]: https://example.org/guide?source=build\r\n\r\nDeployment pending.\r\n"
+        def annotate(fake):
+            fake.raw[99]["body"] = "Reviewer note.\n\n" + fake.raw[99]["body"] + note
+        gh.after_create = annotate
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "draft")
+        published = gh.raw[99]["body"]
+        self.assertIn("user-attachments", published)
+        self.assertIn(source, published)
+        self.assertTrue(published.startswith("Reviewer note.\n\n"))
+        self.assertTrue(published.endswith(note))
+        self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        gh.raw[99]["body"] = published.replace("See the", "Consult our")
         self.assertEqual(pr.readiness(self.bundle, "ready", True, gh)["status"], "ready")
         previous, self.bundle = self.bundle, self.root / "new"
         self.scan_path = self.root / "second.json"
-        self.body_path.write_text("Fix BUG-23. Updated.\n")
-        self.prepare(gh, ticket_hosts=["tickets.example"])
+        self.body_path.write_text(source.replace("Tests passed.", "Release verified."))
+        self.prepare(gh)
         self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "ready")
         self.assertTrue(pr.refresh_bundle(self.bundle, previous, True, gh)["reused"])
-        self.assertIn("browse/BUG-23). Updated.", gh.raw[99]["body"])
+        expected = (self.bundle / "body.fallback.md").read_text().replace("See the", "Consult our")
+        self.assertEqual(gh.raw[99]["body"], "Reviewer note.\n\n" + expected + note)
         self.assertEqual(pr.read_json(self.bundle / "publication.json")["lastBodyHash"], pr.digest(gh.raw[99]["body"]))
-        gh.raw[99]["body"] = (self.bundle / "body.fallback.md").read_text()
-        with self.assertRaises(pr.Error) as error:
-            pr.refresh_bundle(self.bundle, previous, True, gh)
-        self.assertEqual(error.exception.code, "body_changed")
-        self.assertEqual(len(self.mutations(gh, "create")), 1)
-        self.assertEqual(len(self.mutations(gh, "edit")), 2)
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create", "edit", "ready", "edit"])
 
-    def test_ticket_readback_never_accepts_another_edit(self):
-        self.body_path.write_text("Fix BUG-23.\n")
-        for index, link in enumerate(("[BUG-23](https://tickets.example.evil/browse/BUG-23)",
-                                      "[BUG-23](https://tickets.example/browse/BUG-24)",
-                                      "[BUG-23](https://tickets.example/browse/BUG-23) plus changes")):
-            with self.subTest(link=link):
-                self.bundle = self.root / str(index)
+    def test_attachment_retry_preserves_edits_before_and_after_upload(self):
+        gh, _ = self.prepare(media=True)
+        footer = "\r\n[results]: https://example.org/results\r\n"
+        gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + footer)
+        def interrupt(fake):
+            fake.raw[99]["body"] = fake.raw[99]["body"].replace("Fix target behavior.", "Edited during upload.")
+            raise KeyboardInterrupt
+        gh.after_edit = interrupt
+        with self.assertRaises(KeyboardInterrupt):
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertTrue(gh.raw[99]["draft"])
+        gh.after_edit = None
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "ready")
+        self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        body = gh.raw[99]["body"]
+        self.assertTrue(body.endswith(footer))
+        self.assertIn("Edited during upload.", body)
+        self.assertIn("user-attachments", body)
+        self.assertEqual(sum("--attach" in args for args, _ in gh.calls), 1)
+
+    def test_promotion_requires_intact_evidence_and_one_standalone_marker(self):
+        gh, _ = self.prepare(draft=True, media=True)
+        pr.publish_bundle(self.bundle, True, gh)
+        body = gh.raw[99]["body"]
+        marker = pr.read_json(self.bundle / "bundle.json")["marker"]
+        for edited in (body + marker + "\n", body.replace(marker, "Quoted " + marker),
+                       body.replace("![Routing flow]", r"\![Routing flow]"),
+                       body.replace("user-attachments/assets/fixture", "user-attachments/assets/changed")):
+            with self.subTest(edited=edited), mock.patch.dict(gh.raw[99], body=edited), self.assertRaises(pr.Error):
+                pr.readiness(self.bundle, "ready", True, gh)
+        self.assertFalse(self.mutations(gh, "ready"))
+
+    def test_attachment_cannot_rewrite_an_external_link_to_the_same_file(self):
+        gh, _ = self.prepare(media=True)
+        note = "\n[Local](assets/flow.svg)\n"
+        gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + note)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertTrue(gh.raw[99]["body"].endswith(note))
+        self.assertFalse(self.mutations(gh, "edit"))
+
+    def test_missing_or_ambiguous_fallback_stops_upload(self):
+        fallback = "```mermaid\nflowchart LR\n A --> B\n```"
+        for index, replacement in enumerate(("", fallback + "\n\n" + fallback)):
+            with self.subTest(replacement=replacement):
+                self.bundle = self.root / f"bundle-{index}"
                 self.scan_path = self.root / f"scan-{index}.json"
-                gh, _ = self.prepare(ticket_hosts=["tickets.example"])
-                gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"].replace("BUG-23", link))
-                for _ in range(2):
-                    with self.assertRaises(pr.Error) as error:
-                        pr.publish_bundle(self.bundle, True, gh)
-                    self.assertEqual(error.exception.code, "body_changed")
+                self.body_path.write_text("Show a flow.\n")
+                gh, _ = self.prepare(media=True)
+                gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"].replace(fallback, replacement))
+                with self.assertRaises(pr.Error) as error:
+                    pr.publish_bundle(self.bundle, True, gh)
+                self.assertEqual(error.exception.code, "body_changed")
                 self.assertTrue(gh.raw[99]["draft"])
                 self.assertEqual(len(gh.calls), 1)
 
@@ -655,22 +858,65 @@ class PRTests(unittest.TestCase):
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "existing_pr")
         self.assertEqual(gh.calls, [])
 
-    def test_post_creation_new_pr_keeps_draft_with_refresh_warning(self):
+    def test_post_creation_stale_review_requires_refresh_even_if_the_other_pr_closes(self):
+        def interrupt_warning(fake):
+            if fake.raw[99]["body"].startswith("> Overlap review needs refresh."):
+                raise KeyboardInterrupt
+        for media, interrupted in ((False, False), (True, False), (True, True)):
+            with self.subTest(media=media, interrupted=interrupted):
+                self.scan_path = self.root / f"scan-{media}-{interrupted}.json"
+                self.bundle = self.root / f"bundle-{media}-{interrupted}"
+                self.body_path.write_text("Show the change.\n")
+                gh, _ = self.prepare(media=media)
+                gh.after_create = lambda fake: fake.raw.update({8: raw_pr(8)})
+                if interrupted:
+                    gh.after_edit = interrupt_warning
+                    with self.assertRaises(KeyboardInterrupt):
+                        pr.publish_bundle(self.bundle, True, gh)
+                    gh.after_edit = None
+                else:
+                    self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+                self.assertTrue(gh.raw[99]["draft"])
+                warned = gh.raw[99]["body"]
+                self.assertTrue(warned.startswith("> Overlap review needs refresh."))
+                del gh.raw[8]
+                self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+                self.assertTrue(gh.raw[99]["draft"])
+                self.assertEqual(gh.raw[99]["body"], warned)
+                self.assertFalse(self.mutations(gh, "ready"))
+
+    def test_interrupted_promotion_restores_draft_when_review_is_stale_on_retry(self):
         gh, _ = self.prepare()
-        gh.after_create = lambda fake: fake.raw.update({8: raw_pr(8)})
-        result = pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(result["status"], "review_stale")
+        gh.after_ready = lambda fake: setattr(fake, "fail_next_pulls", True)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "github_read_failed")
+        self.assertFalse(gh.raw[99]["draft"])
+        gh.raw[8] = raw_pr(8)
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
         self.assertTrue(gh.raw[99]["draft"])
         self.assertTrue(gh.raw[99]["body"].startswith("> Overlap review needs refresh."))
-        self.assertFalse(self.mutations(gh, "ready"))
+        self.assertIn("--undo", self.mutations(gh, "ready")[-1])
 
     def test_post_ready_change_returns_owned_pr_to_draft(self):
-        gh, _ = self.prepare()
-        gh.after_ready = lambda fake: fake.raw.update({8: raw_pr(8)})
-        result = pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(result["status"], "review_stale")
-        self.assertTrue(gh.raw[99]["draft"])
-        self.assertIn("--undo", self.mutations(gh, "ready")[-1])
+        for failed_undo in (False, True):
+            with self.subTest(failed_undo=failed_undo):
+                self.scan_path = self.root / f"scan-{failed_undo}.json"
+                self.bundle = self.root / f"bundle-{failed_undo}"
+                gh, _ = self.prepare()
+                gh.after_ready = lambda fake: fake.raw.update({8: raw_pr(8)})
+                if failed_undo:
+                    gh.undo_does_nothing = True
+                    with self.assertRaises(pr.Error) as error:
+                        pr.publish_bundle(self.bundle, True, gh)
+                    self.assertEqual(error.exception.code, "draft_restore_failed")
+                    self.assertFalse(gh.raw[99]["draft"])
+                    gh.undo_does_nothing = False
+                    del gh.raw[8]
+                result = pr.publish_bundle(self.bundle, True, gh)
+                self.assertEqual(result["status"], "review_stale")
+                self.assertTrue(gh.raw[99]["draft"])
+                self.assertIn("--undo", self.mutations(gh, "ready")[-1])
 
     def test_owned_pr_retargeted_during_publication_is_not_promoted(self):
         gh, _ = self.prepare()
@@ -728,7 +974,7 @@ class PRTests(unittest.TestCase):
         self.assertEqual((result["status"], result["media"]), ("ready", "attached_recovered"))
         self.assertEqual([args[1] for args, _ in gh.calls], ["create", "ready"])
 
-    def test_partial_attachment_edit_recovers_only_the_observed_body_with_verified_links(self):
+    def test_partial_attachment_recovery_requires_intact_targets_and_verified_links(self):
         gh = self.prepare_two_visuals()
         partial = (self.bundle / "body.media.md").read_text().replace(
             "](assets/before.svg)", "](https://github.com/user-attachments/assets/before)")
@@ -743,7 +989,7 @@ class PRTests(unittest.TestCase):
                                   "url": f"https://github.com/user-attachments/assets/{name}",
                                   "verification": "host-receipt", "receipt": "Confirmed upload"}
                                  for name in ("before", "logic")])
-        gh.raw[99]["body"] = partial + "Human edit"
+        gh.raw[99]["body"] = partial.replace("assets/logic.svg", "assets/edited.svg")
         with self.assertRaises(pr.Error) as error:
             pr.publish_bundle(self.bundle, True, gh, media_method="existing", media_bindings=bindings)
         self.assertEqual(error.exception.code, "body_changed")
@@ -757,7 +1003,7 @@ class PRTests(unittest.TestCase):
 
     def test_unrecognized_attachment_readback_is_never_authority_for_a_refresh(self):
         gh, _ = self.prepare(media=True)
-        gh.after_edit = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + "External edit")
+        gh.after_edit = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"].replace("https://github.com/user-attachments/assets/fixture", "unexpected/path"))
         with self.assertRaises(pr.Error) as error:
             pr.publish_bundle(self.bundle, True, gh)
         self.assertEqual(error.exception.code, "upload_incomplete")
@@ -984,14 +1230,24 @@ class PRTests(unittest.TestCase):
                     gh.target = edit_during_snapshot
 
                 for _ in range(2):
-                    if change == "clean":
-                        check_publication(gh, body)
-                    else:
-                        check_publication(gh, edited, "body_changed")
+                    check_publication(gh, body if change == "clean" else edited)
 
-    def test_unexpected_create_body_cannot_be_promoted_on_retry(self):
+    def test_signature_and_marker_alone_cannot_be_promoted(self):
         gh, _ = self.prepare()
-        gh.after_create = lambda server: server.raw[99].update(body=server.raw[99]["body"] + "Edited")
+        def strip_description(fake):
+            item = fake.raw[99]
+            item["body"] = item["body"][item["body"].index("<sub><i>"):]
+        gh.after_create = strip_description
+        for _ in range(2):
+            with self.assertRaises(pr.Error) as error:
+                pr.publish_bundle(self.bundle, True, gh)
+            self.assertEqual(error.exception.code, "body_changed")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create"])
+
+    def test_changed_attribution_cannot_be_promoted_on_retry(self):
+        gh, _ = self.prepare()
+        gh.after_create = lambda server: server.raw[99].update(body=server.raw[99]["body"].replace("BStack PR", "Changed"))
         for _ in range(2):
             with self.assertRaises(pr.Error) as caught:
                 pr.publish_bundle(self.bundle, True, gh)
@@ -1002,11 +1258,11 @@ class PRTests(unittest.TestCase):
     def test_external_body_edit_never_overwritten(self):
         gh, _ = self.prepare(draft=True)
         pr.publish_bundle(self.bundle, True, gh)
-        gh.raw[99]["body"] += "\nManual changes"
+        edited = gh.raw[99]["body"].replace("Fix target behavior.", "Manual changes.") + "\nResults pending."
+        gh.raw[99]["body"] = edited
         before = list(gh.calls)
-        with self.assertRaises(pr.Error) as raised:
-            pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(raised.exception.code, "body_changed")
+        self.assertTrue(pr.publish_bundle(self.bundle, True, gh)["reused"])
+        self.assertEqual(gh.raw[99]["body"], edited)
         self.assertEqual(gh.calls, before)
 
     def test_plan_is_read_only_and_needs_no_gh(self):
@@ -1076,6 +1332,19 @@ class PRTests(unittest.TestCase):
         self.body_path.write_text("## What changed\n\nChange.\n\n## For visual nerds\n\n```mermaid\nflowchart LR\n A --> B\n```\n")
         result = pr.prepare_bundle(self.scan_path, self.review_path, "New", self.body_path, self.bundle)
         self.assertEqual(result["status"], "prepared")
+
+    def test_missing_required_authored_diagram_keeps_the_pr_in_draft(self):
+        gh = FakeGitHub()
+        gh.compare_files = [{**FILE, "filename": f"module{i}.py"} for i in range(3)]
+        chart = "```mermaid\nflowchart LR\n A --> B\n```"
+        self.body_path.write_text("Routing changes.\n\n" + chart + "\n")
+        self.prepare(gh)
+        gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"].replace(chart, ""))
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertFalse(self.mutations(gh, "ready"))
 
     def test_bstack_template_accepts_visual_beside_explanation(self):
         gh = FakeGitHub()

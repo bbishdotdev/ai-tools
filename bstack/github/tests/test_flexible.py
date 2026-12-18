@@ -1,4 +1,8 @@
+import contextlib
+import io
 import json
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -53,6 +57,161 @@ class WorkflowTests(unittest.TestCase):
         gh = pr.GitHub(self.fake.repo, bridge=self.connection, **options)
         gh.planner = Planner(self.fixture.root, gh.host, gh.repo, gh.routes, mcp=True)
         return gh
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("shutil.which", return_value="/bin/gh")
+    def test_reply_only_policy_keeps_publication_on_the_normal_channel(self, _):
+        (self.fixture.root / ".bstack/config.json").write_text('{"github_write_methods":{"reply":["mcp"]}}')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(pr, "publish_bundle", return_value={"status":"draft"}):
+            self.assertEqual(pr.main(["publish", "--bundle", str(self.fixture.bundle), "--project", str(self.fixture.root), "--write"]), 0)
+        self.assertEqual(json.loads(out.getvalue())["value"]["status"], "draft")
+        self.assertFalse((self.fixture.root / ".bstack/publication/bridges").exists())
+
+    @patch.dict("os.environ", {}, clear=True)
+    @patch("shutil.which", return_value="/bin/gh")
+    def test_advertised_mcp_can_write_first_while_cli_handles_reads(self, _):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(pr.GitHub, "supports", return_value=False):
+            self.assertEqual(pr.main(["capabilities", "--repo", self.fake.repo, "--with-mcp", "--project", str(self.fixture.root)]), 0)
+        choices = {row["operation"]:row["selected"]["method"] for row in json.loads(out.getvalue())["value"]["operations"]}
+        self.assertEqual([choices[key] for key in ("metadata", "create", "body", "ready")], ["cli", "mcp", "mcp", "mcp"])
+
+    def test_hosted_inventory_stays_complete_with_small_tool_results(self):
+        from test_pr import raw_pr
+        gh = self.controller(routes={"read":"mcp"})
+        rows = [raw_pr(n, f"work-{n}", body="detail" * 400) for n in range(1,24)]
+        def exchange(tool, args, **context):
+            self.assertTrue(tool.endswith("list_pull_requests"))
+            size = args["perPage"]
+            if size > 10:
+                return {"isError": True, "content":[{"type":"text","text":"result too large"}]}
+            start = (args["page"] - 1) * size
+            return {"structuredContent": rows[start:start+size]}
+        self.connection.exchange = exchange
+        self.assertEqual([item["number"] for item in gh.pulls()], list(range(1,24)))
+
+    @patch("shutil.which", return_value="/bin/gh")
+    def test_offline_local_server_does_not_hide_permitted_readiness(self, _):
+        from bridge import HostBridge
+        from contextlib import closing
+        with closing(HostBridge(self.fixture.root, local=("github.com", [sys.executable, "-c", "pass"]))) as bridge:
+            gh = pr.GitHub(self.fake.repo, bridge=bridge)
+            gh.planner = Planner(self.fixture.root, gh.host, gh.repo, gh.routes, mcp=True, prefer_mcp_writes=True)
+            self.assertTrue(gh.supports("ready"))
+            self.assertTrue(gh.supports("draft"))
+
+    def test_local_mcp_publishes_the_prepared_body_once_without_host_frames(self):
+        from test_pr_artifacts import PNG
+        f = self.fixture
+        root = f.root
+        (root / "proof.png").write_bytes(PNG)
+        f.body_path.write_text("Updated view.\n\n<!-- bstack-visual:after -->\n")
+        pr.write_json(root / "media.json", [{"id": "after", "alt": "New view", "file": "proof.png"}])
+        bundle = root / "with-image"
+        pr.prepare_bundle(f.scan_path, f.review_path, "Updated view", f.body_path, bundle, root / "media.json")
+        (root / ".bstack/config.json").write_text('{"github_writes":"mcp"}')
+        server = root / "server.py"
+        server.write_text("""
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from test_transports import OfficialConnection, FakeGitHub
+import os
+state = Path(__file__).with_name("remote.json")
+forge = FakeGitHub(json.loads(state.read_text()) if state.exists() else [])
+connection = OfficialConnection(forge)
+tools = ["get_commit", "get_me", "list_branches", "list_pull_requests", "create_pull_request", "pull_request_read", "update_pull_request"]
+artifacts = state.with_suffix(".artifacts")
+if os.environ.get("LIMITED"):
+    tools.remove("create_pull_request")
+for line in sys.stdin:
+    message = json.loads(line)
+    method = message["method"]
+    if method == "initialize":
+        result = {"protocolVersion":message["params"]["protocolVersion"],"capabilities":{"tools":{}}, "serverInfo":{"name":"fixture","version":"1"}}
+    elif method == "notifications/initialized":
+        continue
+    elif method == "tools/list":
+        if "cursor" not in message["params"]:
+            result = {"tools":[], "nextCursor":"next"}
+        else:
+            result = {"tools":[{"name":tool, "inputSchema":{"type":"object"}} for tool in tools]}
+            for op, method in (("read", "list"), ("write", "publish")):
+                if op == "write" and os.environ.get("LIST_ONLY"):
+                    continue
+                schema = {"method":{"enum":[method]}, "type":{"enum":["generic","embedded_html"]}}
+                result["tools"].append({"name":"pull_request_artifact_" + op,"inputSchema":{"type":"object","properties":schema}})
+    elif method == "tools/call":
+        call = message["params"]
+        if call["name"] == "pull_request_artifact_read":
+            result = {"structuredContent":{"list":{"artifacts":json.loads(artifacts.read_text()) if artifacts.exists() else []}}}
+        elif call["name"] == "pull_request_artifact_write":
+            with artifacts.open("x") as stream:
+                json.dump([{**call["arguments"], "number":1, "creator":{"login":"fixture-writer"}}],stream)
+            result = {"structuredContent":{}}
+        else:
+            result = connection.exchange(call["name"],call["arguments"])
+        if call["name"] in ("create_pull_request", "update_pull_request"):
+            with state.with_suffix(".writes").open("a") as stream:
+                print(call["name"],file=stream)
+            state.write_text(json.dumps(list(forge.raw.values())))
+            if os.environ.get("INTERRUPT"):
+                sys.exit(0)
+        if call["name"] == "list_pull_requests":
+            result["padding"] = "x" * 100000
+    print(json.dumps({"jsonrpc":"2.0", "id":message["id"],"result":result}), flush=True)
+""")
+        command = [sys.executable, "-B", str(server), str(Path(__file__).resolve().parent)]
+        env = {"BSTACK_GITHUB_MCP_STDIO":json.dumps(command), "PATH":""}
+        args = [sys.executable, "-B", pr.__file__, "publish", "--bundle", str(bundle),
+                "--write", "--project", str(root), "--bridge-timeout", "4"]
+        def publish(**extra):
+            return subprocess.run(args, env={**env, **extra}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
+        for list_only in ("", "1"):
+            with self.subTest(list_only=list_only):
+                probe = subprocess.run([*args[:3], "capabilities", "--repo", self.fake.repo, "--project", str(root), "--probe"],
+                                       env={**env, "LIST_ONLY": list_only}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
+                self.assertEqual(probe.returncode, 0, (probe.stdout, probe.stderr))
+                entries = {row["operation"]: row for row in json.loads(probe.stdout)["value"]["operations"]}
+                for operation in ("artifact", "artifact_read"):
+                    expected = [] if operation == "artifact" and list_only else ["mcp"]
+                    self.assertEqual([item["method"] for item in entries[operation]["candidates"]], expected)
+                    if expected:
+                        self.assertEqual(entries[operation]["probe"]["actor"], "fixture-writer")
+        limited = publish(LIMITED="1")
+        self.assertNotEqual(limited.returncode, 0)
+        self.assertEqual(json.loads(limited.stdout)["error"]["code"], "unsupported_capability")
+        self.assertFalse((root / "remote.writes").exists())
+        interrupted = publish(INTERRUPT="1")
+        self.assertNotEqual(interrupted.returncode, 0)
+        self.assertEqual((root / "remote.writes").read_text().splitlines(), ["create_pull_request"])
+        for _ in range(2):
+            run = publish()
+            self.assertEqual(run.returncode, 0, (run.stdout, run.stderr))
+            self.assertEqual(json.loads(run.stdout)["value"]["status"], "ready")
+        saved, = json.loads((root / "remote.json").read_text())
+        artifact, = json.loads((root / "remote.artifacts").read_text())
+        self.assertIn("data:image/png;base64,", artifact["body"])
+        self.assertIn("/artifacts/1", saved["body"])
+        self.assertIn((bundle / "body.fallback.md").read_text().splitlines()[0], saved["body"])
+        self.assertFalse(saved["draft"])
+        self.assertEqual((root / "remote.writes").read_text().splitlines(), ["create_pull_request", "update_pull_request", "update_pull_request"])
+
+        (root / ".bstack/config.json").write_text("{}")
+        self.fake.raw[99] = {**saved, "draft": True}
+        def read(suffix, pages=False, global_path=False):
+            if suffix == "user":
+                return {"login": "fixture-writer"}
+            if suffix.startswith("commits/"):
+                return self.connection.identity
+            return self.connection.read(suffix, pages)
+        out = io.StringIO()
+        with patch.dict("os.environ", {**env, "LIST_ONLY": "1"}, clear=True), contextlib.redirect_stdout(out), \
+                patch.object(pr.CLITransport, "read", side_effect=read), patch.object(pr.GitHub, "run", self.fake.run):
+            result = pr.main(["readiness", "ready", *args[4:], "--transport", "cli", "--route", "artifact_read=mcp"])
+        self.assertEqual(result, 0, out.getvalue())
+        self.assertFalse(self.fake.raw[99]["draft"])
 
     def test_automatic_promotion_requires_a_permitted_return_to_draft(self):
         gh = self.controller(transport="mcp")
@@ -190,7 +349,7 @@ class WorkflowTests(unittest.TestCase):
         f = self.fixture
         (f.root / "proof.png").write_bytes(PNG)
         (f.root / "report.md").write_text("Checked the updated screen.")
-        f.body_path.write_text("Updated view.\n\n<!-- bstack-visual:after -->\n")
+        f.body_path.write_text("Updated view for the dashboard.\n\n<!-- bstack-visual:after -->\n")
         pr.write_json(f.root / "media.json", [{"id": "after", "alt": "New view", "file": "proof.png"}])
         folder = f.root / "with-images"
         pr.prepare_bundle(f.scan_path, f.review_path, "Updated view", f.body_path, folder,
@@ -227,7 +386,12 @@ class WorkflowTests(unittest.TestCase):
             pr.publish_bundle(folder, True, gh)
         self.assertTrue(self.fake.raw[99]["draft"])
         self.assertTrue(pr.read_json(folder / "publication.json")["artifactPending"])
+        suffix = "\r\n[results]: https://example.org/results?source=build\r\n"
+        inline = "[dashboard](https://example.org/dashboard)"
+        linked = self.fake.raw[99]["body"].replace("dashboard", inline) + suffix
         def change_evidence(tool, args, **context):
+            if tool.endswith("_artifact_read") and len(records) == 1:
+                self.fake.raw[99]["body"] = linked
             response = intercept(tool, args, **context)
             if tool.endswith("_update_pull_request") and "body" in args:
                 records[0]["commit_oid"] = "different"
@@ -241,11 +405,13 @@ class WorkflowTests(unittest.TestCase):
         result = pr.publish_bundle(folder, True, gh)
         self.assertEqual((result["status"], result["media"]), ("ready", "artifact"))
         body = self.fake.raw[99]["body"]
+        self.assertTrue(body.endswith(suffix))
+        self.assertIn(inline, body)
         self.assertNotIn("pending", body)
         self.assertIn("data:image/png;base64,", records[0]["body"])
         self.assertEqual(records[1]["body"], "Checked the updated screen.")
         for i in (1, 2):
-            self.assertIn(f"/pull/99/artifacts/{i}", body)
+            self.assertEqual(body.count(f"/pull/99/artifacts/{i}"), 1)
         self.assertTrue(pr.publish_bundle(folder, True, gh)["reused"])
         records[0]["commit_oid"] = "stale"
         with self.assertRaises(pr.TransportError):
