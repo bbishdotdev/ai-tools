@@ -414,10 +414,13 @@ class PRTests(unittest.TestCase):
                     gh.after_edit = None
                 if case == "paragraphs":
                     merged = item["body"] + "\n[example]: https://example.org/test\n"
-                    item["body"] = merged.replace("Reviewer note.", "Obsolete note.\n\nReviewer note.")
-                    with self.assertRaises(pr.Error) as restored:
-                        pr.refresh_bundle(self.bundle, previous, True, gh)
-                    self.assertEqual(restored.exception.code, "refresh_failed")
+                    restored = merged.replace("Reviewer note.", "Obsolete note.\n\nReviewer note.")
+                    for conflict in (restored, restored.replace("Summary.", "Revised summary.")):
+                        item["body"] = conflict
+                        with self.assertRaises(pr.Error) as error:
+                            pr.refresh_bundle(self.bundle, previous, True, gh)
+                        self.assertEqual(error.exception.code, "refresh_failed")
+                        self.assertEqual(item["body"], conflict)
                     item["body"] = merged
                 self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "draft")
                 self.assertTrue(pr.refresh_bundle(self.bundle, previous, True, gh)["reused"])
