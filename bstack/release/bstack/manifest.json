@@ -1759,9 +1759,9 @@
     {
       "mode": 493,
       "path": "github/pr.py",
-      "sha256": "9db3d1ba868985efa9537a9efbb6dc1386420f179e61589dd3273dd8347f8933",
+      "sha256": "fa85f7be7d25fdda724cb62d955e262da1dbefae1874f288b8c30914ca81eef4",
       "source": "bstack/github/pr.py",
-      "source_sha256": "9db3d1ba868985efa9537a9efbb6dc1386420f179e61589dd3273dd8347f8933",
+      "source_sha256": "fa85f7be7d25fdda724cb62d955e262da1dbefae1874f288b8c30914ca81eef4",
       "transforms": []
     },
     {
