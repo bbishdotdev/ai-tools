@@ -1994,15 +1994,21 @@ def verify_refresh(directory, bundle, state, old_bundle, old_state, actual):
     attempt = state.get("lastMutation", {})
     if attempt.get("stage") == "refreshing" and digest(actual["body"]) == attempt.get("bodyHash"):
         return
+    observed = actual["body"].partition(bundle["marker"])[0].splitlines()
+    submitted_path = directory / "body.submitted.md"
+    if attempt.get("stage") == "refreshing" and submitted_path.is_file():
+        submitted = read_body(submitted_path)
+        if digest(submitted) == attempt.get("bodyHash") and submitted.partition(bundle["marker"])[0].splitlines() == observed:
+            return
     previous = Path(state["previous"]["directory"])
     before = applied_body(previous, old_state).partition(old_bundle["marker"])[0].splitlines()
     desired = read_body(publication_body(directory, state)).partition(bundle["marker"])[0].splitlines()
-    observed = actual["body"].partition(bundle["marker"])[0].splitlines()
     changed = set()
     removed = {}
     for tag, left, right, start, end in SequenceMatcher(None, before, desired).get_opcodes():
         if tag == "delete":
-            removed[start] = set(before[left:right])
+            deleted = set(before[left:right])
+            removed[start] = {line for line in deleted if line.strip()} or deleted
         elif tag != "equal":
             changed.update(range(start, end))
     for tag, start, end, left, right in SequenceMatcher(None, desired, observed).get_opcodes():
