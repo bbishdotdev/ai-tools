@@ -391,28 +391,40 @@ class PRTests(unittest.TestCase):
     def test_refresh_preserves_a_line_edited_next_to_a_deletion_on_retry(self):
         def interrupt(fake):
             raise KeyboardInterrupt
-        for interrupted in (False, True):
-            with self.subTest(interrupted=interrupted):
-                self.scan_path = self.root / f"scan-{interrupted}.json"
-                self.bundle = self.root / f"bundle-{interrupted}"
-                self.body_path.write_text("Summary.\nObsolete note.\nChecks pending.\n")
+        for case in ("immediate", "interrupted", "paragraphs"):
+            with self.subTest(case=case):
+                self.scan_path = self.root / f"scan-{case}.json"
+                self.bundle = self.root / f"bundle-{case}"
+                separator = "\n\n" if case == "paragraphs" else "\n"
+                self.body_path.write_text(separator.join(["Summary.", "Obsolete note.", "Checks pending."]) + "\n")
                 gh, _ = self.prepare(draft=True)
                 pr.publish_bundle(self.bundle, True, gh)
                 previous = self.bundle
-                self.scan_path = self.root / f"next-scan-{interrupted}.json"
-                self.bundle = self.root / f"next-{interrupted}"
-                self.body_path.write_text("Summary.\nChecks pending.\n")
-                gh.raw[99]["body"] = gh.raw[99]["body"].replace("Checks pending.", "Checks passed.")
+                self.scan_path = self.root / f"next-scan-{case}.json"
+                self.bundle = self.root / f"next-{case}"
+                self.body_path.write_text("Summary." + separator + "Checks pending.\n")
+                review = "Reviewer note.\n\nChecks pending." if case == "paragraphs" else "Checks passed."
+                item = gh.raw[99]
+                item["body"] = item["body"].replace("Checks pending.", review)
                 self.prepare(gh)
-                if interrupted:
+                if case != "immediate":
                     gh.after_edit = interrupt
                     with self.assertRaises(KeyboardInterrupt):
                         pr.refresh_bundle(self.bundle, previous, True, gh)
                     gh.after_edit = None
+                if case == "paragraphs":
+                    merged = item["body"] + "\n[example]: https://example.org/test\n"
+                    item["body"] = merged.replace("Reviewer note.", "Obsolete note.\n\nReviewer note.")
+                    with self.assertRaises(pr.Error) as restored:
+                        pr.refresh_bundle(self.bundle, previous, True, gh)
+                    self.assertEqual(restored.exception.code, "refresh_failed")
+                    item["body"] = merged
                 self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "draft")
                 self.assertTrue(pr.refresh_bundle(self.bundle, previous, True, gh)["reused"])
-                self.assertTrue(gh.raw[99]["body"].startswith("Summary.\nChecks passed.\n"))
-                self.assertNotIn("Obsolete note.", gh.raw[99]["body"])
+                self.assertTrue(item["body"].startswith("Summary." + separator + review + "\n"))
+                self.assertNotIn("Obsolete note.", item["body"])
+                if case == "paragraphs":
+                    self.assertEqual(item["body"], merged)
                 self.assertEqual(len(self.mutations(gh, "edit")), 1)
 
     def test_refresh_preserves_edits_made_during_writer_verification(self):
