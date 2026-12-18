@@ -1,0 +1,37 @@
+bstack/release-notes/4.3.2.md
+  s_45ae739f01fae4::t_9d104902b17385 23-24
+  s_45ae739f01fae4::t_045152eee075e2 10,17
+bstack/release/bstack/SECURITY.md
+  s_45ae739f01fae4::t_fbda17bb0980a2 29,31-33
+bstack/release/bstack/github/pr.py
+  s_45ae739f01fae4::t_fbda17bb0980a2 317-318,320-322,337,1111-1115,1349,1351-1354,1374-1375,1377,1893-1896,1994-1996,2002-2003,2005,2008-2012
+bstack/SECURITY.md
+  s_45ae739f01fae4::t_07019b55c9e356 29,31-33
+bstack/github/pr.py
+  s_45ae739f01fae4::t_3a720138a56310 1375
+  s_45ae739f01fae4::t_9b3582532e95e1 1111,1115
+  s_45ae739f01fae4::t_04e2b85650a253 1112-1114,1893-1896,1994-1996,2002-2003,2005,2008-2012
+  s_45ae739f01fae4::t_11f8680d59d675 317-318,320-322,337,1349,1351-1354,1374,1377
+bstack/release/bstack/github/pr_artifacts.py
+  s_45ae739f01fae4::t_fbda17bb0980a2 78,80,85
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_fbda17bb0980a2 52,54,1762,1764,1770,1772
+bstack/github/pr_artifacts.py
+  s_45ae739f01fae4::t_f50ba01d72ce41 78,80,85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d9d64cb2c5e8fa166ac420b163c6cae221a883fe",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
