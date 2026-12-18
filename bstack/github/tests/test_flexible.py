@@ -344,11 +344,11 @@ for line in sys.stdin:
         f = self.fixture
         (f.root / "proof.png").write_bytes(PNG)
         (f.root / "report.md").write_text("Checked the updated screen.")
-        f.body_path.write_text("Updated view for BUG-12 and BUG-13.\n\n<!-- bstack-visual:after -->\n")
+        f.body_path.write_text("Updated view for the dashboard.\n\n<!-- bstack-visual:after -->\n")
         pr.write_json(f.root / "media.json", [{"id": "after", "alt": "New view", "file": "proof.png"}])
         folder = f.root / "with-images"
         pr.prepare_bundle(f.scan_path, f.review_path, "Updated view", f.body_path, folder,
-                          f.root / "media.json", artifact_path=f.root / "report.md", ticket_hosts=["tickets.example"])
+                          f.root / "media.json", artifact_path=f.root / "report.md")
         records, calls = [], []
         exchange = self.connection.exchange
         def intercept(tool, args, **context):
@@ -381,9 +381,9 @@ for line in sys.stdin:
             pr.publish_bundle(folder, True, gh)
         self.assertTrue(self.fake.raw[99]["draft"])
         self.assertTrue(pr.read_json(folder / "publication.json")["artifactPending"])
-        suffix = "\r\n[BUG-12]: https://tickets.example/browse/BUG-12?atlOrigin=abc-123\r\n"
-        inline = "[BUG-13](https://tickets.example/browse/BUG-13)"
-        linked = self.fake.raw[99]["body"].replace("BUG-13", inline) + suffix
+        suffix = "\r\n[results]: https://example.org/results?source=build\r\n"
+        inline = "[dashboard](https://example.org/dashboard)"
+        linked = self.fake.raw[99]["body"].replace("dashboard", inline) + suffix
         def change_evidence(tool, args, **context):
             if tool.endswith("_artifact_read") and len(records) == 1:
                 self.fake.raw[99]["body"] = linked

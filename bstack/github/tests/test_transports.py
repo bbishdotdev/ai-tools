@@ -539,13 +539,14 @@ class TransportTests(unittest.TestCase):
                     previous = fixture.bundle
                     if refresh:
                         pr.publish_bundle(previous, True, fake)
+                        fixture.body_path.write_text("Revised behavior.\n")
                     fixture.bundle, fixture.scan_path = fixture.root / "media-new", fixture.root / "media-new-scan.json"
                     fixture.prepare(gh=fake, draft=True, media=True)
                     before = len([args for args, _ in fake.calls if args[0] == "pr"])
                     class Host:
                         def exchange(self, tool, arguments, **context):
                             if refresh:
-                                fake.raw[99]["body"] += "\nHuman edit during upload"
+                                fake.raw[99]["body"] = fake.raw[99]["body"].replace("Fix target behavior.", "Human edit during upload")
                             else:
                                 fake.refs["base"]["sha"] = "changed-during-upload"
                             return {"id": arguments["id"], "sha256": arguments["sha256"],
@@ -846,7 +847,7 @@ class OperationRouteTests(unittest.TestCase):
                 self.assertEqual(sum(args[:2] == ["pr", "create"] and "--attach" in args for args, _ in calls), 1)
                 self.assertFalse(any(args[:2] == ["pr", "edit"] and "--attach" in args for args, _ in calls))
 
-    def test_refresh_requires_exact_partial_native_create_body(self):
+    def test_refresh_requires_intact_partial_native_image_target(self):
         fixture, fake, bridge, _ = self.required_image()
         forge = pr.GitHub(fake.repo, transport="mcp", profile="codex", bridge=bridge, routes={"create": "cli"})
         self.cli(forge, fake, partial=True)
@@ -855,14 +856,15 @@ class OperationRouteTests(unittest.TestCase):
             pr.publish_bundle(previous, True, forge)
         self.assertEqual(failure.exception.code, "upload_incomplete")
         partial = fake.raw[99]["body"]
-        fake.raw[99]["body"] += "\nExternal edit."
+        edited = partial.replace("assets/screen.svg", "assets/edited.svg")
+        fake.raw[99]["body"] = edited
         fixture.bundle, fixture.scan_path = fixture.root / "refresh", fixture.root / "refresh-scan.json"
         fixture.body_path.write_text("Revised draft.\n")
         fixture.prepare(gh=forge, draft=True)
         with self.assertRaises(pr.Error) as failure:
             pr.refresh_bundle(fixture.bundle, previous, True, forge)
         self.assertEqual(failure.exception.code, "body_changed")
-        self.assertEqual(fake.raw[99]["body"], partial + "\nExternal edit.")
+        self.assertEqual(fake.raw[99]["body"], edited)
         fake.raw[99]["body"] = partial
         self.assertEqual(pr.refresh_bundle(fixture.bundle, previous, True, forge)["status"], "draft")
         self.assertIn("Revised draft.", fake.raw[99]["body"])
