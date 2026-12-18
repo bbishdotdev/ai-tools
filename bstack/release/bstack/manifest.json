@@ -1505,9 +1505,9 @@
     {
       "mode": 420,
       "path": "engineering/to-pr/references/publishing.md",
-      "sha256": "7e600a5fd12c7c4fc1cb48877672f786864511eaa62093373840cf04e3c91458",
+      "sha256": "1a7a9d188e1951b7c36cdb3ec87a95a5c4c7fa123ed19c214fac0b0c10b0f90a",
       "source": "bstack/engineering/to-pr/references/publishing.md",
-      "source_sha256": "7e600a5fd12c7c4fc1cb48877672f786864511eaa62093373840cf04e3c91458",
+      "source_sha256": "1a7a9d188e1951b7c36cdb3ec87a95a5c4c7fa123ed19c214fac0b0c10b0f90a",
       "transforms": []
     },
     {
@@ -1759,9 +1759,9 @@
     {
       "mode": 493,
       "path": "github/pr.py",
-      "sha256": "e0b2e7b7d3852dbce4396b825a0b1ba5485179f60d05eb7d5b1fa557c66a6642",
+      "sha256": "d62d1efdce44a4a6432251c470ea494cf184a563c769e9fddce326d7ace52ed0",
       "source": "bstack/github/pr.py",
-      "source_sha256": "e0b2e7b7d3852dbce4396b825a0b1ba5485179f60d05eb7d5b1fa557c66a6642",
+      "source_sha256": "d62d1efdce44a4a6432251c470ea494cf184a563c769e9fddce326d7ace52ed0",
       "transforms": []
     },
     {
@@ -2160,9 +2160,9 @@
     {
       "mode": 420,
       "path": "shared/bstack-guide/assets/overview.html",
-      "sha256": "82229e3c862e2126dd4537434d308b488a8e6ea1e1c2626ecdb05e9f1f68bc64",
+      "sha256": "fc525674f54d748fdf363a8be284a07b829af4403419d206da52dfb0265cd457",
       "source": "bstack/shared/skills/bstack-guide/assets/overview.html",
-      "source_sha256": "82229e3c862e2126dd4537434d308b488a8e6ea1e1c2626ecdb05e9f1f68bc64",
+      "source_sha256": "fc525674f54d748fdf363a8be284a07b829af4403419d206da52dfb0265cd457",
       "transforms": []
     },
     {
