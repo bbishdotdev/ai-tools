@@ -75,16 +75,16 @@ def local_artifact_mode(local):
 
     read, write = "pull_request_artifact_read", "pull_request_artifact_write"
     try:
-        if not local.supports(read) or not local.supports(write) or "list" not in options(read, "method"):
+        if not local.supports(read) or "list" not in options(read, "method"):
             return None
-        methods = options(write, "method")
+        methods = options(write, "method") if local.supports(write) else []
         if "publish" in methods and all(kind in options(write, "type") for kind in ("generic", "embedded_html")):
             return "publish"
         if "upsert" in methods:
             return "upsert"
+        return "list"
     except (AttributeError, KeyError, ValueError):
         return None
-    return None
 
 
 def mcp_arguments(repo, number, report, mode):

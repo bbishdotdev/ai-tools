@@ -314,9 +314,12 @@ class GitHub:
         for operation in sorted(READS | WRITES):
             try:
                 candidates = self.choices(operation)
-                if operation in {"artifact", "artifact_read"} and not self.mcp_artifacts:
+                mode = self.mcp_artifacts
+                if operation in {"artifact", "artifact_read"} and not mode:
                     mcp = next((item for item in candidates if item.name == "mcp"), None)
-                    if mcp and not (probe and artifact_mode(self, self.client(mcp))):
+                    if mcp and probe:
+                        mode = artifact_mode(self, self.client(mcp), operation)
+                    if mcp and not mode:
                         candidates = tuple(item for item in candidates if item != mcp)
                 selected = candidates[0] if candidates else self.routes.for_operation(operation)
             except ValueError as error:
@@ -331,7 +334,7 @@ class GitHub:
                     status, reason = "unavailable", "Excluded by the project github_writes policy"
                 elif operation in {"artifact", "artifact_read"} and (name in {"graphql", "gh-graphql"} or name == "mcp" and self.routes.default.profile != "github"):
                     status, reason = "unsupported", "No PR artifact binding for this method"
-                elif operation in {"artifact", "artifact_read"} and name == "mcp" and not self.mcp_artifacts:
+                elif operation in {"artifact", "artifact_read"} and name == "mcp" and not mode:
                     status, reason = "unavailable", "No PR artifact schema was advertised in this session"
                 elif operation == "attach" and name != "cli":
                     status, reason = "unsupported", "This method cannot upload images. Use a permitted uploader or existing URLs"
@@ -1105,6 +1108,11 @@ def verified_body(directory, bundle, expected, actual):
             parts.append(item["fallback"].replace("\r\n", "\n"))
         parts.extend(re.findall(re.escape(prefix) + r"[^)\n]+\)", expected))
     parts.extend(IMAGE.findall(expected))
+    if MERMAID.search(expected) and not has_visual(VISUAL.sub("", actual.partition(marker)[0])):
+        scan = read_json(directory / "scan.json")
+        restore_parts(scan, directory / "scan.json", {"target"})
+        if not small_change(scan):
+            return False
     parts.extend(re.findall(r"\[View (?:visual|supporting) evidence\]\([^)]+\)", expected))
     if not bundle["assessment"]["complete"] or bundle["assessment"]["findings"]:
         parts.extend(review_notices(read_json(directory / "scan.json"), read_json(directory / "review.json"), bundle["assessment"]))
@@ -1338,9 +1346,12 @@ ARTIFACT_HELP = ("No verified delivery method is available. If GitHub offers it,
                  "Feature preview → Pull Request Artifacts → Enable, then resume the same bundle.")
 
 
-def artifact_mode(gh, client):
+def artifact_mode(gh, client, operation="artifact"):
     if isinstance(client, MCPTransport) and not gh.mcp_artifacts and getattr(client.bridge, "local", None):
-        gh.mcp_artifacts = local_artifact_mode(client.bridge.local)
+        mode = local_artifact_mode(client.bridge.local)
+        if mode == "list":
+            return mode if operation == "artifact_read" else None
+        gh.mcp_artifacts = mode
     return gh.mcp_artifacts
 
 
@@ -1360,10 +1371,10 @@ def artifact_options(gh, number, kind):
 
 def find_artifact(gh, number, doc, actor):
     def lookup(client):
-        mode = artifact_mode(gh, client)
-        if isinstance(client, MCPTransport) and (not mode or doc["type"] == "embedded_html" and mode != "publish"):
+        mode = artifact_mode(gh, client, "artifact_read")
+        if isinstance(client, MCPTransport) and (not mode or doc["type"] == "embedded_html" and mode not in {"publish", "list"}):
             raise TransportError("unsupported_capability", "This MCP schema cannot verify the report")
-        return ArtifactClient(client, number, mcp_mode=gh.mcp_artifacts).find(doc, actor)
+        return ArtifactClient(client, number, mcp_mode=mode).find(doc, actor)
     return gh.read_using("artifact_read", lookup)
 
 
@@ -1879,6 +1890,10 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
             check_owned_body(actual, bundle, state, directory)
             pr = actual
         if not fresh:
+            attempt = state.get("lastMutation", {})
+            if (pr and state.get("stage") == "marking_ready" and attempt.get("requestDigest")
+                    and attempt["disposition"] != "rejected"):
+                return stale_draft(gh, directory, bundle, state)
             return {"status": "review_stale", "pr": pr["url"] if pr else None,
                     "message": "Target SHAs or open PR metadata changed; rescan and review before publication"}
         if pr and state.get("status") in {"ready", "draft"}:
@@ -1976,19 +1991,25 @@ def publish_bundle(directory, write=False, gh=None, media_method="auto", media_b
 
 
 def verify_refresh(directory, bundle, state, old_bundle, old_state, actual):
+    attempt = state.get("lastMutation", {})
+    if attempt.get("stage") == "refreshing" and digest(actual["body"]) == attempt.get("bodyHash"):
+        return
     previous = Path(state["previous"]["directory"])
     before = applied_body(previous, old_state).partition(old_bundle["marker"])[0].splitlines()
     desired = read_body(publication_body(directory, state)).partition(bundle["marker"])[0].splitlines()
     observed = actual["body"].partition(bundle["marker"])[0].splitlines()
     changed = set()
-    removed = set()
-    for tag, _, _, start, end in SequenceMatcher(None, before, desired).get_opcodes():
+    removed = {}
+    for tag, left, right, start, end in SequenceMatcher(None, before, desired).get_opcodes():
         if tag == "delete":
-            removed.add(start)
+            removed[start] = set(before[left:right])
         elif tag != "equal":
             changed.update(range(start, end))
-    for tag, start, end, _, _ in SequenceMatcher(None, desired, observed).get_opcodes():
-        if tag != "equal" and (start in removed or not changed.isdisjoint(range(start, end))):
+    for tag, start, end, left, right in SequenceMatcher(None, desired, observed).get_opcodes():
+        if tag == "equal":
+            continue
+        restored = start in removed and not removed[start].isdisjoint(observed[left:right])
+        if restored or not changed.isdisjoint(range(start, end)):
             fail("refresh_failed", "The refreshed lines could not be verified on GitHub. Reconcile them before continuing",
                  pr=actual["url"])
 
