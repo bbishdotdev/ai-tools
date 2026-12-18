@@ -138,6 +138,8 @@ for line in sys.stdin:
         else:
             result = {"tools":[{"name":tool, "inputSchema":{"type":"object"}} for tool in tools]}
             for op, method in (("read", "list"), ("write", "publish")):
+                if op == "write" and os.environ.get("LIST_ONLY"):
+                    continue
                 schema = {"method":{"enum":[method]}, "type":{"enum":["generic","embedded_html"]}}
                 result["tools"].append({"name":"pull_request_artifact_" + op,"inputSchema":{"type":"object","properties":schema}})
     elif method == "tools/call":
@@ -166,14 +168,17 @@ for line in sys.stdin:
                 "--write", "--project", str(root), "--bridge-timeout", "4"]
         def publish(**extra):
             return subprocess.run(args, env={**env, **extra}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
-        with self.subTest("probe"):
-            probe = subprocess.run([*args[:3], "capabilities", "--repo", self.fake.repo, "--project", str(root), "--probe"],
-                                   env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
-            self.assertEqual(probe.returncode, 0, (probe.stdout, probe.stderr))
-            entries = {row["operation"]: row for row in json.loads(probe.stdout)["value"]["operations"]}
-            for operation in ("artifact", "artifact_read"):
-                self.assertEqual([item["method"] for item in entries[operation]["candidates"]], ["mcp"])
-                self.assertEqual(entries[operation]["probe"]["actor"], "fixture-writer")
+        for list_only in ("", "1"):
+            with self.subTest(list_only=list_only):
+                probe = subprocess.run([*args[:3], "capabilities", "--repo", self.fake.repo, "--project", str(root), "--probe"],
+                                       env={**env, "LIST_ONLY": list_only}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=12)
+                self.assertEqual(probe.returncode, 0, (probe.stdout, probe.stderr))
+                entries = {row["operation"]: row for row in json.loads(probe.stdout)["value"]["operations"]}
+                for operation in ("artifact", "artifact_read"):
+                    expected = [] if operation == "artifact" and list_only else ["mcp"]
+                    self.assertEqual([item["method"] for item in entries[operation]["candidates"]], expected)
+                    if expected:
+                        self.assertEqual(entries[operation]["probe"]["actor"], "fixture-writer")
         limited = publish(LIMITED="1")
         self.assertNotEqual(limited.returncode, 0)
         self.assertEqual(json.loads(limited.stdout)["error"]["code"], "unsupported_capability")
@@ -202,7 +207,7 @@ for line in sys.stdin:
                 return self.connection.identity
             return self.connection.read(suffix, pages)
         out = io.StringIO()
-        with patch.dict("os.environ", env, clear=True), contextlib.redirect_stdout(out), \
+        with patch.dict("os.environ", {**env, "LIST_ONLY": "1"}, clear=True), contextlib.redirect_stdout(out), \
                 patch.object(pr.CLITransport, "read", side_effect=read), patch.object(pr.GitHub, "run", self.fake.run):
             result = pr.main(["readiness", "ready", *args[4:], "--transport", "cli", "--route", "artifact_read=mcp"])
         self.assertEqual(result, 0, out.getvalue())

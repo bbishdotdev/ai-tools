@@ -388,6 +388,33 @@ class PRTests(unittest.TestCase):
         self.assertTrue(gh.raw[99]["body"].startswith("Before.\nReady.\nAfter.\n"))
         self.assertEqual(len(self.mutations(gh, "edit")), 1)
 
+    def test_refresh_preserves_a_line_edited_next_to_a_deletion_on_retry(self):
+        def interrupt(fake):
+            raise KeyboardInterrupt
+        for interrupted in (False, True):
+            with self.subTest(interrupted=interrupted):
+                self.scan_path = self.root / f"scan-{interrupted}.json"
+                self.bundle = self.root / f"bundle-{interrupted}"
+                self.body_path.write_text("Summary.\nObsolete note.\nChecks pending.\n")
+                gh, _ = self.prepare(draft=True)
+                pr.publish_bundle(self.bundle, True, gh)
+                previous = self.bundle
+                self.scan_path = self.root / f"next-scan-{interrupted}.json"
+                self.bundle = self.root / f"next-{interrupted}"
+                self.body_path.write_text("Summary.\nChecks pending.\n")
+                gh.raw[99]["body"] = gh.raw[99]["body"].replace("Checks pending.", "Checks passed.")
+                self.prepare(gh)
+                if interrupted:
+                    gh.after_edit = interrupt
+                    with self.assertRaises(KeyboardInterrupt):
+                        pr.refresh_bundle(self.bundle, previous, True, gh)
+                    gh.after_edit = None
+                self.assertEqual(pr.refresh_bundle(self.bundle, previous, True, gh)["status"], "draft")
+                self.assertTrue(pr.refresh_bundle(self.bundle, previous, True, gh)["reused"])
+                self.assertTrue(gh.raw[99]["body"].startswith("Summary.\nChecks passed.\n"))
+                self.assertNotIn("Obsolete note.", gh.raw[99]["body"])
+                self.assertEqual(len(self.mutations(gh, "edit")), 1)
+
     def test_refresh_preserves_edits_made_during_writer_verification(self):
         gh, first = self.publish_then_prepare_refresh()
         def verify_writer(target, operation=None):
@@ -842,6 +869,19 @@ class PRTests(unittest.TestCase):
                 self.assertEqual(gh.raw[99]["body"], warned)
                 self.assertFalse(self.mutations(gh, "ready"))
 
+    def test_interrupted_promotion_restores_draft_when_review_is_stale_on_retry(self):
+        gh, _ = self.prepare()
+        gh.after_ready = lambda fake: setattr(fake, "fail_next_pulls", True)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "github_read_failed")
+        self.assertFalse(gh.raw[99]["draft"])
+        gh.raw[8] = raw_pr(8)
+        self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertTrue(gh.raw[99]["body"].startswith("> Overlap review needs refresh."))
+        self.assertIn("--undo", self.mutations(gh, "ready")[-1])
+
     def test_post_ready_change_returns_owned_pr_to_draft(self):
         for failed_undo in (False, True):
             with self.subTest(failed_undo=failed_undo):
@@ -1276,6 +1316,19 @@ class PRTests(unittest.TestCase):
         self.body_path.write_text("## What changed\n\nChange.\n\n## For visual nerds\n\n```mermaid\nflowchart LR\n A --> B\n```\n")
         result = pr.prepare_bundle(self.scan_path, self.review_path, "New", self.body_path, self.bundle)
         self.assertEqual(result["status"], "prepared")
+
+    def test_missing_required_authored_diagram_keeps_the_pr_in_draft(self):
+        gh = FakeGitHub()
+        gh.compare_files = [{**FILE, "filename": f"module{i}.py"} for i in range(3)]
+        chart = "```mermaid\nflowchart LR\n A --> B\n```"
+        self.body_path.write_text("Routing changes.\n\n" + chart + "\n")
+        self.prepare(gh)
+        gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"].replace(chart, ""))
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertFalse(self.mutations(gh, "ready"))
 
     def test_bstack_template_accepts_visual_beside_explanation(self):
         gh = FakeGitHub()
