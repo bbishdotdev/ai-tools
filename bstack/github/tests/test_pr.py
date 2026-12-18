@@ -346,6 +346,18 @@ class PRTests(unittest.TestCase):
         self.assertEqual(pr.read_json(first / "publication.json")["status"], "superseded")
         self.assertFalse(self.mutations(gh, "create")[1:])
 
+    def test_refresh_checks_the_proposed_change_even_with_the_new_marker(self):
+        gh, first = self.publish_then_prepare_refresh()
+        def revert_edit(fake):
+            item = fake.raw[99]
+            item["body"] = item["body"].replace("Recorded the final results.", "Fix target behavior.")
+        gh.after_edit = revert_edit
+        with self.assertRaises(pr.Error) as error:
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(error.exception.code, "refresh_failed")
+        self.assertIn("Fix target behavior.", gh.raw[99]["body"])
+        self.assertEqual(pr.read_json(first / "publication.json")["status"], "draft")
+
     def test_refresh_refuses_overlapping_edits(self):
         gh, first = self.publish_then_prepare_refresh()
         gh.raw[99]["body"] = gh.raw[99]["body"].replace("Fix target behavior.", "Edited by hand.")
@@ -353,6 +365,34 @@ class PRTests(unittest.TestCase):
             pr.refresh_bundle(self.bundle, first, True, gh)
         self.assertEqual(raised.exception.code, "body_changed")
         self.assertIn("Edited by hand.", gh.raw[99]["body"])
+
+    def test_refresh_coalesces_identical_insertions_and_refuses_competing_ones(self):
+        self.body_path.write_text("Before.\nAfter.\n")
+        gh, _ = self.prepare(draft=True)
+        pr.publish_bundle(self.bundle, True, gh)
+        first, self.bundle, self.scan_path = self.bundle, self.root / "next", self.root / "next.json"
+        self.body_path.write_text("Before.\nReady.\nAfter.\n")
+        self.prepare(gh)
+        edited = gh.raw[99]["body"].replace("After.", "Pending.\nAfter.")
+        gh.raw[99]["body"] = edited
+        with self.assertRaises(pr.Error) as error:
+            pr.refresh_bundle(self.bundle, first, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertEqual(gh.raw[99]["body"], edited)
+        gh.raw[99]["body"] = edited.replace("Pending.", "Ready.")
+        self.assertEqual(pr.refresh_bundle(self.bundle, first, True, gh)["status"], "draft")
+        self.assertTrue(gh.raw[99]["body"].startswith("Before.\nReady.\nAfter.\n"))
+        self.assertEqual(len(self.mutations(gh, "edit")), 1)
+
+    def test_refresh_preserves_edits_made_during_writer_verification(self):
+        gh, first = self.publish_then_prepare_refresh()
+        def verify_writer(target, operation=None):
+            if operation == "body":
+                gh.raw[99]["body"] = "From review.\n\n" + gh.raw[99]["body"] + "\nBuild pending."
+        gh.verify_writer = verify_writer
+        self.assertEqual(pr.refresh_bundle(self.bundle, first, True, gh)["status"], "draft")
+        expected = (self.bundle / "body.fallback.md").read_text()
+        self.assertEqual(gh.raw[99]["body"], "From review.\n\n" + expected + "\nBuild pending.")
 
     def test_refresh_returns_ready_pr_to_draft_for_incomplete_review(self):
         gh, first = self.publish_then_prepare_refresh(skip_reviews=True)
@@ -706,10 +746,21 @@ class PRTests(unittest.TestCase):
         body = gh.raw[99]["body"]
         marker = pr.read_json(self.bundle / "bundle.json")["marker"]
         for edited in (body + marker + "\n", body.replace(marker, "Quoted " + marker),
+                       body.replace("![Routing flow]", r"\![Routing flow]"),
                        body.replace("user-attachments/assets/fixture", "user-attachments/assets/changed")):
             with self.subTest(edited=edited), mock.patch.dict(gh.raw[99], body=edited), self.assertRaises(pr.Error):
                 pr.readiness(self.bundle, "ready", True, gh)
         self.assertFalse(self.mutations(gh, "ready"))
+
+    def test_attachment_cannot_rewrite_an_external_link_to_the_same_file(self):
+        gh, _ = self.prepare(media=True)
+        note = "\n[Local](assets/flow.svg)\n"
+        gh.after_create = lambda fake: fake.raw[99].update(body=fake.raw[99]["body"] + note)
+        with self.assertRaises(pr.Error) as error:
+            pr.publish_bundle(self.bundle, True, gh)
+        self.assertEqual(error.exception.code, "body_changed")
+        self.assertTrue(gh.raw[99]["body"].endswith(note))
+        self.assertFalse(self.mutations(gh, "edit"))
 
     def test_missing_or_ambiguous_fallback_stops_upload(self):
         fallback = "```mermaid\nflowchart LR\n A --> B\n```"
@@ -744,14 +795,32 @@ class PRTests(unittest.TestCase):
         self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "existing_pr")
         self.assertEqual(gh.calls, [])
 
-    def test_post_creation_new_pr_keeps_draft_with_refresh_warning(self):
-        gh, _ = self.prepare()
-        gh.after_create = lambda fake: fake.raw.update({8: raw_pr(8)})
-        result = pr.publish_bundle(self.bundle, True, gh)
-        self.assertEqual(result["status"], "review_stale")
-        self.assertTrue(gh.raw[99]["draft"])
-        self.assertTrue(gh.raw[99]["body"].startswith("> Overlap review needs refresh."))
-        self.assertFalse(self.mutations(gh, "ready"))
+    def test_post_creation_stale_review_requires_refresh_even_if_the_other_pr_closes(self):
+        def interrupt_warning(fake):
+            if fake.raw[99]["body"].startswith("> Overlap review needs refresh."):
+                raise KeyboardInterrupt
+        for media, interrupted in ((False, False), (True, False), (True, True)):
+            with self.subTest(media=media, interrupted=interrupted):
+                self.scan_path = self.root / f"scan-{media}-{interrupted}.json"
+                self.bundle = self.root / f"bundle-{media}-{interrupted}"
+                self.body_path.write_text("Show the change.\n")
+                gh, _ = self.prepare(media=media)
+                gh.after_create = lambda fake: fake.raw.update({8: raw_pr(8)})
+                if interrupted:
+                    gh.after_edit = interrupt_warning
+                    with self.assertRaises(KeyboardInterrupt):
+                        pr.publish_bundle(self.bundle, True, gh)
+                    gh.after_edit = None
+                else:
+                    self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+                self.assertTrue(gh.raw[99]["draft"])
+                warned = gh.raw[99]["body"]
+                self.assertTrue(warned.startswith("> Overlap review needs refresh."))
+                del gh.raw[8]
+                self.assertEqual(pr.publish_bundle(self.bundle, True, gh)["status"], "review_stale")
+                self.assertTrue(gh.raw[99]["draft"])
+                self.assertEqual(gh.raw[99]["body"], warned)
+                self.assertFalse(self.mutations(gh, "ready"))
 
     def test_post_ready_change_returns_owned_pr_to_draft(self):
         gh, _ = self.prepare()
@@ -1074,6 +1143,19 @@ class PRTests(unittest.TestCase):
 
                 for _ in range(2):
                     check_publication(gh, body if change == "clean" else edited)
+
+    def test_signature_and_marker_alone_cannot_be_promoted(self):
+        gh, _ = self.prepare()
+        def strip_description(fake):
+            item = fake.raw[99]
+            item["body"] = item["body"][item["body"].index("<sub><i>"):]
+        gh.after_create = strip_description
+        for _ in range(2):
+            with self.assertRaises(pr.Error) as error:
+                pr.publish_bundle(self.bundle, True, gh)
+            self.assertEqual(error.exception.code, "body_changed")
+        self.assertTrue(gh.raw[99]["draft"])
+        self.assertEqual([args[1] for args, _ in gh.calls], ["create"])
 
     def test_changed_attribution_cannot_be_promoted_on_retry(self):
         gh, _ = self.prepare()
