@@ -415,7 +415,8 @@ class PRTests(unittest.TestCase):
                 if case == "paragraphs":
                     merged = item["body"] + "\n[example]: https://example.org/test\n"
                     restored = merged.replace("Reviewer note.", "Obsolete note.\n\nReviewer note.")
-                    for conflict in (restored, restored.replace("Summary.", "Revised summary.")):
+                    for summary, checks in itertools.product(("Summary.", "Revised summary."), ("Checks pending.", "Checks done.")):
+                        conflict = restored.replace("Summary.", summary).replace("Checks pending.", checks)
                         item["body"] = conflict
                         with self.assertRaises(pr.Error) as error:
                             pr.refresh_bundle(self.bundle, previous, True, gh)
