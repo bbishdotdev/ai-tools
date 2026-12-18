@@ -2014,7 +2014,8 @@ def verify_refresh(directory, bundle, state, old_bundle, old_state, actual):
     for tag, start, end, left, right in SequenceMatcher(None, desired, observed).get_opcodes():
         if tag == "equal":
             continue
-        restored = start in removed and not removed[start].isdisjoint(observed[left:right])
+        replacement = set(observed[left:right])
+        restored = any(not removed[i].isdisjoint(replacement) for i in range(start, end + 1) if i in removed)
         if restored or not changed.isdisjoint(range(start, end)):
             fail("refresh_failed", "The refreshed lines could not be verified on GitHub. Reconcile them before continuing",
                  pr=actual["url"])
