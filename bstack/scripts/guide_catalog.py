@@ -25,8 +25,10 @@ SKILL_WHY = {
     "control-ui": "Prove UI behavior in a real browser or app surface.",
     "configure-pr": "Add a project's own PR priorities without editing shared BStack workflows.",
     "create-verification-skill": "Give a new feature a repeatable user-facing check when the project verification setting calls for it.",
+    "design-principles": "Record which trade-offs the team favors and when an exception makes sense.",
     "deslop": "Remove code patterns that look plausible but add noise or fragility.",
     "domain-modeling": "Give a team shared terms and capture only consequential design choices.",
+    "empirical-research": "Test an idea against the current behavior and check what it improves or breaks.",
     "figure-it-out": "Shape a one-off, complex job into a checkable execution plan.",
     "grill-me": "Expose weak assumptions while the decision owner is present.",
     "grill-with-docs": "Question a design while keeping source evidence and decisions together.",
@@ -38,6 +40,7 @@ SKILL_WHY = {
     "maintain-verification-skill": "Find missing user paths and rank them by risk using recent changes, defects and review feedback.",
     "no-comments": "Keep useful documentation and remove comments that repeat the code.",
     "poteto-mode": "Choose a full PStack engineering playbook for the current task.",
+    "project-goals": "Connect subsystem targets to project outcomes and specify which measures must not regress.",
     "prototype": "Make a design or behavior choice with a cheap, disposable example.",
     "research": "Answer a bounded question from evidence before a decision depends on it.",
     "recall": "Recover relevant work from project-scoped agent sessions and check what still holds.",
@@ -111,6 +114,7 @@ PLAYBOOKS = {
 }
 
 PLAYBOOK_RELATED = {
+    "eval": ["empirical-research"],
     "hillclimb": ["benchmark-checklist"],
     "opening-a-pr": ["to-pr"],
     "perf-issue": ["benchmark-checklist"],
@@ -118,7 +122,9 @@ PLAYBOOK_RELATED = {
 }
 
 RELATED = {
-    "benchmark-checklist": ["perf-issue", "hillclimb"],
+    "architect": ["design-principles", "project-goals", "arena"],
+    "arena": ["design-principles", "project-goals", "empirical-research"],
+    "benchmark-checklist": ["perf-issue", "hillclimb", "empirical-research"],
     "reframe": ["sharpen"],
     "sharpen": ["reframe"],
     "automate-me": ["reflect", "recall"],
@@ -126,9 +132,14 @@ RELATED = {
     "reflect": ["automate-me", "recall"],
     "grill-me": ["grilling", "wayfinder"],
     "grill-with-docs": ["grilling", "domain-modeling"],
+    "grilling": ["design-principles", "project-goals", "wayfinder"],
+    "design-principles": ["project-goals", "grilling", "architect", "empirical-research"],
+    "project-goals": ["design-principles", "to-spec", "empirical-research"],
+    "research": ["empirical-research", "prototype"],
+    "empirical-research": ["research", "design-principles", "project-goals", "benchmark-checklist", "eval"],
     "wayfinder": ["grilling", "research", "prototype", "to-spec"],
     "prototype": ["wayfinder", "handoff", "implement"],
-    "to-spec": ["to-tickets", "implement"],
+    "to-spec": ["project-goals", "to-tickets", "implement"],
     "to-tickets": ["triage", "implement"],
     "implement": ["poteto-mode", "handoff", "to-pr"],
     "poteto-mode": ["how", "architect", "to-pr"],

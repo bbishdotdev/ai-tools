@@ -32,10 +32,11 @@ class PackageTests(unittest.TestCase):
                     "maintain-verification-skill", "no-comments", "poteto-mode", "recall", "reflect", "reframe", "worktree-cleanup",
                     "sharpen", "show-me-your-work", "swarm", "tdd", "teach", "technical-writing",
                     "typescript-best-practices", "why", "unslop", "bstack-setup", "bstack-auto", "verify-bstack",
-                    "grilling", "grill-me", "grill-with-docs", "domain-modeling", "wayfinder", "to-spec",
-                    "to-tickets", "triage", "to-questionnaire", "handoff", "research", "prototype", "implement", "to-pr", "review-pr", "resolve-pr", "bstack-guide", "configure-pr"}
+                    "grilling", "grill-me", "grill-with-docs", "design-principles", "project-goals", "domain-modeling",
+                    "wayfinder", "to-spec", "to-tickets", "triage", "to-questionnaire", "handoff", "research",
+                    "empirical-research", "prototype", "implement", "to-pr", "review-pr", "resolve-pr", "bstack-guide", "configure-pr"}
         self.assertEqual(set(manifest["public_skills"]), expected)
-        for name in ("benchmark-checklist", "reframe", "sharpen"):
+        for name in ("benchmark-checklist", "reframe", "sharpen", "design-principles", "project-goals", "empirical-research"):
             self.assertFalse(manifest["public_skills"][name]["implicit"], name)
         self.assertFalse(any("/setup-bstack/" in path for path in self.assets))
         public_files = {path for path in self.assets if path.endswith("/SKILL.md")}
@@ -233,7 +234,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(index["playbooks"]["prototype"], "engineering/prototype/WORKFLOW.md")
         self.assertEqual(index["workspace"]["cli"], "workspace/cli.py")
         self.assertEqual(index["workflow"], "shared/workflow.py")
-        for name in ("wayfinder", "to-spec", "to-tickets", "triage"):
+        for name in ("design-principles", "project-goals", "wayfinder", "to-spec", "to-tickets", "triage"):
             asset = self.assets["bstack/" + index["skills"][name]]
             self.assertEqual(asset.source, "bstack/sdlc/skills/" + name + "/SKILL.md")
             self.assertNotIn("sdlc/skills/", asset.data.decode())
@@ -607,6 +608,7 @@ class DownloadTests(unittest.TestCase):
                 skill = self.consumer / prefix / "skills" / name / "SKILL.md"
                 self.assertTrue(skill.is_file())
                 targets = [(skill.parent / unquote(link)).resolve() for link in re.findall(r"\]\(([^)]+)\)", skill.read_text())]
+                self.assertIn(self.consumer / ".bstack/package" / manifest["entrypoints"]["router"], targets)
                 self.assertIn(self.consumer / ".bstack/package" / record["path"], targets)
                 self.assertEqual(skill.resolve(), self.consumer / ".agents/skills" / name / "SKILL.md")
         for enabled in (False, True):

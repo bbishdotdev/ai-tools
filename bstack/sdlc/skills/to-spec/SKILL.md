@@ -18,6 +18,7 @@ Write the spec with:
 - The user's problem and proposed outcome.
 - User stories covering the accepted behaviors and meaningful edge cases, without padding the list.
 - Settled implementation decisions and contracts.
+- Applicable [project principles and goals](../../../shared/references/project-direction.md) by source and ID. Include any agreed baseline, success check and safeguard for this slice. Keep longer-term goals separate from acceptance criteria.
 - Testing decisions, behavioral acceptance, and relevant test precedents.
 - Scope exclusions and remaining notes or unresolved decisions.
 

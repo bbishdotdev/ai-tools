@@ -13,6 +13,9 @@ These are examples, not a required sequence. Choose only the steps that help wit
 | Catch up or investigate repeated mistakes | `recall` surfaces decisions waiting on you. `reflect` checks whether existing safeguards ran and how to prove a proposed fix. |
 | Understand existing code | `how` for how it works; `why` for the reason behind behavior; `teach` for a fuller explanation; `bro` only to restate the last answer more plainly. |
 | Fix a bug or build a clear feature | State the task normally with auto mode on, invoke `poteto-mode` for manual engineering routing, or use `implement` for an accepted plan. |
+| Record how a team chooses between alternatives | `design-principles` turns a recurring choice into a preference with exceptions. |
+| Agree on what success looks like | `project-goals` connects subsystem measures to project outcomes and identifies what must stay intact. |
+| Check whether an idea actually helps | `empirical-research` compares against a baseline. Use `research` for source questions. |
 | Shape an idea | `grill-me` for questions, `grill-with-docs` when source material matters, or `wayfinder` when several decisions need a persistent map. |
 | Compare a product or UI direction | `prototype` for disposable variants and iteration; a choice can then move through `handoff` to a clean implementation context. |
 | Compare several attempts at the same task | `arena` produces competing proposals or implementations within the requested scope, compares them, and combines the strongest result. The agent explains the participant count and model choices before starting. |

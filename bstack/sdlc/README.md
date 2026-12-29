@@ -1,9 +1,11 @@
 # SDLC
 
-These are bstack-owned adaptations of the selected Matt Pocock skills. They use the local Wayfinder/spec/ticket store and bstack's shared authority, provider and handoff contracts. The pinned originals remain unchanged under `upstream/matt-pocock/` for comparison and selective updates.
+BStack owns these planning skills. They share the project's authority, workspace and handoff conventions. The original project principles and goals workflows sit alongside adaptations of [Matt Pocock's skills](../upstream/matt-pocock/).
 
 | Entry | Purpose |
 | --- | --- |
+| [design-principles](skills/design-principles/SKILL.md) | Decide which trade-offs to favor and identify exceptions. |
+| [project-goals](skills/project-goals/SKILL.md) | Connect subsystem measures to the outcome the project needs. |
 | [grilling](skills/grilling/SKILL.md) | Work through the unresolved branches of a plan. |
 | [grill-me](skills/grill-me/SKILL.md) | Start a human-guided grilling session. |
 | [grill-with-docs](skills/grill-with-docs/SKILL.md) | Grill while maintaining domain terms and consequential ADRs. |
@@ -13,6 +15,8 @@ These are bstack-owned adaptations of the selected Matt Pocock skills. They use 
 | [to-tickets](skills/to-tickets/SKILL.md) | Slice agreed scope into linked implementation tickets. |
 | [triage](skills/triage/SKILL.md) | Assess intake, prior decisions, duplication and active work. |
 | [to-questionnaire](skills/to-questionnaire/SKILL.md) | Draft questions for another person. |
+
+[Project direction](../shared/references/project-direction.md) lives in the project's existing docs. Grilling and specs reuse accepted choices. [Empirical research](../engineering/empirical-research/SKILL.md) can check a disputed assumption before the owner decides.
 
 The common flow is Wayfinder → to-spec → to-tickets → implement. It is not a mandatory sequence. A clear small task can enter through a standalone ticket; sufficient specs can enter implementation directly. Triage handles incoming work, not every planned ticket.
 

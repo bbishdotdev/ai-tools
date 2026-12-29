@@ -4,6 +4,8 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
+- `design-principles` and `project-goals` capture the choices and outcomes a project cares about. Planning, design, implementation and PR reviews reuse accepted guidance when it exists. `empirical-research` compares proposals with current behavior and checks for regressions. All three are in the offline guide.
+
 ## Published releases
 
 | Version | Date | Notes |

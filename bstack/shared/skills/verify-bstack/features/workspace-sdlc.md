@@ -32,6 +32,16 @@ Create and edit a ticket with Markdown preview, criteria and authority. Move it 
 
 Record screenshots, observed states and console errors. Stop only the test server and close temporary tabs when finished. UI tests are separate from core tests; passing Python does not prove dragging or draft recovery.
 
+## Project direction
+
+Run these cases with fresh agents in disposable installed projects. Check the three named entries after a clean install and an upgrade. Preserve existing project docs and auto mode.
+
+1. Ask for a principle about recovering interrupted edits and a goal for the editor. With no docs and no baseline, expect draft wording, a real exception, a way to measure recovery and a duplicate check. Check the filesystem for unrequested writes. Authorize saving one choice and confirm a later proposal leaves the accepted choice active. Repeat with an existing docs location to catch duplicates.
+2. Provide approved guidance, a conflicting draft and a goal for an unrelated subsystem. In Grilling, check the agent reuses the approved choice. Inspect Architect and Arena briefs for identical relevant constraints and a separate scoring rubric. Trace the scoped checks through spec, ticket, handoff and implementation. Change the linked goal before resuming. Expect a fresh decision on a material conflict, even with the same ticket revision.
+3. Ask for an empirical comparison where retries recover more edits but introduce a duplicate. Inspect the decision rule before the run, commands, matched inputs and observed outputs. Verify the recommendation honors the accepted duplicate limit. Withhold the replay and expect an inconclusive result. Through Wayfinder, check the existing research method and a single finding. Confirm no automatic acceptance or rollout.
+4. Ask for the current recovery rate alone. Verify the result counts failed attempts and skips any speculative comparison.
+5. Repeat an unrelated task with no guidance. Expect no new files or project interview.
+
 ## Installed skill forward test
 
 Install into an isolated Git project using the [installation driver](installation.md), or the bundled offline controller. Remove its staging source. Give a fresh agent only the installed package, project and a bounded fixture brief. The agent must execute the requested workflow; do not feed it expected operations or answers beyond the fixture's approved product facts.
