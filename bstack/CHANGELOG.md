@@ -4,12 +4,11 @@ User-visible changes collect under **Unreleased** until a version is published. 
 
 ## Unreleased
 
-- `design-principles` and `project-goals` capture the choices and outcomes a project cares about. Planning, design, implementation and PR reviews reuse accepted guidance when it exists. `empirical-research` compares proposals with current behavior and checks for regressions. All three are in the offline guide.
-
 ## Published releases
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| [4.4.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.4.0) | 2026-12-29 | [Use project principles and measurable goals to guide decisions](release-notes/4.4.0.md) |
 | [4.3.2](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.2) | 2026-12-17 | [Preserve independent edits and recover PR publication](release-notes/4.3.2.md) |
 | [4.3.1](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.1) | 2026-12-17 | [Restrict GitHub writes and recover interrupted PRs](release-notes/4.3.1.md) |
 | [4.3.0](https://github.com/bbishdotdev/ai-tools/releases/tag/v4.3.0) | 2026-12-17 | [Choose a GitHub method for each PR step and verify evidence](release-notes/4.3.0.md) |
