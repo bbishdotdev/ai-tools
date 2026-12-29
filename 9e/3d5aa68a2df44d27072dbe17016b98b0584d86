@@ -1,0 +1,167 @@
+bstack/shared/skills/bstack-guide/references/routes.md
+  s_45ae739f01fae4::t_51f727286fd180 16-18
+bstack/engineering/empirical-research/SKILL.md
+  s_45ae739f01fae4::t_b065ee94dd2e12 1-13,20,23,25-26
+  s_45ae739f01fae4::t_7ef698bf2ac123 18-19
+  s_45ae739f01fae4::t_42337c02401090 14-15,17,24
+  s_45ae739f01fae4::t_2aeda9ecb17db3 16,21-22
+bstack/shared/skills/bstack-router/SKILL.md
+  s_45ae739f01fae4::t_2c5843de31ec87 21-22,44-46,75-77
+  s_45ae739f01fae4::t_75ec55d9b8a257 78
+bstack/sdlc/skills/grilling/SKILL.md
+  s_45ae739f01fae4::t_2c5843de31ec87 14-15
+bstack/engineering/README.md
+  s_45ae739f01fae4::t_51f727286fd180 5-6
+bstack/sdlc/skills/wayfinder/SKILL.md
+  s_45ae739f01fae4::t_42337c02401090 34
+bstack/shared/skills/verify-bstack/features/pr-reviews.md
+  s_45ae739f01fae4::t_51f727286fd180 36-37
+bstack/release/bstack/README.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 94-97
+bstack/release/bstack/sdlc/design-principles/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 1-18
+bstack/release/bstack/sdlc/project-goals/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 1-18
+bstack/package/selection.json
+  s_45ae739f01fae4::t_6231193903ecb7 92-93,102,118
+bstack/release/bstack/sdlc/to-tickets/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 20-21
+bstack/release/bstack/manifest.json
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 24,26,42,44,403-424,492,494,1138,1140,1816,1818,1826,1889-1911,2004,2006,2024-2046,2073,2075,2096,2098,2158,2160,2231,2233,2239,2241,2247,2249,2371,2373,2560,2562,2567-2574,2647,2649,2974-2978,2989-2993,3049-3053
+bstack/shared/skills/verify-bstack/features/workspace-sdlc.md
+  s_45ae739f01fae4::t_42337c02401090 42
+  s_45ae739f01fae4::t_2aeda9ecb17db3 43
+  s_45ae739f01fae4::t_51f727286fd180 35-41,44
+bstack/release/bstack/shared/bstack-guide/references/walkthrough.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 7,10
+bstack/release/bstack/shared/references/pr-standards.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 17-20
+bstack/release/bstack/shared/references/project-direction.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 1-17
+bstack/package/templates/README.md
+  s_45ae739f01fae4::t_51f727286fd180 94-97
+bstack/engineering/research/SKILL.md
+  s_45ae739f01fae4::t_549f8d0692cad4 20,23
+  s_45ae739f01fae4::t_42337c02401090 14,21-22
+  s_45ae739f01fae4::t_2c5843de31ec87 15
+bstack/ATTRIBUTION.md
+  s_45ae739f01fae4::t_51f727286fd180 17
+bstack/shared/skills/bstack-guide/references/walkthrough.md
+  s_45ae739f01fae4::t_51f727286fd180 7,10
+bstack/release/bstack/engineering/empirical-research/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 1-26
+bstack/release/bstack/layers.json
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 11,13,21
+bstack/shared/references/project-direction.md
+  s_45ae739f01fae4::t_b065ee94dd2e12 1-6,8-14,16
+  s_45ae739f01fae4::t_7ef698bf2ac123 7
+  s_45ae739f01fae4::t_549f8d0692cad4 15,17
+bstack/sdlc/skills/to-tickets/SKILL.md
+  s_45ae739f01fae4::t_2c5843de31ec87 20-21
+bstack/sdlc/README.md
+  s_45ae739f01fae4::t_51f727286fd180 3,7-8,19
+  s_45ae739f01fae4::t_f3387bccda7c47 20
+bstack/release/bstack/engineering/empirical-research/agents/openai.yaml
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 1-2
+bstack/release/bstack/engineering/research/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 14-15,20-22
+  s_45ae739f01fae4::t_8a2a3593001827 23
+bstack/scripts/test_package.py
+  s_45ae739f01fae4::t_6231193903ecb7 35-37,39,237,611
+bstack/sdlc/skills/to-spec/SKILL.md
+  s_45ae739f01fae4::t_2c5843de31ec87 21
+bstack/shared/skills/handoff/SKILL.md
+  s_45ae739f01fae4::t_2c5843de31ec87 21
+bstack/shared/references/pr-standards.md
+  s_45ae739f01fae4::t_2c5843de31ec87 17-20
+bstack/engineering/implement/SKILL.md
+  s_45ae739f01fae4::t_2c5843de31ec87 16-17
+bstack/release/bstack/index.json
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 62,65,100
+bstack/release/bstack/sdlc/design-principles/agents/openai.yaml
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 1-2
+bstack/sdlc/skills/design-principles/SKILL.md
+  s_45ae739f01fae4::t_b065ee94dd2e12 1-2,4-15,17-18
+  s_45ae739f01fae4::t_549f8d0692cad4 3,16
+bstack/release/bstack/sdlc/grilling/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 14-15
+bstack/release/bstack/sdlc/to-spec/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 21
+bstack/release/bstack/shared/handoff/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 21
+bstack/scripts/guide_catalog.py
+  s_45ae739f01fae4::t_549f8d0692cad4 28
+  s_45ae739f01fae4::t_75b2ed6397868c 43,125-126
+  s_45ae739f01fae4::t_6231193903ecb7 31,117,127,135-139,142
+bstack/release/bstack/ATTRIBUTION.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 17
+bstack/release/bstack/engineering/implement/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 16-17
+bstack/sdlc/skills/project-goals/SKILL.md
+  s_45ae739f01fae4::t_42337c02401090 16
+  s_45ae739f01fae4::t_b065ee94dd2e12 1-15,17-18
+bstack/release/bstack/sdlc/project-goals/agents/openai.yaml
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 1-2
+bstack/release/bstack/sdlc/wayfinder/INSTRUCTIONS.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 34
+bstack/release/bstack/shared/router/WORKFLOW.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 21-22,44-46,75-77
+  s_45ae739f01fae4::t_cf9b0172a9e05a 78
+bstack/CHANGELOG.md
+  s_45ae739f01fae4::t_51f727286fd180 7-8
+bstack/shared/skills/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_51f727286fd180 237,265
+  s_45ae739f01fae4::t_d37d70df2fc7a1 324,326-327,329,339,342,346,354,359,370,405
+bstack/release/bstack/shared/bstack-guide/references/routes.md
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 16-18
+bstack/README.md
+  s_45ae739f01fae4::t_51f727286fd180 21-22,87-89
+bstack/release/bstack/shared/bstack-guide/assets/overview.html
+  s_45ae739f01fae4::t_3b7f56b3a46f8b 237,265,324,326-327,329,339,342,346,354,359,370,405
+.agents/skills/design-principles
+  s_45ae739f01fae4::t_b5ea0f68f73eb5 1
+.agents/skills/empirical-research
+  s_45ae739f01fae4::t_9860dec82ca914 1
+.agents/skills/project-goals
+  s_45ae739f01fae4::t_14cd5884e505ed 1
+.claude/skills/design-principles
+  s_45ae739f01fae4::t_44702adf55e6fd 1
+.claude/skills/empirical-research
+  s_45ae739f01fae4::t_29c396c7464cdc 1
+.claude/skills/project-goals
+  s_45ae739f01fae4::t_f76a9ef8199a0d 1
+.cursor/skills/design-principles
+  s_45ae739f01fae4::t_18c808da4b4f41 1
+.cursor/skills/empirical-research
+  s_45ae739f01fae4::t_18d46a3b62c5c8 1
+.cursor/skills/project-goals
+  s_45ae739f01fae4::t_76c031953319be 1
+.grok/skills/design-principles
+  s_45ae739f01fae4::t_44a7aaf22a91cc 1
+.grok/skills/empirical-research
+  s_45ae739f01fae4::t_8b6bf1e10b115b 1
+.grok/skills/project-goals
+  s_45ae739f01fae4::t_ce4c13e0ebd4a4 1
+bstack/engineering/empirical-research/agents/openai.yaml
+  s_45ae739f01fae4::t_4fff0289b1dd6b 1-2
+bstack/sdlc/skills/design-principles/agents/openai.yaml
+  s_45ae739f01fae4::t_b815c15c7160f3 1-2
+bstack/sdlc/skills/project-goals/agents/openai.yaml
+  s_45ae739f01fae4::t_de9dbe0e34bc5f 1-2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9e3d5aa68a2df44d27072dbe17016b98b0584d86",
+  "prompts": {},
+  "sessions": {
+    "s_45ae739f01fae4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a275ca-6454-7ab3-9d97-46d7cda90a3e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Brenden Bishop <btbishop93@gmail.com>"
+    }
+  }
+}
