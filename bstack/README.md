@@ -18,6 +18,8 @@ Each cell comes from [behavior scenarios](shared/skills/verify-bstack/features/b
 
 The [planning skills](sdlc/README.md), [engineering workflows](engineering/README.md), and [PR tools](engineering/to-pr/SKILL.md) work on their own or together. [Handoffs](shared/skills/handoff/SKILL.md) carry work between sessions; the [ADR process](shared/references/architecture-decisions.md) preserves the few decisions worth keeping. The [local workspace](workspace/README.md) holds Wayfinder maps and Kanban tickets without an external tracker.
 
+[Project direction](shared/references/project-direction.md) lets agents reuse approved trade-offs and measurable goals across planning, design, implementation and review. Use existing project docs or start with `docs/design-principles.md` and `docs/project-goals.md`. Both are optional.
+
 The package is pinned and installs offline. It also includes [shared memory](shared/memory.md), the `recall` / `reflect` / `automate-me` session tools, and a [project PR policy](shared/references/pr-policy-template.md) that teams can customize. Project verifiers can also drive desktop apps and interactive terminals through the [computer-use kit](engineering/create-verification-skill/computer-use/README.md), graded by code. Planning and tickets are local today; GitHub, Jira, and Linear tracker adapters remain future work. GitHub PR publishing already works.
 
 Full docs and overview: [bstack guide](https://www.bbish.dev/bstack).
@@ -82,6 +84,9 @@ You can enter at any point. A bug fix does not need a Wayfinder map, and a plann
 | Turn a rough description into a prompt | `reframe` names the problem. `sharpen` adds a method and a way to check the result. |
 | Understand existing code or why it works that way | `how` or `why` |
 | Restate an answer plainly or select an engineering workflow | `bro` for a plain-language restatement; `poteto-mode` for workflow selection |
+| Explain which trade-offs matter | [design-principles](sdlc/skills/design-principles/SKILL.md) |
+| Define success for the project and its parts | [project-goals](sdlc/skills/project-goals/SKILL.md) |
+| Test an idea against current behavior and agreed goals | [empirical-research](engineering/empirical-research/SKILL.md) |
 | Work through an idea with questions | `grill-me`, or `wayfinder` when decisions need to survive across sessions |
 | Compare a design before building it | `prototype` |
 | Turn accepted decisions into work | `to-spec`, then `to-tickets` if tickets help |

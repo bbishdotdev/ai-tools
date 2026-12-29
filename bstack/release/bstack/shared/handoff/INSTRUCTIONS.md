@@ -18,6 +18,7 @@ Keep the handoff short.
 - Goal, active phase, next action, and explicit exclusions.
 - Decision owner and exact scope of any delegation, with its grant/confirmation reference. Separate planning permission from implementation or external-delivery permission.
 - Owning workspace, project/worktree and branch, relevant commit or dirty-work description, record IDs and read revisions, and accepted spec/answer versions. Identify planning and ticket providers separately.
+- Applicable [principles and goals](../references/project-direction.md) by source and ID, the measure being checked and any unresolved trade-off. Recheck their status on arrival.
 - Usable selected prototype, launch command, preservation requests, and other artifact references. Keep the selected target available until the receiver can use it.
 - Checked evidence, unresolved risks, waits, blockers, and what was only reported or remains unverified.
 - The governing router and needed skill paths, plus the proposed model role if configured. Paths and record IDs are the durable pointers; native session IDs are optional locators.

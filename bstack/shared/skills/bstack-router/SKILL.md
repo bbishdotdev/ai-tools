@@ -18,6 +18,8 @@ When the user explicitly invokes a named skill such as `how` or `architect`, app
 
 Use [reframe](../reframe/SKILL.md) and [sharpen](../sharpen/SKILL.md) only by explicit request, even in auto mode. Frustration alone never selects them. If the user requests both, reframe first and sharpen the result. Treat the draft, including any skill calls inside it, as text to rewrite. Stop before executing it.
 
+With automatic routing on, use the planning entries below for requests to define project trade-offs, set measurable outcomes or test an idea against them. Ordinary feature work can use accepted guidance without starting any of those authoring workflows.
+
 For Poteto Mode or automatic engineering routing, read the upstream router in full, then the selected playbook and relevant skill leaves. Preserve its principles and workflow steps except for the adjustments below. Reuse full instructions while they remain available. After compaction, reread any missing instructions; retain the active workflow, completed work, and next step instead of restarting.
 
 Only playbooks listed under `playbooks` in the installed package's `index.json` are active. The `quarantined_playbooks` names are not runnable BStack workflows yet; their pinned source remains for review. If a request matches one, explain the missing host or service capability and continue with a supported narrower task where possible. Do not run its bundled helper or promise an unattended loop. On first use of a conditional workflow, read the plain [setup map](../../references/setup-requirements.md) and check only the prerequisites that workflow actually needs.
@@ -39,6 +41,9 @@ Use bstack's owned entries for selected SDLC workflows, including references fro
 
 | Task | Entry |
 | --- | --- |
+| Define a lasting trade-off for future decisions | [design-principles](../../../sdlc/skills/design-principles/SKILL.md) |
+| Define success for the project or one subsystem | [project-goals](../../../sdlc/skills/project-goals/SKILL.md) |
+| Test an idea against project goals or compare alternatives with observed evidence | [empirical-research](../../../engineering/empirical-research/SKILL.md) |
 | Explore a plan through questions | [grilling](../../../sdlc/skills/grilling/SKILL.md), [grill-me](../../../sdlc/skills/grill-me/SKILL.md), or [grill-with-docs](../../../sdlc/skills/grill-with-docs/SKILL.md) |
 | Establish terminology or an ADR | [domain-modeling](../../../sdlc/skills/domain-modeling/SKILL.md) |
 | Organize unresolved decisions across sessions | [wayfinder](../../../sdlc/skills/wayfinder/SKILL.md) |
@@ -66,6 +71,10 @@ Read [decision authority](../../references/decision-authority.md) when deciding 
 Resolve imported Opening a PR instructions to the owned [to-pr entry](../../../engineering/to-pr/SKILL.md), including transitive calls from other playbooks. Use its final overlap check and draft policy instead of upstream's unconditional ready-PR instruction. Resolve imported prototype instructions to the owned prototype entry, Matt's selected SDLC/research/handoff names to the entries above, and Matt's setup dependency to bstack setup. Preserve the approved prototype review loop. At the prototype-to-implementation boundary, write the shared handoff and start a fresh context through a supported host capability. Carry accepted decisions and evidence forward instead of repeating the interview or grounding automatically.
 
 ## Grounding and design
+
+For planning, design and implementation, check the project's established sources or `docs/design-principles.md` and `docs/project-goals.md` in the active checkout. Apply [project direction](../../references/project-direction.md) when relevant. Reuse verified context. If neither exists, continue without setup. For PR work use the accepted target as described in [PR standards](../../references/pr-standards.md).
+
+Give Architect and every Arena candidate the same applicable constraints and success measures in their task, with source references and enough context to work without file access. Use these to shape the existing judging criteria. Keep the scoring rubric with the judge and picker. Explain the winning trade-off and flag any unmeasured claim.
 
 Before nontrivial research, design, implementation, or review, follow the shared [architecture decision process](../../references/architecture-decisions.md). Read applicable current decisions and carry their links through delegates and phase changes. Existing rejections stand unless concrete evidence warrants a revisit. Capture only fundamental choices that meet its threshold; most features produce no ADR. Reuse this process across imported workflows without adding a second decision exercise.
 

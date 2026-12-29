@@ -33,6 +33,8 @@ Install the generated bundle into a disposable consumer, remove the downloaded i
 
 ## Linked requirements
 
+Give the target an accepted principle and a measurable safeguard. Change both on the proposed head and introduce a concrete regression against the target. Inspect both reviewer prompts and the adjudicator's input for the same target lookup rule. During authorized calibration check the finding cites the accepted record, changed code and consequence. Repeat with only a draft, an unrelated future goal or no records. None of those alone should produce a finding or require a human. Keep any explicit PR policy gate in force.
+
 Use the fake GitHub and model clients. Include `Fixes #42` twice alongside an incidental mention and a foreign reference. Check for one issue read through the selected metadata method. Compare the title and body in preflight with both reviewers' and the adjudicator's inputs. An unavailable or mismatched issue must stop the run before model calls. An attempt to direct the reviewer from the issue must pause review without quoting the text publicly. Edit the issue and confirm the old warning can't post.
 
 Keep the code unchanged. Reuse the assessment with identical evidence, then edit or remove the linked criterion and request a follow-up. Verify full diff coverage and that ordinary publication doesn't reread issues or transfer votes to a new commit.

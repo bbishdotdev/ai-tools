@@ -17,6 +17,8 @@ For a wide mechanical refactor that cannot land as vertical slices, use expand, 
 
 Present titles, delivered behavior, and blocking edges for the proposed breakdown. Ask about granularity, merges, and actual prerequisites only when the breakdown needs a decision. Reuse an already approved breakdown or scoped delegation; do not repeat approval theater.
 
+Carry the relevant [project direction](../../../shared/references/project-direction.md) into each affected ticket by reference. Include only the checks that slice can demonstrate. Reserve end-to-end measures for the integrated behavior.
+
 Create each ticket in Backlog with its body, testable `acceptanceCriteria`, scope boundaries, authority, and references. Link its approved `specId` and relevant `questionIds` when present. Local storage snapshots their accepted identities. Use exact provider-qualified source identities and versions across adapters; a remote ID is not a local database ID. Current unsupported external providers must be reported before writing there.
 
 Create all tickets first, then use the [shared request helper](../../../shared/references/workspace-requests.md) for `ticket.relationship.add` with current endpoint receipts as bases. Code supplies their revisions. Parent and related links do not create blockers. Do not close the source question, parent ticket, or map as a side effect. Reuse existing matching work instead of duplicating it on retries.

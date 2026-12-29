@@ -2,7 +2,7 @@
 
 ![bstack works with Claude Code, Codex, Cursor, OpenCode, and GitHub Copilot in their CLIs and desktop apps, and with Grok and Amp in their CLIs](assets/supported-tools.svg)
 
-bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.3.2. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
+bstack is an opinionated suite of skills, agents, and tools for planning, building, and reviewing software with AI coding agents. This folder is the complete package, version 4.4.0. It installs into a project from these files alone, with no downloads, and works the same way across the tools above.
 
 It builds on [Lauren "poteto" Tan's PStack](https://github.com/cursor/plugins/tree/main/pstack) and [Matt Pocock's skills](https://github.com/mattpocock/skills). Some workflows reuse their work directly and others adapt it. [Attribution](ATTRIBUTION.md) records what comes from where.
 
@@ -90,6 +90,10 @@ A skills.sh distributor uses the separate `install-bstack` transport skill, whos
 Run the installed helper examples from the project root. The launcher uses the same Python 3.11+ selection as the hooks.
 
 Start where the work is. Ask "How do I use bstack?" or invoke `bstack-guide` for a short walkthrough. Its [offline visual guide](shared/bstack-guide/assets/overview.html) has a searchable catalog, Cmd/Ctrl+K palette, and manual-versus-auto routing explainer. Use `how` or `why` to understand code, `bro` to restate the last answer plainly, `poteto-mode` to select an engineering workflow, `grill-me` or `wayfinder` to explore a plan, `prototype` to compare designs, `to-spec` and `to-tickets` to organize accepted work, and `implement` when the request is ready to build. The PR entries are `to-pr`, `review-pr`, and `resolve-pr`. No full sequence is required.
+
+Use [design-principles](sdlc/design-principles/INSTRUCTIONS.md) to decide which trade-offs matter and [project-goals](sdlc/project-goals/INSTRUCTIONS.md) to define success for the project and its parts. Then ask [empirical-research](engineering/empirical-research/INSTRUCTIONS.md) to test an idea against current behavior. For example, compare two save strategies on the same interrupted edits and count recoveries and duplicates.
+
+BStack reuses [accepted guidance](shared/references/project-direction.md) from existing project docs or `docs/design-principles.md` and `docs/project-goals.md`. Both are optional. Grilling, Architect, Arena and implementation use relevant entries. PR review checks the accepted target branch. Drafts and experiment results do not decide policy.
 
 Some workflows need more than the host running your chat. [review-pr](engineering/review-pr/INSTRUCTIONS.md), for example, needs an authenticated GitHub connection and the configured model CLIs. Installing bstack does not sign in to those services. Reviewers search the whole pinned repository, including unchanged callers, with each CLI's own read-only tools. Static review needs no MCP server, OS worker, or system packages. BStack does not sandbox the reviewer CLIs; optional app and test execution requires a separate credential-free runtime worker. See [review setup](engineering/review-pr/references/running.md).
 

@@ -21,9 +21,9 @@
     {
       "mode": 420,
       "path": "ATTRIBUTION.md",
-      "sha256": "07a452c88564075eb45c1af69080ed5fa3bac8330bc4d9017f35caccd5e65c61",
+      "sha256": "abe8c8dc21350f94b88c69ac5359f83265278004bdc8eed8efa6a4997be57ca4",
       "source": "bstack/ATTRIBUTION.md",
-      "source_sha256": "48838734cf38f548c7ebc665b2b13dd45920261b3f1a6790a9241c1ceea42d2b",
+      "source_sha256": "af18ba4cc09457cc745c2f5ad538c2dcb89984512801c473bad9cace1372b3ca",
       "transforms": [
         "render-canonical-attribution-links"
       ]
@@ -39,9 +39,9 @@
     {
       "mode": 420,
       "path": "README.md",
-      "sha256": "f1af346a7dba89dd092698399852ab442382548c49049b07e43473de4096880f",
+      "sha256": "b096e728af0b87329adc6789aae375cc3a1dab29c15c6796ec89c669b98b79ae",
       "source": "bstack/package/templates/README.md",
-      "source_sha256": "83b665df9b6597cfa653ff6bc0de7928d9f92d00fb03de0e28c6fe03f84243f0",
+      "source_sha256": "4c31a84cb02a4459360c8c598e9470b95f202fc24307ab92068494a27f150d6e",
       "transforms": [
         "render-release-template"
       ]
@@ -57,7 +57,7 @@
     {
       "mode": 420,
       "path": "SKILL.md",
-      "sha256": "7c146208d3a35c6fe3830ff016e17bf8cc9d2f6aa657e41cfd5fd80b1a7cc318",
+      "sha256": "ad8fc08862342c9253fee9309f0fccb049d157fd135de37c082c3cc77bfdddbc",
       "source": "bstack/package/templates/folder-install.md",
       "source_sha256": "25c69ce9814bda04bd3f73240173a322f1fa8ff6461599cfe0432c928df90ea5",
       "transforms": [
@@ -402,6 +402,28 @@
     },
     {
       "mode": 420,
+      "path": "engineering/empirical-research/INSTRUCTIONS.md",
+      "sha256": "2d57f34475e9bd06b1d05557b946937dffb489435a26cd8bebb5aabf03888589",
+      "source": "bstack/engineering/empirical-research/SKILL.md",
+      "source_sha256": "5ea52abad73bc146b42dfb46b62969531edf9edf8a1de8ebb3caf6caef96b09b",
+      "transforms": [
+        "rewrite-local-markdown-links",
+        "private-workflow-filename",
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
+      "path": "engineering/empirical-research/agents/openai.yaml",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "source": "bstack/scripts/package.py",
+      "source_sha256": "0eecc6bcd097f945ff1d3fc93299efa5a8bcabdedc60148c204eaea92e800b07",
+      "transforms": [
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
       "path": "engineering/figure-it-out/INSTRUCTIONS.md",
       "sha256": "5e9269aee8ad405b83b3a50877a128527956920e5c4e14b8118f7cc9b40a1689",
       "source": "bstack/upstream/pstack/skills/figure-it-out/SKILL.md",
@@ -467,9 +489,9 @@
     {
       "mode": 420,
       "path": "engineering/implement/INSTRUCTIONS.md",
-      "sha256": "85ffb922bc48a614d2f611d26f7d320cbc53d0712c9fcd3896a6d26358f90130",
+      "sha256": "aafc55332ef45bb34eb9ffee6cee41a2ceda48e1b563b858da17a7e552541091",
       "source": "bstack/engineering/implement/SKILL.md",
-      "source_sha256": "ae0255389c915eccb051114a39516b6cb948978536b5dc7eab1007e299720fd1",
+      "source_sha256": "bde6e365c547dc740ddf68ed19132d3c976796d0708c76a7ecd2c4ad82f19cbf",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1113,9 +1135,9 @@
     {
       "mode": 420,
       "path": "engineering/research/INSTRUCTIONS.md",
-      "sha256": "e5900adea233fb88772fab28d154362f9896f3a1ec842b9516b71e3462d1dc2e",
+      "sha256": "d02356e2133d968907dcb505f1f0a594a7c8c11d81d9db6b90249c7061e9de22",
       "source": "bstack/engineering/research/SKILL.md",
-      "source_sha256": "f951c20c81d2a6d65b6f35f4d65b660cb4f243d1176d983bc957ffc22a89a5be",
+      "source_sha256": "d1c006e53936f1db660b1d6427bb14b0f5fa5f8c213a82ab747d8770294c3bf1",
       "transforms": [
         "rewrite-local-markdown-links",
         "private-workflow-filename",
@@ -1791,9 +1813,9 @@
     {
       "mode": 420,
       "path": "index.json",
-      "sha256": "1c5d1d86c82258141c0807ec749b9c94efe5b89e96fef5abc5d4b02e183a756c",
+      "sha256": "5080c9dcda184060f3a7100792a9b26128a0a3be3b0f4af7613a2a74b5cd3d74",
       "source": "bstack/package/selection.json",
-      "source_sha256": "899c770fea285c730fbc2c1124f7a73d9b5e4dcbe4ef496d739b15ea5f6b1e06",
+      "source_sha256": "18e5df73ac8673923674195872719dd6cb85c8a2389980b2255ecd6deaa6e0f2",
       "transforms": [
         "resolve-selected-workflows-and-overrides"
       ]
@@ -1801,7 +1823,7 @@
     {
       "mode": 420,
       "path": "layers.json",
-      "sha256": "30ffb1d67ab4a42ab84b95fe21737863b137743e2aa4affce720866978e7a914",
+      "sha256": "4e6e2a279bd2c64a78ba1c81771e681bd7b58054e2b0fa710c7eafb288b2a306",
       "source": "bstack/layers.json",
       "source_sha256": "1292a76b109cd86580843cdad1ab97cf21842b857cd4ce83e466f1aae3ff2150",
       "transforms": [
@@ -1863,6 +1885,29 @@
       "source": "bstack/package/runtime.py",
       "source_sha256": "db25fb1fae4088e167d60d80c9b6edc73a148411eae499af0e95c9f28c8b26ff",
       "transforms": []
+    },
+    {
+      "mode": 420,
+      "path": "sdlc/design-principles/INSTRUCTIONS.md",
+      "sha256": "a85892c383416bce519a77833e6b9e0a034eb138ba57896c6d687bdb64c0fa49",
+      "source": "bstack/sdlc/skills/design-principles/SKILL.md",
+      "source_sha256": "652ca7df53fa064395e08fdb7d43403d4a04d4117cad27321714b4abd140f316",
+      "transforms": [
+        "rewrite-local-markdown-links",
+        "rewrite-attribution-metadata",
+        "private-workflow-filename",
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
+      "path": "sdlc/design-principles/agents/openai.yaml",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "source": "bstack/scripts/package.py",
+      "source_sha256": "0eecc6bcd097f945ff1d3fc93299efa5a8bcabdedc60148c204eaea92e800b07",
+      "transforms": [
+        "public-skill-invocation-policy"
+      ]
     },
     {
       "mode": 420,
@@ -1956,9 +2001,9 @@
     {
       "mode": 420,
       "path": "sdlc/grilling/INSTRUCTIONS.md",
-      "sha256": "7a4c5f500b81f844cf07d466c3c8af825da9c03473ec6e43a9f372cb10d768d2",
+      "sha256": "51254ae4984036b747d48c6e87f1b6a5e6d996152edfc00caaa8bc88d381c8f2",
       "source": "bstack/sdlc/skills/grilling/SKILL.md",
-      "source_sha256": "bd94a06b40f3eb70e40a9d44f2caa81c9cbb7079455b7f540c43d0c010983e19",
+      "source_sha256": "31d17faf60320b949de768411c02ab457523af2599a9ea442366422ce7c3edc5",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -1969,6 +2014,29 @@
     {
       "mode": 420,
       "path": "sdlc/grilling/agents/openai.yaml",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
+      "source": "bstack/scripts/package.py",
+      "source_sha256": "0eecc6bcd097f945ff1d3fc93299efa5a8bcabdedc60148c204eaea92e800b07",
+      "transforms": [
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
+      "path": "sdlc/project-goals/INSTRUCTIONS.md",
+      "sha256": "bb260ef932661db0d7f254064f72d7eaf957ca48700d6cd0f0e504b410c6d6ed",
+      "source": "bstack/sdlc/skills/project-goals/SKILL.md",
+      "source_sha256": "0c8792263d00377de07dc38816c0b6d3425d1c0d16f4deaa7effca2fa1bbd0df",
+      "transforms": [
+        "rewrite-local-markdown-links",
+        "rewrite-attribution-metadata",
+        "private-workflow-filename",
+        "public-skill-invocation-policy"
+      ]
+    },
+    {
+      "mode": 420,
+      "path": "sdlc/project-goals/agents/openai.yaml",
       "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94",
       "source": "bstack/scripts/package.py",
       "source_sha256": "0eecc6bcd097f945ff1d3fc93299efa5a8bcabdedc60148c204eaea92e800b07",
@@ -2002,9 +2070,9 @@
     {
       "mode": 420,
       "path": "sdlc/to-spec/INSTRUCTIONS.md",
-      "sha256": "b692fbbfa6f80cd006f9db024f49ef930b000cec7c42e5f2f9fc17dee1335d29",
+      "sha256": "bdb7506f51313f9dfbe1598bd8b98c6a2cd5f231bb376a6671cf3ca310b1be79",
       "source": "bstack/sdlc/skills/to-spec/SKILL.md",
-      "source_sha256": "9e4e9ba4d7b114379e190800572903821be110de719e337ad078dd9a0539a818",
+      "source_sha256": "631dd63a81cdb925d45ec2f90923b29fa4cf217c182fe27806c5d1c89d819b1d",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -2025,9 +2093,9 @@
     {
       "mode": 420,
       "path": "sdlc/to-tickets/INSTRUCTIONS.md",
-      "sha256": "1ab84da265dbd7869e179fb5bfdc08d201567f6030acadbeb7779e531f9a4724",
+      "sha256": "883701946af5b7c118f129edbc1dd3bd01cd875f36063820b05c5bb21841a2c8",
       "source": "bstack/sdlc/skills/to-tickets/SKILL.md",
-      "source_sha256": "562fcf6abd899d73eaf376c7d266cccf81219aa056a34d3059eafb8ba2953cb6",
+      "source_sha256": "de27d4a6d77e4d692f288c811c2beb3d578d3b9c134003fabbc2d1582fa865c9",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -2087,9 +2155,9 @@
     {
       "mode": 420,
       "path": "sdlc/wayfinder/INSTRUCTIONS.md",
-      "sha256": "c9af5473935493ef90e5c1932fbfec15bc96580314796982f9cec8b7afc597b2",
+      "sha256": "86ec970174a66e2a5939b27d4c9a569c08a035831020983add158ea01c7c2965",
       "source": "bstack/sdlc/skills/wayfinder/SKILL.md",
-      "source_sha256": "dee7cd8fb36dc602d195bcc1f966eb007d1c85547e5e4e218380011d783fd25b",
+      "source_sha256": "4181ba01c00d86d0bbaf00ac29a6897eb12bcefd2f04785729b0289ffb658b0b",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -2160,25 +2228,25 @@
     {
       "mode": 420,
       "path": "shared/bstack-guide/assets/overview.html",
-      "sha256": "fc525674f54d748fdf363a8be284a07b829af4403419d206da52dfb0265cd457",
+      "sha256": "232d1c1ca35099f7d0f6caa46de3e5099bce6bbe408b82aee6ef6a2bc0318787",
       "source": "bstack/shared/skills/bstack-guide/assets/overview.html",
-      "source_sha256": "fc525674f54d748fdf363a8be284a07b829af4403419d206da52dfb0265cd457",
+      "source_sha256": "232d1c1ca35099f7d0f6caa46de3e5099bce6bbe408b82aee6ef6a2bc0318787",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "shared/bstack-guide/references/routes.md",
-      "sha256": "aaa4124c64a41e91f28201f2b1defcdcc12ab0424b602cf1a4b2f6da9db07b0d",
+      "sha256": "cf5a3396697dc3d18536c110abbb841a439475d537596fe328b19742809844e2",
       "source": "bstack/shared/skills/bstack-guide/references/routes.md",
-      "source_sha256": "aaa4124c64a41e91f28201f2b1defcdcc12ab0424b602cf1a4b2f6da9db07b0d",
+      "source_sha256": "cf5a3396697dc3d18536c110abbb841a439475d537596fe328b19742809844e2",
       "transforms": []
     },
     {
       "mode": 420,
       "path": "shared/bstack-guide/references/walkthrough.md",
-      "sha256": "245822a98ac0b8a9d76e78e9143db9b880f2ae44b6ff552eaae8405e381b6966",
+      "sha256": "0a54b97d192b9411426ca3651305b024ce6f237166c98339d75e175b74510c17",
       "source": "bstack/shared/skills/bstack-guide/references/walkthrough.md",
-      "source_sha256": "245822a98ac0b8a9d76e78e9143db9b880f2ae44b6ff552eaae8405e381b6966",
+      "source_sha256": "0a54b97d192b9411426ca3651305b024ce6f237166c98339d75e175b74510c17",
       "transforms": []
     },
     {
@@ -2300,9 +2368,9 @@
     {
       "mode": 420,
       "path": "shared/handoff/INSTRUCTIONS.md",
-      "sha256": "79dab63d45b33f83c0d08ac898571342bc426080715664c65fea45f3aa5e36d5",
+      "sha256": "8b633d74a729b2bc4d1506f03938f07b29dd3fc93e70a69660c134afb11adf16",
       "source": "bstack/shared/skills/handoff/SKILL.md",
-      "source_sha256": "774ac4cce884ecd4eb15554d80ca4d9ac06e4ad5d303cc4f162ea46d6c5baeda",
+      "source_sha256": "462e4c7daf2759f4f32299c3018e597d831c9b28e8e820147f8b284df8e50082",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -2489,12 +2557,20 @@
     {
       "mode": 420,
       "path": "shared/references/pr-standards.md",
-      "sha256": "cdec4a7de1979bf033a65163cb42a574e03c42ba5fbcfc78b18c2399b2e01408",
+      "sha256": "d5b1aff392bd3203b678d9a40df47af29352cf6085996f77b2ae85c9a122c1ab",
       "source": "bstack/shared/references/pr-standards.md",
-      "source_sha256": "3811398155c93cfb64534303f9fac506ea11e003749e6173aa2997d601d275e7",
+      "source_sha256": "05bf93103db29acfa01114c279a4765204585d144bfd4093a7b6803009e21fa9",
       "transforms": [
         "rewrite-local-markdown-links"
       ]
+    },
+    {
+      "mode": 420,
+      "path": "shared/references/project-direction.md",
+      "sha256": "aa35b085388b94c4a66af8fd6ae736abd94181ea9666437ca3ecf198aab0cdbf",
+      "source": "bstack/shared/references/project-direction.md",
+      "source_sha256": "aa35b085388b94c4a66af8fd6ae736abd94181ea9666437ca3ecf198aab0cdbf",
+      "transforms": []
     },
     {
       "mode": 420,
@@ -2568,9 +2644,9 @@
     {
       "mode": 420,
       "path": "shared/router/WORKFLOW.md",
-      "sha256": "380b57b7ad64d82842027383468fdb079de71d2f6e1bdc154a97e5da16cea351",
+      "sha256": "b0c6f4d17ecf1e07e69bc554e49e33bb162464991cb0801323e0aa052c49916e",
       "source": "bstack/shared/skills/bstack-router/SKILL.md",
-      "source_sha256": "2985547d555c52edff8dacc0b1ccbae25b2858999f703b79096bddceee00fc3c",
+      "source_sha256": "cac6160fa66b63f018e3d1aee9d3c320d86dcb1c80d17afb1137bfd6f66a04f2",
       "transforms": [
         "rewrite-local-markdown-links",
         "rewrite-attribution-metadata",
@@ -2895,6 +2971,11 @@
       "implicit": true,
       "path": "engineering/create-verification-skill/INSTRUCTIONS.md"
     },
+    "design-principles": {
+      "description": "Define, apply or revise project principles that decide recurring product and engineering trade-offs.",
+      "implicit": false,
+      "path": "sdlc/design-principles/INSTRUCTIONS.md"
+    },
     "deslop": {
       "description": "Remove AI-generated code slop and clean up code style",
       "implicit": false,
@@ -2904,6 +2985,11 @@
       "description": "Sharpen domain terms and boundaries, maintain the glossary, and record consequential architectural decisions during design.",
       "implicit": false,
       "path": "sdlc/domain-modeling/INSTRUCTIONS.md"
+    },
+    "empirical-research": {
+      "description": "Test a proposal against project principles, goals and existing workflows with a bounded comparison and reproducible evidence.",
+      "implicit": false,
+      "path": "engineering/empirical-research/INSTRUCTIONS.md"
     },
     "figure-it-out": {
       "description": "Design an auditable playbook when no narrower one fits: a large migration, an ambitious multi-part change, or work a human reviews after stepping away. Scales rigor to the task, runs a hypothesis loop, and logs decisions via show-me-your-work. Use for /figure-it-out, 'figure it out', a large migration, or when no narrower playbook applies.",
@@ -2959,6 +3045,11 @@
       "description": "Enter bstack's Poteto Mode for an explicitly requested engineering workflow.",
       "implicit": false,
       "path": "engineering/poteto-mode/INSTRUCTIONS.md"
+    },
+    "project-goals": {
+      "description": "Define or assess success for a project and its subsystems using measurable outcomes and checks for harmful tradeoffs.",
+      "implicit": false,
+      "path": "sdlc/project-goals/INSTRUCTIONS.md"
     },
     "prototype": {
       "description": "Build and iterate on disposable prototypes for design or behavior questions, preserving the chosen reference for a clean implementation handoff.",
@@ -3085,5 +3176,5 @@
   "source_repository": "https://github.com/cursor/plugins",
   "source_revision": "e31650eea443aaea1e84cc15d88c13f40080b275",
   "upstream_updates": "reviewed-build-only",
-  "version": "4.3.2"
+  "version": "4.4.0"
 }

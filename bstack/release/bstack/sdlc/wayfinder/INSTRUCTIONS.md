@@ -31,7 +31,7 @@ Dispatch by the question's `method`:
 | Method | Work |
 | --- | --- |
 | `grilling` | Run [grilling](../grilling/INSTRUCTIONS.md) with [domain modeling](../domain-modeling/INSTRUCTIONS.md). Human answers are the default; autonomous exchange requires the configured distinct models and scoped authority. |
-| `research` | Use [research](../../engineering/research/INSTRUCTIONS.md). The owning session accepts the findings against the question and records their sources. |
+| `research` | Use [research](../../engineering/research/INSTRUCTIONS.md) for source questions or [empirical research](../../engineering/empirical-research/INSTRUCTIONS.md) for observations and comparisons. Keep the `research` method. When authorized, save one finding and return its path to the owning session. |
 | `prototype` | Use [prototype](../../engineering/prototype/INSTRUCTIONS.md). Preserve the review loop and link the usable selected artifact. A favorite alone is not final acceptance. |
 | `prerequisite-task` | Do only the authorized work needed to unblock a decision. Record observed facts. If access or human action is missing, set a specific wait and give the needed action. Never infer permission to provision or publish. |
 
